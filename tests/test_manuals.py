@@ -78,11 +78,24 @@ def v_apex_on_the_page():
     text = subprocess.run(["pdftotext", "-f", str(t["pdf_page"]), "-l", str(t["pdf_page"]), str(pdf), "-"],
                           capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
     check("the PDF's page carries the table's name", t["name"] in text, True)
-    # The text layer prints the table as its two rows, lengths then angles.
-    check("its lengths, in order", "Antenna Length (Wavelength) 1 2 3 4 6 8 10" in " ".join(text.split()), True)
-    check("its angles, in order", "Optimum Apex Angle (Degrees) 90 70 58 50 40 35 33" in " ".join(text.split()), True)
-    check("the module's rows are those", [list(r) for r in t["rows"]],
+    # Read as laid out on the page, a length and its angle side by side on
+    # one line. The plain text layer is no use for this: poppler 24 gave
+    # the lengths and then the angles, poppler 26 gives them in pairs, and
+    # the test that relied on the first broke on the upgrade.
+    laid = subprocess.run(["pdftotext", "-layout", "-f", str(t["pdf_page"]), "-l", str(t["pdf_page"]),
+                           str(pdf), "-"], capture_output=True, text=True, encoding="utf-8",
+                          errors="replace").stdout
+    after = laid.split(t["name"], 1)[-1] if t["name"] in laid else ""
+    printed = []
+    for line in after.splitlines():
+        row = re.fullmatch(r"\s*(\d+)\s+(\d+)\s*", line)
+        if row:
+            printed.append([int(row.group(1)), int(row.group(2))])
+        elif printed:
+            break                       # the table ends at its first line that is not a row
+    check("its rows as printed, each length beside its angle", printed,
           [[1, 90], [2, 70], [3, 58], [4, 50], [6, 40], [8, 35], [10, 33]])
+    check("the module's rows are those", [list(r) for r in t["rows"]], printed)
     check("and E-34, quoted, is on the same page", _squash(t["rule"]) in _squash(text), True)
 
 
