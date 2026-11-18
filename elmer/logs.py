@@ -33,6 +33,7 @@ import threading
 import time
 import sys
 import traceback
+from contextlib import closing
 
 from . import db, startup
 from pathlib import Path
@@ -376,7 +377,8 @@ def install_request_logging(app):
         if startup.waiting() and request.endpoint not in (None, "static") \
                 and response.status_code < 400:
             try:
-                startup.note_first_page(db.connect(), elapsed / 1000.0)
+                with closing(db.connect()) as conn:
+                    startup.note_first_page(conn, elapsed / 1000.0)
             except Exception:               # never break a response over it
                 pass
         return response

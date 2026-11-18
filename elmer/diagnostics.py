@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import urllib.request
+from contextlib import closing
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -443,9 +444,9 @@ def check_accounts():
     """Whether the unit has said it is shared, and who on it is open."""
     from . import db
     try:
-        conn = db.connect()
-        people = db.users(conn)
-        shared = db.shared(conn)
+        with closing(db.connect()) as conn:
+            people = db.users(conn)
+            shared = db.shared(conn)
     except Exception as exc:
         _line(WARN, "accounts", f"could not look: {type(exc).__name__}: {exc}")
         return True
@@ -472,7 +473,8 @@ def check_manual():
     """ELMER's own guide, in the Library with the operator's manuals."""
     from . import db, manual
     try:
-        st = manual.status(db.connect())
+        with closing(db.connect()) as conn:
+            st = manual.status(conn)
     except Exception as exc:
         _line(WARN, "user's guide", f"could not look: {type(exc).__name__}: {exc}")
         return True
@@ -556,18 +558,18 @@ def check_position():
     """
     from . import db, gps, provenance
     try:
-        conn = db.connect()
-        saved = db.get_profile(conn)["settings"].get("location") or {}
-        if not gps.enabled(conn):
-            live, others = None, []
-        else:
-            watch = gps._watch.get("thread")
-            if watch is None or not watch.is_alive():
-                # --doctor on its own: no watch has looked, so look now.
-                gps._look(*gps.target(conn))
-            live = gps.place(conn)
-            others = [o for o in gps.heard()
-                      if not live or (o.get("lat"), o.get("lon")) != (live.get("lat"), live.get("lon"))]
+        with closing(db.connect()) as conn:
+            saved = db.get_profile(conn)["settings"].get("location") or {}
+            if not gps.enabled(conn):
+                live, others = None, []
+            else:
+                watch = gps._watch.get("thread")
+                if watch is None or not watch.is_alive():
+                    # --doctor on its own: no watch has looked, so look now.
+                    gps._look(*gps.target(conn))
+                live = gps.place(conn)
+                others = [o for o in gps.heard()
+                          if not live or (o.get("lat"), o.get("lon")) != (live.get("lat"), live.get("lon"))]
         _, account = provenance.choose(saved, live, others)
     except Exception as exc:              # one check that cannot be made must not cost the rest
         _line(WARN, "position used", f"could not be worked out ({type(exc).__name__}: {exc})")
@@ -593,9 +595,14 @@ def check_gps():
         conn = db.connect()
     except Exception:
         conn = None
-    host, port = gps.target(conn)
+    try:
+        host, port = gps.target(conn)
+        switched_off = conn is not None and not gps.enabled(conn)
+    finally:
+        if conn is not None:
+            conn.close()
     where = f"{host}:{port}"
-    if conn is not None and not gps.enabled(conn):
+    if switched_off:
         _line(WARN, "GPS", f"switched off for this unit - the typed QTH is "
                            f"used (./elmer.py --gpsd {host} turns it back on)")
         return True
@@ -726,10 +733,10 @@ def check_repeaters():
     spot = None
     try:
         from . import db, gps
-        conn = db.connect()
         from . import provenance
-        saved = db.get_profile(conn)["settings"].get("location") or {}
-        live = gps.place(conn) if gps.enabled(conn) else None
+        with closing(db.connect()) as conn:
+            saved = db.get_profile(conn)["settings"].get("location") or {}
+            live = gps.place(conn) if gps.enabled(conn) else None
         # Ranked as everywhere else (provenance.choose): a fix, then the
         # typed QTH, then anything unvouched - which used to win here over
         # the QTH the operator had typed.
@@ -761,7 +768,11 @@ def check_towerwitch_service():
         conn = db.connect()
     except Exception:
         conn = None
-    url = repeaters.service_url(conn)
+    try:
+        url = repeaters.service_url(conn)
+    finally:
+        if conn is not None:
+            conn.close()
     if not url:
         return True
     rows = repeaters.from_service(url, 46.0, -94.0, 100)
@@ -907,10 +918,10 @@ def check_net_role():
     """
     from . import cohort, db
     try:
-        conn = db.connect()
-        url = (db.unit_get(conn, cohort.URL_SETTING) or "").strip()
-        token = db.unit_get(conn, cohort.TOKEN_SETTING) or ""
-        auto = cohort.auto_join_wanted(conn)
+        with closing(db.connect()) as conn:
+            url = (db.unit_get(conn, cohort.URL_SETTING) or "").strip()
+            token = db.unit_get(conn, cohort.TOKEN_SETTING) or ""
+            auto = cohort.auto_join_wanted(conn)
     except Exception as exc:
         _line(WARN, "hall", f"could not read the unit settings ({exc})")
         return True
@@ -1091,8 +1102,12 @@ def check_op25():
         conn = db.connect()
     except Exception:
         conn = None
-    procs = op25.running(conn)
-    armed = op25.wanted(conn)
+    try:
+        procs = op25.running(conn)
+        armed = op25.wanted(conn)
+    finally:
+        if conn is not None:
+            conn.close()
     if not procs:
         if armed:
             _line(OK, "OP25", "not running; it would be stopped when a game starts")
@@ -1271,7 +1286,8 @@ def check_start():
     """
     from . import db, startup
     try:
-        record = startup.last(db.connect())
+        with closing(db.connect()) as conn:
+            record = startup.last(conn)
     except Exception as exc:
         _line(WARN, "start", f"could not be read ({exc})")
         return True

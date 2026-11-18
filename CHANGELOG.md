@@ -5,6 +5,10 @@ which in this repository is written as a sentence about what changed for
 the person using it. `git log` has the rest. The build a unit runs is the
 short commit id on its dashboard and in every problem report.
 
+## 2026-11-18
+
+- A busy unit holds its open files down: every page of somebody's, the page that asks who is at the controls, and every self-check left a database connection open for the garbage collector to find, which under heavy use reached more than a kiosk is allowed to hold.
+
 ## 2026-11-17
 
 - A unit left open no longer locks up after half an hour: telling the network it was there left a database connection open every few seconds, until it could open neither its database nor the next page and every click only spun.

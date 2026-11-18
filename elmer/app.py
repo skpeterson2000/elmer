@@ -17,6 +17,7 @@ import re
 import sqlite3
 import threading
 import time
+from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 import os
 import shutil
@@ -100,7 +101,10 @@ def _ask_who():
     """
     if request.endpoint not in MINE:
         return None
-    connection = db.connect()
+    # The request's own connection, closed when the request ends. A
+    # connection of its own here was never closed: two open files left
+    # behind by every page of somebody's, which is most of them.
+    connection = conn()
     who = _wanted_user()
     if who is not None and db.user_exists(connection, who):
         return None
@@ -118,7 +122,7 @@ def _ask_who():
 def who_page():
     """Who is at the controls. The door, and the only page that assumes
     nothing."""
-    connection = db.connect()
+    connection = conn()
     people = []
     for person in db.users(connection):
         people.append({
@@ -251,7 +255,11 @@ def _remember_private_names(connection=None):
     bugreport.held_names. Called on the first request and whenever one of
     them is saved; the log's patterns find the rest on their own."""
     try:
-        calls, places = bugreport.held_names(connection or db.connect())
+        if connection is None:
+            with closing(db.connect()) as own:
+                calls, places = bugreport.held_names(own)
+        else:
+            calls, places = bugreport.held_names(connection)
         logs.remember_callsign(*calls)
         logs.remember_private(*places)
     except (sqlite3.Error, OSError) as exc:
@@ -7476,7 +7484,8 @@ def _ask_net(running, level="technician", section=None, seconds=None):
             # blueprint order, said plainly, where it has not. The conductor
             # calls this from its own thread, so the database is opened here
             # rather than taken from the request that is not there.
-            measured = difficulty.measure(difficulty.load(db.connect(), pool_id))
+            with closing(db.connect()) as own:
+                measured = difficulty.measure(difficulty.load(own, pool_id))
             running.set_plan(tournament.plan(
                 pool_id, wanted, difficulty_of=difficulty.ranker(measured)))
             log.info("net: tournament drawn, %d%% of the pool measured, %s",
@@ -7658,7 +7667,8 @@ def difficulty_module_measure(pool_id):
     """How hard the pool's questions have measured on this unit, for a
     draw to go by - opened on a connection of its own, since the hall's
     conductor and the mode button both come here."""
-    measured = difficulty.measure(difficulty.load(db.connect(), pool_id))
+    with closing(db.connect()) as own:
+        measured = difficulty.measure(difficulty.load(own, pool_id))
     return {q: m["hardness"] for q, m in measured.items() if m.get("measured")}
 
 
