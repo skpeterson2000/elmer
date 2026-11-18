@@ -5,6 +5,10 @@ which in this repository is written as a sentence about what changed for
 the person using it. `git log` has the rest. The build a unit runs is the
 short commit id on its dashboard and in every problem report.
 
+## 2026-11-17
+
+- A unit left open no longer locks up after half an hour: telling the network it was there left a database connection open every few seconds, until it could open neither its database nor the next page and every click only spun.
+
 ## 2026-10-06
 
 - The golf narrator reads all eighteen holes of Pebble Beach: each hole whole at the tee - par and yards - and a line of color the first time a ball finds the fairway, the sand, the water or the green, from Stillwater Cove through the Cliffs of Doom to Carmel Bay.

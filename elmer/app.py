@@ -8938,6 +8938,12 @@ def _describe_this_unit():
         out["url"] = f"http://{host}:{app.config.get('PORT', 5000)}"
     except Exception:
         out.setdefault("url", "")
+    # Closed every time. This runs for every announcement sent and every one
+    # heard, this unit's own included - several a minute - and a connection
+    # left open keeps two files open. A kiosk reached its limit of open files
+    # in under half an hour, could open neither its database nor the next
+    # page, and the browser spun for ever.
+    connection = None
     try:
         connection = db.connect()
         out["share_position"] = db.unit_get(connection, "share_position",
@@ -8950,6 +8956,9 @@ def _describe_this_unit():
             out["fix"] = fix
     except Exception:
         pass
+    finally:
+        if connection is not None:
+            connection.close()
     try:
         room = party.room()
         if room is not None:
