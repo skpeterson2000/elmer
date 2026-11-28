@@ -75,6 +75,8 @@ try:
         ("/j/1", "tick"),
         ("/lab", "calcAnt"),
         ("/bandplan", "bpRender"),
+        # The station log, where an activation is counted in the field.
+        ("/logbook", "lbLoad"),
         ("/", "api"),
         # The drill loop, and the two scripts that hang off it: the run
         # ladder's painter and the sound switch. chime.js is loaded only

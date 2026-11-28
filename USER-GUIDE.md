@@ -64,6 +64,11 @@ This guide is long because ELMER does a lot, and a long guide is no use to someb
 - Check what I am allowed to transmit, and where - *The band plan*
 - Work out whether a particular contact will happen - *Make Contact*
 - Plan a park or summit activation - *Parks and summits*
+- Plan a day of two or three parks, with the light, the bands and the weather at each - *Parks and summits: A day out*
+- Log contacts, at home or at a park, and see whether the activation has counted - *The log*
+- Upload an activation to POTA or SOTA - *The log: The files the programs take*
+- Get WSJT-X's logged contacts into my log - *The log: From WSJT-X*
+- Spot myself from a park - *The log: Spotting yourself*
 - Decide whether tonight is worth it for moonbounce - *EME*
 
 **Everything else**
@@ -793,7 +798,77 @@ POTA and SOTA, the two programs that give a portable outing a reason. Almost eve
 
 ![On the air now: the parks being activated, by band, each band a button into the reach map - from the real POTA feed when this was taken](docs/screenshots/guide/pota-onair.png)
 
+### A day out
+
+The parks and summits you mean to drive to, in order, and the time you mean to be on the air at each. Add a stop by its reference or its name in the box under the panel, or press **Add to the day out** on a park looked up below. Each stop has a box for the day and time in your own clock, the hours you mean to stay, an arrow to move it earlier in the day, and a cross to take it out.
+
+Under each stop:
+
+- **The leg:** how far it is from the station, or from the stop before, and the bearing. It is a straight line; a road is longer.
+- **The light:** when the sun sets after you arrive, and how long that leaves you. A stop that will be dark before you leave says so, and so does one you will reach after dark.
+- **The bands:** the forecast run from that park, at that hour, over the time you will be there, best first. It uses the flux and K index as they are today. The sun is exactly known days ahead and the rest is not, and the line under the stops says so.
+- **The weather**, once the day is packed: the sky in the forecaster's words, the temperature, the wind and the chance of rain, at that stop at that hour.
+- **What the program's record says** about the park, when it has been fetched.
+- **0000 UTC.** A stop that runs past it gets a line in amber saying when that is in your clock. POTA counts each UTC day on its own, and in the Americas that day ends in the early evening, so a stop that crosses it is two activations, each wanting its own ten.
+
+**Pack for the day** fetches everything the day needs while there is a signal: each stop's record, the weather at each stop at its hour from the National Weather Service, and the towns, parks, summits and ground around the first stop. It works from the unit's own screen, and it shows what it is doing as it goes. The weather is for the United States and about a week ahead; a stop it cannot answer for is said. **Print the day** puts the plan on a sheet for the vehicle, with the coordinates of each stop and every time in your clock with UTC beside it. **Start the activation here** opens the log ready to start at that stop, and **Reach map from there** opens the Band Plan's reach map drawn from the park, at the stop's hour.
+
+![A day out: two parks, each with its leg, its light, its bands and its weather](docs/screenshots/guide/outing.png)
+
+### Within a day's drive
+
 **Within a day's drive** fetches the parks and summits between two distances of where you are, or of somewhere you type, and **Print nearest** puts the list on a sheet for the Printouts shelf. **One park or summit** looks one up by name or reference and shows what the people who went there actually did: which bands, which hours, what they said. **What counts** quotes each program's rules, **Whose land it is** quotes the regulations, and **What you would be carrying** judges your gear against each program: a vehicle whip is a park antenna and a disqualification on a summit. Neither program can give you permission to be somewhere.
+
+## The log
+
+Your contacts, kept on this unit under your account. Whoever is signed in sees their own log and nobody else's, at the unit or on a phone, so each person on a shared unit keeps a log of their own. Contacts made at home go in it, and so do the contacts of each activation, kept apart.
+
+### Starting an activation
+
+Under **Start an activation**, choose POTA or SOTA, and name the park, both parks of a two-fer (US-1234, US-5678), or the summit. Type part of a name and the parks and summits this unit holds are offered. **Signing as** starts with the callsign on your account; change it if you are operating a club call. **Grid** starts with where the station is now, from the GPS if there is one; correct it if you are setting this up at home the night before. Press **Start**, and every contact you log goes to that activation until you press **End this activation**. Starting another ends the one before. An ended activation can be opened again from the list with **Carry on with it**.
+
+![An activation under way: the count in its UTC day, a duplicate, a park-to-park, and a spot](docs/screenshots/guide/log-activation.png)
+
+### Logging a contact
+
+Type their call and press Enter. The band, the frequency and the mode stay as they were from the last contact, because an activator calls on one frequency for an hour and should have to type the other station's call and nothing else. Type a frequency and the band follows it; a frequency on the wrong band is refused, in words. The reports start at 59 for phone and 599 for CW, and change with the mode until you type your own. **Their park or summit** is for a park-to-park or a summit-to-summit. The time is now, in UTC, unless you type one: four figures, like 1432, and a date beside it for a contact from another day. That is how a paper log is copied in afterwards.
+
+While you type a call, the line under the form says three things: whether it would be a duplicate, when you last worked that station, and the park it is spotted at in the latest POTA sample. The spotted park fills in **Their park or summit** on its own.
+
+**Correct** puts a contact back in the form to change; **×** deletes it, after asking.
+
+### What counts
+
+The big number is the contacts that count in this UTC day, against what the program asks for: **6 of 10** for POTA, **of 4** for SOTA's points. It turns green when it is there.
+
+- **POTA** counts a station once per band, per mode, per UTC day, and again when they are at a park of their own. K1ABC on 20 m SSB and K1ABC on 20 m CW are two contacts; K1ABC twice on 20 m SSB is one.
+- **SOTA's** points want four different stations, so the same station on another band does not count again. One contact makes it an activation.
+- A **duplicate** is logged, because it happened, struck through in the list, and not counted. It is left out of the file you upload.
+- **The UTC day.** Under the count, the page says when this UTC day ends in your own clock: 6:00 PM in Central winter time. In the last hour it says so in amber, and says that the contacts after it count toward the next day. Contacts in two UTC days are counted as two days, side by side.
+
+![The contacts, newest first, the duplicate struck through and not counted](docs/screenshots/guide/log-contacts.png)
+
+### The files the programs take
+
+Each activation has its export buttons, on the activation itself and in the **Activations** list.
+
+- **POTA:** **ADIF for** each park, one file per park, named as POTA asks: `CALL@PARK-YYYYMMDD.adi`. A two-fer is two files, each with every contact in it. Upload each at pota.app, on the **My Log Uploads** page.
+- **SOTA:** **SOTA CSV** in the format the SOTA database takes, one file for each UTC day the activation ran into, and **ADIF** beside it. Upload at sotadata.org.uk as an activator log.
+- **Every contact as ADIF**, under the list, is the whole log in one file, for a general logbook program or for Logbook of the World's TQSL.
+
+Each export is also kept on the unit, in the `logbook` folder of its state directory, so a file downloaded on the kiosk can be found again. ELMER holds no login to POTA or SOTA, and uploading is yours to do.
+
+### From WSJT-X
+
+Tick **Contacts I log in WSJT-X or JTDX come to this log**, and each contact you log there arrives in your log: in the open activation if there is one, otherwise among the contacts made at home, marked **WSJT-X**. One account takes them at a time, because a contact belongs in one log; ticking it on yours takes them from whoever had them. ELMER hears WSJT-X through the same listener as the Band Plan's **heard here** spots, set up under **WSJT-X listener** on the Band Plan. If WSJT-X logs contacts that no account is taking, the panel says how many.
+
+### Spotting yourself
+
+An open POTA activation has **Spot me on POTA**, with the frequency and mode of your last contact filled in and a box for a comment. The first press shows exactly what will be sent: your call, the park, the frequency, the mode and your comment, to POTA's spot list. Nothing goes until you press **Send it**. A two-fer is spotted at its first park, with the others named in the comment. With no signal, the page says the spot was not sent, and nothing is tried again behind your back.
+
+SOTA's spotting service is not open to new programs, so ELMER does not post there. A summit's activation links to SOTAwatch, to spot yourself there. In its place, a summit gets a line saying where the GPS, or the phone, puts you against the top: how many meters below the summit's height, and how far from its point. The activation zone is typically within 25 vertical meters of the top, and each Association sets its own. A GPS height is good to ten or twenty meters at best, so the ground under your feet is the better judge.
+
+ELMER cannot tell whether you are inside a park. POTA publishes one point for each park, not its boundary. Whether two parks overlap enough for a two-fer is for POTA's own map to show.
 
 ## Printouts
 
@@ -1065,10 +1140,10 @@ Everything above has a command-line form for a unit reached over a network or a 
 Nothing about you goes out with any request, and nothing is sent from a unit that you have not pressed for or switched on knowing what it carries.
 
 - **Fetched, automatically, when there is a network:** the space weather, the ionosonde record, the meteor and moon tables, the coordinator's plan, the weather at a golf course, the POTA spot feed sampled every twenty minutes, and the FCC's license files. None of these requests carries anything of yours. The ones nobody asked for - the spot feed, the FCC's files and their index, the update check, the weekly report, the GPS watch, and reading new books onto the Library's index - wait while the unit is in use: a game or people at the table, or a net, where somebody has played, answered, joined or pressed something in the last ten minutes; a mock exam while its answers are arriving; or somebody answering questions in the last few minutes. A table left seated or a net left open with nobody doing anything does not hold them. They run when it is idle, never mid-question, and the log says when one waited and when it went ahead. One that has waited a whole day stops waiting for ten quiet minutes and runs in the first five, and the log says it ran on the backstop. Anything you press for yourself - **Catalogue new books**, fetching an FCC file from the Station panel - runs at once.
-- **Fetched when you ask:** a callsign lookup with the callsign as the query; a place name to be turned into coordinates; the repeaters for your state under your own RepeaterBook token; a park's or summit's record from POTA or SOTA; the ground at a spot you ask to have rated, which sends that spot's coordinates to the USDA soil survey, the USGS water survey and the elevation service; and, when you press **Check its firmware** with a NanoVNA V2 on the Tools page, the vendor's public firmware page at nanorfe.com, read to see whether it lists a release ELMER does not know. Nothing is ever written to the instrument.
-- **Listened for, never sent:** the decodes your own WSJT-X or JTDX broadcasts, for the reach map's **heard here** spots. ELMER listens on UDP port 2237 on this machine alone, unless you open it to your network from the unit itself under **WSJT-X listener** on the Band Plan; it receives and never transmits anything back.
-- **Sent when you press:** a problem report, after you have read it. **Sent when you switch it on:** the weekly field report, described beside its switch. Both carry a four-character mark of the unit so two reports from the same unit can be told apart, and nothing else that names you.
-- **Never:** your progress, your notes, your answers, your callsign, your QTH or anyone's phone. Progress is kept on the unit in `data/elmer.db`, and the phones at a game night talk to the table's unit and nowhere else.
+- **Fetched when you ask:** a callsign lookup with the callsign as the query; a place name to be turned into coordinates; the repeaters for your state under your own RepeaterBook token; a park's or summit's record from POTA or SOTA; for **Pack for the day**, each stop's record and the weather at each stop's coordinates and hour from the National Weather Service; the ground at a spot you ask to have rated, which sends that spot's coordinates to the USDA soil survey, the USGS water survey and the elevation service; and, when you press **Check its firmware** with a NanoVNA V2 on the Tools page, the vendor's public firmware page at nanorfe.com, read to see whether it lists a release ELMER does not know. Nothing is ever written to the instrument.
+- **Listened for, never sent:** the decodes your own WSJT-X or JTDX broadcasts, for the reach map's **heard here** spots, and the contacts it logs, for the log of the account that asked for them. ELMER listens on UDP port 2237 on this machine alone, unless you open it to your network from the unit itself under **WSJT-X listener** on the Band Plan; it receives and never transmits anything back.
+- **Sent when you press:** a problem report, after you have read it; and a POTA spot from the log, which is your call, the park, the frequency, the mode and your comment, shown to you before **Send it** sends it to POTA's spot list. **Sent when you switch it on:** the weekly field report, described beside its switch. Both carry a four-character mark of the unit so two reports from the same unit can be told apart, and nothing else that names you.
+- **Never:** your progress, your notes, your answers, your log, your QTH or anyone's phone. Your callsign leaves only in a spot you send. Progress is kept on the unit in `data/elmer.db`, and the phones at a game night talk to the table's unit and nowhere else.
 
 ## When something goes wrong
 

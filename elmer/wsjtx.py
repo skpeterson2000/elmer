@@ -17,7 +17,10 @@ The protocol is WSJT-X's NetworkMessage.hpp: a Qt QDataStream, big-endian,
 every message opening with the magic 0xadbccbda, a schema number, a type
 and the sending program's id. Status (1) carries the dial frequency, so the
 band; Decode (2) the message text and SNR; WSPRDecode (10) a grid outright.
-Nothing here trusts a packet: every field is bounds-checked, and a bad one
+QSO Logged (5) is the one message that is not about the air: WSJT-X sends
+it when the operator presses Log QSO, and the contact goes to the station
+log of whichever account asked for WSJT-X's contacts (logbook.py) - or
+nowhere, when nobody has. Nothing here trusts a packet: every field is bounds-checked, and a bad one
 is dropped and counted, never allowed to stop the listener.
 """
 import ipaddress
@@ -28,14 +31,14 @@ import socket
 import struct
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from . import bandplan, geocode, paths
 
 log = logging.getLogger("elmer")
 
 MAGIC = 0xADBCCBDA
-STATUS, DECODE, CLEAR, CLOSE, WSPR = 1, 2, 3, 6, 10
+STATUS, DECODE, CLEAR, LOGGED, CLOSE, WSPR = 1, 2, 3, 5, 6, 10
 CONFIG = paths.STATE / "wsjtx.json"
 DEFAULTS = {"enabled": True, "host": "127.0.0.1", "port": 2237, "multicast": ""}
 HEARD_MINUTES = 30            # how long a station heard stays on the map
@@ -91,6 +94,24 @@ class _Reader:
             raise Malformed("a string %d bytes long" % n)
         return self._take(n).decode("utf-8", "replace")
 
+    def when(self):
+        """A QDateTime: a Julian day, milliseconds since midnight, and a
+        time spec - with an offset after it when the spec says so. WSJT-X
+        writes UTC; a zone by name (spec 3) is not something it sends."""
+        julian = struct.unpack(">q", self._take(8))[0]
+        ms = self.u32()
+        spec = self.u8()
+        offset = self.i32() if spec == 2 else 0
+        if spec == 3:
+            raise Malformed("a time zone by name")
+        if julian <= 0 or ms == 0xFFFFFFFF or ms >= 86400000:
+            return None
+        try:
+            day = datetime.fromordinal(julian - 1721425).replace(tzinfo=timezone.utc)
+        except (ValueError, OverflowError):
+            raise Malformed("a date that is not one")
+        return day + timedelta(milliseconds=ms) - timedelta(seconds=offset)
+
 
 def parse(data):
     """One datagram -> a dict with its type and the fields ELMER uses, or
@@ -140,6 +161,18 @@ def parse(data):
         off_air = r.boolean()
         return {"type": WSPR, "id": source, "new": new, "snr": snr, "hz": freq, "call": call,
                 "grid": grid, "off_air": off_air}
+    if kind == LOGGED:
+        out = {"type": LOGGED, "id": source, "off": r.when(), "call": r.utf8(), "grid": r.utf8(),
+               "hz": r.u64(), "mode": r.utf8(), "rst_sent": r.utf8(), "rst_rcvd": r.utf8()}
+        r.utf8()                                   # Tx power
+        out["comment"], out["name"] = r.utf8(), r.utf8()
+        try:                                       # schema 2 and later
+            out["on"] = r.when()
+            r.utf8()                               # operator
+            out["my_call"], out["my_grid"] = r.utf8(), r.utf8()
+        except Malformed:
+            out.setdefault("on", None)
+        return out
     if kind in (CLEAR, CLOSE):
         return {"type": kind, "id": source}
     return None
@@ -259,10 +292,12 @@ class Listener:
     """The UDP listener: one thread, alive for as long as the server is,
     standing aside when it cannot bind and trying again."""
 
-    def __init__(self, heard=None):
+    def __init__(self, heard=None, on_logged=None):
         self.heard = heard or Heard()
         self.config = load_config()
-        self.state = {"listening": False, "error": None, "last_packet": None, "packets": 0, "dropped": 0}
+        self.state = {"listening": False, "error": None, "last_packet": None, "packets": 0, "dropped": 0,
+                      "logged": 0, "logged_nowhere": 0, "last_logged": None}
+        self.on_logged = on_logged
         self._stop = threading.Event()
         self._restart = threading.Event()
         self._thread = None
@@ -356,7 +391,9 @@ class Listener:
                     self.state["last_packet"] = time.time()
                     try:
                         msg = parse(data)
-                        if msg:
+                        if msg and msg["type"] == LOGGED:
+                            self.logged(msg)
+                        elif msg:
                             self.heard.take(msg)
                     except Malformed as exc:
                         self.state["dropped"] += 1
@@ -377,6 +414,28 @@ class Listener:
                 sock.close()
         self.state["listening"] = False
 
+    def logged(self, msg):
+        """A contact WSJT-X logged: into the station log of the account that
+        asked for them. One that goes nowhere is counted, so the log page
+        can say WSJT-X is logging and nobody is taking it."""
+        hand = self.on_logged
+        if hand is None:
+            from . import logbook
+            hand = logbook.from_wsjtx
+        try:
+            row = hand(msg)
+        except Exception as exc:   # noqa: BLE001 - a contact that will not log must not end the listener
+            row = None
+            log.warning("WSJT-X logged a contact the station log would not take: %s", exc)
+        if row:
+            self.state["logged"] += 1
+            self.state["last_logged"] = {"call": row["call"], "band": row["band"], "mode": row["mode"],
+                                         "utc": row["utc"]}
+            log.info("WSJT-X logged a contact on %s %s into the station log", row["band"], row["mode"])
+        else:
+            self.state["logged_nowhere"] += 1
+        return row
+
     def snapshot(self):
         """For the page: whether it is listening and where, what WSJT-X
         last said about itself, and the stations heard lately."""
@@ -389,6 +448,8 @@ class Listener:
                 "last_packet": datetime.fromtimestamp(last, timezone.utc).isoformat(timespec="seconds") if last else None,
                 "quiet_s": round(time.time() - last) if last else None,
                 "dropped": self.state["dropped"], "station": station,
+                "logged": self.state["logged"], "logged_nowhere": self.state["logged_nowhere"],
+                "last_logged": self.state["last_logged"],
                 "dial": [{"mhz": round(d["hz"] / 1e6, 4), "mode": d["mode"]} for d in dials],
                 "minutes": HEARD_MINUTES, "spots": self.heard.recent()}
 

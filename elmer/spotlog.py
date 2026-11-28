@@ -27,6 +27,7 @@ import logging
 import re
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections import Counter
 from datetime import datetime, timezone
@@ -202,6 +203,41 @@ def sample():
         log.warning("POTA spot record could not be saved at %s: %s", STORE, exc)
     log.debug("spots: %d on the feed, %d new", len(spots or []), new)
     return new
+
+
+# Posting a spot: the same request pota.app's own Add Spot form makes, and
+# the open-source loggers that spot from the field. It needs no login. It
+# is the one thing ELMER sends to POTA, and only when the operator presses
+# for it with the fields in front of them - see DESIGN.md, What leaves a unit.
+POST_SPOT = "https://api.pota.app/spot"
+
+
+def spot_body(activator, reference, khz, mode, comments=""):
+    """The spot as it will be sent, for the page to show before it goes."""
+    khz = float(khz)
+    return {"activator": activator, "spotter": activator,
+            "frequency": (f"{khz:.3f}".rstrip("0").rstrip(".")), "reference": reference,
+            "mode": mode, "source": "ELMER", "comments": (comments or "")[:100]}
+
+
+def post_spot(body, timeout=TIMEOUT):
+    """Send a spot. Returns (ok, words). A refusal or no network is said
+    in words and in the log, never raised."""
+    data = json.dumps(body).encode("utf-8")
+    request = urllib.request.Request(POST_SPOT, data=data, method="POST",
+                                     headers={"User-Agent": USER_AGENT, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            response.read(4096)
+            status = response.status
+    except urllib.error.HTTPError as exc:
+        log.warning("POTA spot not taken: the server answered %s", exc.code)
+        return False, f"POTA did not take the spot - it answered {exc.code}"
+    except (OSError, ValueError) as exc:
+        log.warning("POTA spot not sent: %s", exc)
+        return False, "the spot was not sent - there is no route to POTA from here just now"
+    log.info("POTA spot sent (%s %s)", body.get("mode"), body.get("frequency"))
+    return 200 <= status < 300, ("spotted" if 200 <= status < 300 else f"POTA answered {status}")
 
 
 def watch(minutes=EVERY_MINUTES):

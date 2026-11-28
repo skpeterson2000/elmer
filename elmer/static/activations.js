@@ -426,6 +426,16 @@ function acCard(r) {
     if (hint) hint.textContent = 'the printed sheet is measured from ' + name;
     toast('Sheet from ' + name, 'Print nearest measures from there now');
   }});
+  /* The two things somebody does next with a place they have looked up:
+     put it in the day, or start working it. */
+  const next = document.getElementById('ac-pick-next');
+  if (next) {
+    next.innerHTML = r.ref ? (typeof otAdd === 'function'
+      ? '<button class="btn sm" id="ac-to-day">Add to the day out</button> ' : '') +
+      '<a class="btn sm" href="/logbook?start=' + encodeURIComponent(r.ref) + '">Start an activation here</a>' : '';
+    const add = document.getElementById('ac-to-day');
+    if (add) add.onclick = () => otAdd(r.ref);
+  }
 }
 
 async function acPickRef(ref) {

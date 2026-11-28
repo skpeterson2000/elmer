@@ -203,6 +203,46 @@ CREATE TABLE IF NOT EXISTS setting (
     k TEXT PRIMARY KEY,
     v TEXT NOT NULL
 );
+
+-- The station log (logbook.py). An activation is a park or a summit worked
+-- from, with the callsign signed there, and refs is a comma-separated list
+-- because a two-fer is one activation at two parks. A contact belongs to an
+-- activation, or to none when it was made at home. Both tables are the
+-- account's own, like everything else personal here.
+CREATE TABLE IF NOT EXISTS activation (
+    id       INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id  INTEGER NOT NULL DEFAULT 1,
+    program  TEXT NOT NULL,
+    refs     TEXT NOT NULL,
+    my_call  TEXT NOT NULL,
+    my_grid  TEXT NOT NULL DEFAULT '',
+    started  TEXT NOT NULL,
+    ended    TEXT,
+    note     TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS activation_user ON activation (user_id, ended);
+
+CREATE TABLE IF NOT EXISTS qso (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id       INTEGER NOT NULL DEFAULT 1,
+    activation_id INTEGER,
+    utc           TEXT NOT NULL,
+    call          TEXT NOT NULL,
+    band          TEXT NOT NULL,
+    freq_khz      REAL,
+    mode          TEXT NOT NULL,
+    rst_sent      TEXT NOT NULL DEFAULT '',
+    rst_rcvd      TEXT NOT NULL DEFAULT '',
+    their_refs    TEXT NOT NULL DEFAULT '',
+    their_state   TEXT NOT NULL DEFAULT '',
+    their_grid    TEXT NOT NULL DEFAULT '',
+    name          TEXT NOT NULL DEFAULT '',
+    note          TEXT NOT NULL DEFAULT '',
+    station_call  TEXT NOT NULL DEFAULT '',
+    source        TEXT NOT NULL DEFAULT 'hand',
+    created       TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS qso_user ON qso (user_id, activation_id, utc);
 """
 
 # Tables that hold somebody's own work, and so gained a user_id when ELMER
@@ -217,6 +257,11 @@ PER_USER = (
     ("cw_char", "PRIMARY KEY (user_id, ch)"),
     ("kv", "PRIMARY KEY (user_id, k)"),
 )
+
+# Personal tables born with a user_id, so the version 2 migration above has
+# nothing to carry over in them - and must not try, since an old database
+# has not got them yet. They go with the account all the same.
+BORN_PER_USER = ("qso", "activation")
 
 
 def utcnow():
@@ -754,6 +799,8 @@ def remove_user(conn, user_id):
     if conn.execute("SELECT COUNT(*) c FROM profile").fetchone()["c"] <= 1:
         raise ValueError("this is the only user on the unit")
     for table, _pk in PER_USER:
+        conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
+    for table in BORN_PER_USER:
         conn.execute(f"DELETE FROM {table} WHERE user_id = ?", (user_id,))
     conn.execute("DELETE FROM profile WHERE id = ?", (user_id,))
     conn.commit()

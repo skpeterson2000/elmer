@@ -228,6 +228,16 @@ The Library's search finds ELMER's own history and quotation cards, by what
 they say or who said it, and a printout can carry one in the space its last
 page leaves over — ELMER's choice or the operator's picks, never at the cost
 of a page.
+ELMER keeps a log now, each account its own: an activation is counted the
+way POTA or SOTA will count it, in its UTC day, with duplicates struck
+through and the day's end shown in your own clock, and it exports an ADIF
+file per park as POTA names them and SOTA's CSV; WSJT-X's logged contacts
+can come straight in. A day out plans the parks and summits being driven to,
+with each stop's leg, its sunset, the bands from there at that hour, its
+weather once packed, and a warning where it runs past 0000 UTC; it prints
+for the vehicle, opens the log ready at each stop, and draws the reach map
+from the park. An open POTA activation can spot itself, shown first and
+sent on a second press.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.
 
 **What does not work yet.**
@@ -256,6 +266,14 @@ of a page.
   through a table's wifi like any phone.
 - The propagation forecast loses to persistence on the ledger it keeps
   about itself, and it says so on the page.
+- The log cannot say whether you are inside a park. POTA publishes one point
+  per park, not its boundary, and the boundary data that exists is too big
+  for a Pi, so a two-fer's overlap is for POTA's own map to show. Legs on a
+  day out are straight lines; there is no road routing.
+- SOTA spotting from ELMER is not possible: SOTA's API refuses write access
+  to new programs. The log links to SOTAwatch to spot yourself there.
+- A POTA spot is sent the way pota.app's own form sends it, without a login;
+  it has been proved against a stand-in, not yet against POTA itself.
 
 **The reasoning.** Everything about *why* it works the way it does — the
 fidelity rules, the games, the propagation model and its ledger, the hall,

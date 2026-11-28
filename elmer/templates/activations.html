@@ -26,6 +26,35 @@
   <div class="row" id="ac-live-bands" style="gap:.4rem;flex-wrap:wrap"></div>
 </div>
 
+{#- A day out: the stops in order and what to know at each. The plan is the
+    account's own; the bands are computed, the weather and the records are
+    what Pack for the day kept. See outing.py. -#}
+<div class="panel mt" id="ot">
+  <div class="spread">
+    <div class="panel-title" style="margin:0">A day out</div>
+    <span class="tiny muted" id="ot-when"></span>
+  </div>
+  <p class="small muted" style="margin:.4rem 0 .6rem;max-width:80ch">
+    The parks and summits you mean to drive to, in order, and the time you mean
+    to be on the air at each. Each stop says how far the leg is, when the sun
+    sets after you get there, which bands the forecast likes from there at that
+    hour, and whether it runs past the end of the UTC day. <b>Pack for the
+    day</b> fetches each stop's record and its weather while there is a signal,
+    so the plan still answers in a valley with none.
+  </p>
+  <div id="ot-stops"></div>
+  <div class="row" style="margin-top:.6rem;gap:.5rem;align-items:center">
+    <input class="btn sm" id="ot-add" type="text" style="min-width:16rem" autocomplete="off"
+           placeholder="add a stop: US-1234, W0D/BB-001, or a name">
+    <button class="btn sm" id="ot-add-go">Add</button>
+    <button class="btn sm primary" id="ot-pack">Pack for the day</button>
+    <button class="btn sm" id="ot-print">Print the day</button>
+    <button class="btn sm ghost" id="ot-clear">Clear</button>
+  </div>
+  <div id="ot-matches" class="row" style="margin-top:.4rem;gap:.4rem"></div>
+  <p class="tiny muted" id="ot-pack-lines" style="margin:.5rem 0 0"></p>
+</div>
+
 <div class="panel mt">
   <div class="spread">
     <div class="panel-title" style="margin:0">Within a day's drive</div>
@@ -84,6 +113,9 @@
   </div>
   <div id="ac-pick-matches" class="mt" hidden></div>
   <div id="ac-pick-card" class="mt"></div>
+  {# What to do next with the place looked up: ELMER's own, beside the card
+     rather than in it - the card's links are the program's pages. #}
+  <div id="ac-pick-next" class="row" style="margin-top:.7rem;gap:.4rem"></div>
 </div>
 
 <div class="panel mt">
@@ -146,4 +178,5 @@
 window.CALLSIGN = {{ (profile.callsign or '')|tojson }};</script>
 <script src="{{ asset('parkcard.js') }}"></script>
 <script src="{{ asset('activations.js') }}"></script>
+<script src="{{ asset('outing.js') }}"></script>
 {% endblock %}

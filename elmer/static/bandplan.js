@@ -153,6 +153,10 @@ async function bpLoad() {
   const hashParts = decodeURIComponent(location.hash.slice(1)).toLowerCase().split(',');
   const asked = hashParts[0];
   bpWantSpots = hashParts.includes('spots');
+  const atPart = hashParts.find(p => p.startsWith('at='));
+  const whenPart = hashParts.find(p => p.startsWith('when='));
+  bpAt = atPart ? atPart.slice(3).toUpperCase() : '';
+  bpWhen = whenPart ? whenPart.slice(5).toUpperCase() : '';
   const linked = asked && bpData.bands.find(
     b => b.name.replace(/\s+/g, '').toLowerCase() === asked.replace(/\s+/g, ''));
   const known = name => name && bpData.bands.some(b => b.name === name);
@@ -1758,7 +1762,7 @@ async function bpRefine() {
   const ant = bpReachAntenna();
   const antKey = JSON.stringify(ant);
   try {
-    const r = await fetch('/api/bandplan/reach?' + new URLSearchParams(Object.assign({band: key.split('|')[0], mode: mode, top: top.toFixed(2), bottom: bottom.toFixed(2), left: left.toFixed(2), span: span.toFixed(2), step: step}, ant)), {cache: 'no-store'});
+    const r = await fetch('/api/bandplan/reach?' + new URLSearchParams(Object.assign({band: key.split('|')[0], mode: mode, top: top.toFixed(2), bottom: bottom.toFixed(2), left: left.toFixed(2), span: span.toFixed(2), step: step}, ant, bpReachFrom())), {cache: 'no-store'});
     const w = await r.json();
     // An answer for settings changed while it was on its way is not this map.
     if (!w.ok || bpView.band !== key || bpReachMode() !== mode || JSON.stringify(bpReachAntenna()) !== antKey) return;
@@ -1915,6 +1919,16 @@ function bpReachBind() {
    for software that connects to its API - see DESIGN.) */
 let bpSpots = null, bpPlace = null, bpSpotBand = null, bpSpotHits = [], bpSpotTimer = null;
 let bpWantSpots = false;           // opened from a link asking for the spots - see bpLoad
+/* Opened from a day out: the map drawn from a park or a summit ("at=US-0690")
+   and at the hour of the stop ("when=" a UTC time) rather than from here, now. */
+let bpAt = '', bpWhen = '';
+
+function bpReachFrom() {
+  const o = {};
+  if (bpAt) o.at = bpAt;
+  if (bpWhen) o.when = bpWhen;
+  return o;
+}
 const SPOT_REFRESH_MS = 60 * 1000;
 
 const spotBandKey = name => String(name || '').replace(/\s+/g, '').toLowerCase();
@@ -2603,7 +2617,14 @@ function bpReachForecastShown(on) {
   if (words) words.hidden = on;
   const a = document.getElementById('bp-reach-title-a'), b = document.getElementById('bp-reach-title-b');
   if (a) a.textContent = on ? 'Where' : 'Who is on';
-  if (b) b.textContent = on ? 'reaches from here, now' : 'now - heard here and spotted';
+  let from = 'reaches from here, now';
+  if (bpAt) {
+    const t = bpWhen ? new Date(bpWhen.replace(/Z$/, '') + 'Z') : null;
+    from = 'reaches from ' + bpAt + (t && !isNaN(t) ? ', ' + t.toLocaleString([], {weekday: 'short', hour: 'numeric', minute: '2-digit'}) : ', now');
+  }
+  if (b) b.textContent = on ? from : 'now - heard here and spotted';
+  const center = document.getElementById('bp-reach-center');
+  if (center && bpAt) center.textContent = 'centered on ' + bpAt;
 }
 
 async function bpReachSpotsOnly(band) {
@@ -2670,7 +2691,7 @@ async function bpReach(band) {
   if (!d) {
     document.getElementById('bp-reach-when').textContent = 'working it out…';
     try {
-      const r = await fetch('/api/bandplan/reach?' + new URLSearchParams(Object.assign({band: band.name.replace(/\s+/g, ''), mode: mode}, ant)), {cache: 'no-store'});
+      const r = await fetch('/api/bandplan/reach?' + new URLSearchParams(Object.assign({band: band.name.replace(/\s+/g, ''), mode: mode}, ant, bpReachFrom())), {cache: 'no-store'});
       d = await r.json();
     } catch (e) {
       document.getElementById('bp-reach-when').textContent = '';

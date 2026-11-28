@@ -106,19 +106,26 @@ to have rated, which sends that spot's coordinates to the USDA soil survey,
 the USGS water survey and the elevation service, and nothing else - and, when
 you press **Check its firmware** with a NanoVNA V2 on the Tools page, the
 vendor's public firmware page at nanorfe.com, read to see whether it lists a
-release ELMER does not know; nothing
+release ELMER does not know - and, when you press **Pack for the day** on
+a day out, each stop's record from its program and the weather at each
+stop's coordinates and hour from the National Weather Service; nothing
 about you travels with those requests beyond the thing asked. The moon, the meteor calendar and the sun come
 from a clock and arithmetic, and fetch nothing. Two things can be sent
 *from* a unit, and both are entirely voluntary: a **problem report**, when you
 press for it, and a **weekly field report**, when you switch it on — each
 written to disk and shown to you before it goes, each redacted of the
 unit's callsigns, the places it holds and addresses, each to KC9SP by the
-project's drop, with nothing of yours on it.
+project's drop, with nothing of yours on it. A third is the opposite of
+redacted on purpose: a **POTA spot** from the log, which is your call, the
+park, the frequency, the mode and your comment, sent to POTA's public spot
+list at api.pota.app - shown to you field by field on the first press and
+sent only on the second, because announcing yourself is the point of it.
 Nothing is sent that you have not either pressed for or switched on and been
 shown the contents of. See *Mail home*, below.
 
 One thing listens rather than fetches: the reach map's **heard here** layer reads WSJT-X's UDP decodes on port
-2237, bound to 127.0.0.1 unless the operator opens it from the unit itself. It receives; it never sends.
+2237, bound to 127.0.0.1 unless the operator opens it from the unit itself, and the same listener takes the
+contacts WSJT-X logs into the log of the one account that asked for them. It receives; it never sends.
 
 
 ---
@@ -1553,7 +1560,7 @@ Q-code bingo (`qbingo.py`) is a table game, people only, and for one table rathe
 
 The reach map is a forecast; spots are what is happening. Two kinds go on it, both drawn on a canvas of their own laid over the map, so a refresh every minute repaints dots and not the forecast under them. Each of the map's draws - flat or great circle - leaves `bpPlace` behind, the function that turns a place into that view's pixels, and the spot layer uses it, so the spots follow every pan, zoom and projection without knowing which is showing. Both kinds are the band's own color, as everything about a band is in ELMER, ringed dark and light to stand out of the cloud of the same color; the shape says which kind: a tree for a park, a dot for a station heard.
 
-**A tree opens its park.** Pressing one shows the park's card under the map, and it is the POTA / SOTA page's own card: it moved to `parkcard.js`, which both pages load, so the two pages cannot describe one park two ways. On the Band Plan the card names the spots where people set up rather than offering them as buttons, because the buttons set the POTA page's printed sheet and there is no sheet here. A press is a pointer that went down and came up within a few pixels on a tree; the end of a drag is not one, and a press on a tree is not counted toward the map's double-tap zoom. The card links out to POTA's own pages - the park's, and from a spot the activator's profile - as buttons that open beside ELMER rather than in place of it, since on a full-screen unit there may be no way back but the window's own close; a summit gets no POTA link. Spotting to POTA from here is not built: it would be ELMER's first write to POTA, which publishes no terms for it, and it is to one side of what ELMER is for. Reading the card asks the program for the park's record, which is what picking a park has always done, so it adds nothing to *What leaves a unit*.
+**A tree opens its park.** Pressing one shows the park's card under the map, and it is the POTA / SOTA page's own card: it moved to `parkcard.js`, which both pages load, so the two pages cannot describe one park two ways. On the Band Plan the card names the spots where people set up rather than offering them as buttons, because the buttons set the POTA page's printed sheet and there is no sheet here. A press is a pointer that went down and came up within a few pixels on a tree; the end of a drag is not one, and a press on a tree is not counted toward the map's double-tap zoom. The card links out to POTA's own pages - the park's, and from a spot the activator's profile - as buttons that open beside ELMER rather than in place of it, since on a full-screen unit there may be no way back but the window's own close; a summit gets no POTA link. Spotting to POTA is not offered from this card. It was left unbuilt at first, as ELMER's first write to POTA, which publishes no terms for it; it is built now for the activator's own spot, from the log, on two presses with every field shown first (see *Spotting, and the zone*), and nowhere else. Reading the card asks the program for the park's record, which is what picking a park has always done, so it adds nothing to *What leaves a unit*.
 
 **POTA** costs nothing new. `spotlog` already samples the activator feed every twenty minutes for the park records; it now keeps the latest batch whole, in memory, with each spot's position (the park's, as the feed gives it), band and expiry. A spot past its expiry is gone, and a batch over ninety minutes old is treated as none - a unit that lost its network an hour ago is not shown an hour-old sky as now. The sampler's failures are logged once and its recovery once, instead of on every twenty-minute try.
 
@@ -2034,6 +2041,122 @@ callsign leaving this unit for somebody else's server is a decision, not a
 detail of how a page is built. What is kept is the awards and the counts; the
 name, the town and the avatar the endpoint also returns are thrown away, the
 same choice `callsign` already makes about the FCC record it reads.
+
+### The log
+
+A park or a summit is activated by a log, and the log is where it goes
+wrong: the tenth contact made at 7:02 pm Central is tomorrow's first, two of
+the ten were the same station on the same band and mode, the reference typed
+into the upload is the next park along. `logbook.py` keeps the contacts and
+counts them the way the program will, in the program's UTC day, and the
+page shows the day's end in the operator's own clock, with a warning in its
+last hour.
+
+**Whose log.** Each account's own: `qso` and `activation` carry the
+account's id like every other personal table, so the log that loads is the
+signed-in account's, whether that is at the unit or on a phone talking to
+it, and removing an account removes its log. The tables are born with a
+user_id, so they are kept out of `PER_USER`, which the version 2 migration
+walks and an old database has not got; `remove_user` deletes from them by
+name. The log is not sealed under a password the way the QTH and the notes
+are: the WSJT-X listener must write to it with nobody signed in, and every
+POTA and SOTA activation is published by the programs anyway. It is the same
+choice the study record makes, for a similar reason.
+
+**What counts.** POTA's rules make a contact unique on the call, the band,
+the mode, the UTC day and the park at the other end, and the uploader
+compares the call as logged - so K1ABC on 20 m SSB and again on 20 m FM are
+two contacts, and a park-to-park from another park is a new one. SOTA's
+points want four different stations, so there K1ABC/P is K1ABC. A duplicate
+is logged, because it happened, marked, struck through and not counted, and
+left out of the file the program takes (POTA's uploader would refuse it, at
+no penalty). The thresholds are the programs' and are quoted from
+activations.py; the page says "6 of 10" because ten is POTA's printed line,
+not a quota of ELMER's.
+
+**The files.** One ADIF file per park, named as POTA's own guidance names
+them (`CALL@PARK-YYYYMMDD.adi`), each with `MY_SIG`, `MY_SIG_INFO` and
+`MY_POTA_REF` for its park: POTA's rules ask for a log per park of a
+two-fer, and every version of its uploader takes that. Its uploader began
+taking a comma list in `MY_POTA_REF` on 12 November 2026; a single file for
+an n-fer can follow once POTA's own documentation says so. A park-to-park
+carries `SIG`/`SIG_INFO` and `POTA_REF`. FT8 is `MODE=FT8`; FT4 is
+`MODE=MFSK SUBMODE=FT4`, as ADIF has it. SOTA's CSV is the database's V2
+format, one UTC day to a file as the database asks, CRLF between lines, the
+band as the dial frequency in MHz when the log has it and the database's
+own list when it has not, and the modes it names (CW, SSB, FM, AM, Data,
+Other). ADI is ASCII, so anything else in a name or a note is dropped rather
+than written as bytes the length beside it would miscount. Every export is
+also kept under the state directory's `logbook/`, because a kiosk's
+downloads folder is out of reach. Uploading is the operator's, on the
+programs' own sites; ELMER holds no login to either.
+
+**From WSJT-X.** QSO Logged (message 5) carries the call, the grid, the
+transmit frequency, the mode, both reports and the start and end times as
+QDateTimes. It goes into the log of whichever one account ticked **Contacts
+I log in WSJT-X or JTDX come to this log** - one at a time, because a
+contact belongs in one log and the listener is the unit's - and into its
+open activation if there is one. With nobody ticked, a logged contact is
+counted and dropped, and the log page says WSJT-X is logging to nowhere. A
+QDateTime with a time zone by name is refused rather than guessed at; WSJT-X
+writes UTC. Logging counts as somebody using the unit (activity.py), so
+background fetches wait while an activation is being worked.
+
+### A day out
+
+The night before, the question is not "what is near" but "these two parks,
+Saturday, the first at nine": how far each leg is, how much light is left at
+the second, which bands will be open from there at that hour, whether it
+rains. `outing.py` keeps that plan, the account's own, in its kv row, and
+says each thing against each stop. The legs are straight lines from the
+station and from stop to stop, as everywhere else on the page. The sun is
+`celestial.crossings` at the stop. The bands are `propagation.outlook` run
+from the stop's own position, starting at the stop's hour and averaged over
+the stay, from today's flux and K index: the sun is exactly known days
+ahead, the flux and the field are not, and the page says so when the day is
+more than a day and a half away. None of that fetches.
+
+**The UTC day** gets a line of its own on any stop that runs past 0000 UTC,
+because it is the one fact about an activation most often learned too late:
+in the Americas it falls in the early evening, and a POTA activation that
+crosses it is two activations, each wanting its own ten.
+
+**Pack for the day** is a press, from the unit's own screen like **Fetch
+what is near**, since it spends somebody else's bandwidth: each stop's
+record from its program, the weather at each stop at its hour from the NWS
+(US only, about a week ahead; a stop it cannot answer for is said), and
+trip.py's packing - towns, parks and summits, the ground - around the first
+stop. It runs behind the page, which shows what it is doing a line at a
+time. **Print the day** is a sheet for the passenger seat in the unit's
+clock with UTC beside it. Each stop opens the log ready to start there, and
+opens the Band Plan's reach map drawn from the park at the stop's hour
+(`/api/bandplan/reach?at=REF&when=...`; the sky is today's reading, the sun
+is the stop's).
+
+### Spotting, and the zone
+
+A POTA spot is the same request pota.app's own Add Spot form makes, and the
+field loggers make: the activator, the spotter (the same call), the
+frequency in kHz as a string, the park, the mode, a source and a comment,
+POSTed to `api.pota.app/spot` with no login. The first press answers with
+exactly that and sends nothing; the second sends it. A two-fer is spotted at
+its first park with the others named in the comment, as the field loggers
+do it. No route, or a refusal, is said in words and logged; it is not a
+fault, since a park with no signal is ordinary. The spot is not sampled by
+the page or repeated by anything: one press, one spot.
+
+SOTA is different, and not by choice. Its API's terms refuse write access to
+new programs, spotting included, so a summit gets a link to SOTAwatch to
+spot there, signed in as the operator. What a summit does get is the zone:
+where the GPS (or the phone) puts the operator against the summit's height.
+A GPS height is good to ten or twenty meters at best, which is most of a
+25-meter zone, so the page says how far below the top the receiver puts you
+and how far from the summit's point, and leaves the judgment to the ground
+under your feet. A fix more than three kilometers off is said to say nothing.
+
+The log cannot say whether you are inside a park: POTA publishes a point
+per park, not its boundary, and the national boundary data is far too big
+for a Pi. A two-fer's overlap is for POTA's own map.
 
 ## Where the station is
 

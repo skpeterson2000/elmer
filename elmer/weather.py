@@ -21,6 +21,7 @@ import re
 import threading
 import time
 import urllib.request
+from datetime import datetime, timezone
 
 from . import paths
 
@@ -232,6 +233,38 @@ def fetch(lat, lon):
             day["peak_source"] = "observed"
             day["peak_station"] = station
     return day
+
+
+def at_hour(lat, lon, when):
+    """The forecast at a point for one hour, for a stop on a day out - a
+    park or a summit, not a golf course. The NWS's hourly forecast runs
+    about a week ahead and covers the United States; outside either it is
+    None, said by the caller. Raises when the service cannot be reached.
+
+    Kept to what somebody packing a radio needs: the temperature, the wind
+    and where from, the sky in the forecaster's words, and the chance of
+    rain in the hours around it.
+    """
+    point = _get(POINTS.format(lat=lat, lon=lon))["properties"]
+    periods = _get(point["forecastHourly"])["properties"]["periods"]
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    for n, period in enumerate(periods):
+        try:
+            start = datetime.fromisoformat(period["startTime"])
+            end = datetime.fromisoformat(period["endTime"])
+        except (KeyError, ValueError):
+            continue
+        if start <= when < end:
+            around = periods[max(0, n - 1):n + 3]
+            rain = [(p.get("probabilityOfPrecipitation") or {}).get("value") or 0 for p in around]
+            where = (point.get("relativeLocation") or {}).get("properties") or {}
+            return {"at": period["startTime"], "temperature_f": period.get("temperature"),
+                    "wind_mph": _mph(period.get("windSpeed")) or 0, "wind_from": period.get("windDirection") or "",
+                    "sky_text": period.get("shortForecast") or "", "rain_chance": max(rain) / 100.0,
+                    "near": ", ".join(x for x in (where.get("city"), where.get("state")) if x),
+                    "fetched": datetime.now().astimezone().isoformat(timespec="minutes")}
+    return None
 
 
 def cached(course_id):

@@ -38,8 +38,8 @@ from . import (
     diagnostics, difficulty, discovery, exams, explain, fieldkit,
     fieldreport, forecastlog, game, gating, geo, geocode, golf,
     golfmap, gps, groundwave, hall, host, ionosonde,
-    landmarks, ledger, library, logs, mail, manuals, monitoring, nanovna,
-    netcontrol, netwatch, op25, papers, party, pathto, patterns, pdfcard,
+    landmarks, ledger, library, logbook, logs, mail, manuals, monitoring, nanovna,
+    netcontrol, netwatch, op25, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
     paths, personal, phonegps, places, pota, prints, programs, provenance,
     palette, peeking, propagation, qr, ranks, reachout, references, regional,
     repeaters, rfexposure, rfpdf, runladder, show, smith, spotlog,
@@ -82,7 +82,7 @@ COOKIE_YEARS = 5 * 365 * 24 * 3600
 # this unit and must never be asked to be one - and the files a signed-in page
 # has already opened are fetched by that page.
 MINE = frozenset((
-    "home", "activations_page", "bandplan_page", "browse", "cw_page", "eme_page",
+    "home", "activations_page", "logbook_page", "bandplan_page", "browse", "cw_page", "eme_page",
     "exam_page", "lab", "library_page", "library_read", "lounge_page",
     "papers_page", "papers_file", "papers_page_image", "prints_page", "progress",
     "propagation_page", "reachout_page", "study", "tools",
@@ -392,6 +392,8 @@ def _note_activity():
         activity.touch("net")
     elif path.startswith("/api/cw/sked/"):
         activity.touch("air")
+    elif path.startswith("/api/logbook/"):
+        activity.touch("log")
     return None
 
 
@@ -1787,6 +1789,412 @@ def api_activations_prepare():
         "missing": area["missing"]}})
 
 
+# --------------------------------------------------------------------------
+# the station log
+# --------------------------------------------------------------------------
+
+def _logbook_defaults(connection):
+    """What a new activation starts from: the callsign on the account and
+    the grid square the station is in now, GPS first."""
+    profile = db.get_profile(connection)
+    place = qth_for(connection, profile)
+    grid = ""
+    if place.get("lat") is not None:
+        grid = geocode.to_grid(place["lat"], place["lon"], 6)
+    return {"my_call": (profile.get("callsign") or "").upper(), "my_grid": grid,
+            "where": place.get("short") or place.get("grid") or ""}
+
+
+def _logbook_refused(exc):
+    return jsonify({"ok": False, "message": str(exc)}), 400
+
+
+def _logbook_names(refs):
+    """The name of each reference, from the held and bundled lists."""
+    out = {}
+    for ref in refs or []:
+        held = references.find(ref)
+        if held:
+            out[ref] = held.get("name") or ""
+    return out
+
+
+def _logbook_state(connection, activation_id=None):
+    act = logbook.get_activation(connection, activation_id) if activation_id else logbook.current(connection)
+    rows = logbook.contacts(connection, act["id"] if act else None)
+    program = act["program"] if act else "pota"
+    listener = wsjtx.listener().snapshot()
+    taker = logbook.wsjtx_account(connection)
+    # On a summit, where the GPS puts the operator against the top - only
+    # for an open activation, and only from a fix that has a height in it.
+    where_zone = None
+    if act and act["program"] == "sota" and not act["ended"] and gps.enabled(connection):
+        try:
+            where_zone = logbook.zone(references.find(act["refs"][0]), gps.place(connection))
+        except Exception as exc:     # noqa: BLE001 - the log stands without it
+            log.warning("station log: the activation zone could not be worked out: %s", exc)
+    return {
+        "ok": True,
+        "activation": act,
+        "zone": where_zone,
+        "names": _logbook_names(act["refs"] if act else []),
+        "tally": logbook.tally(act, rows) if act else None,
+        "clock": logbook.clock(),
+        "contacts": logbook.marked(rows, program)[::-1],
+        "activations": [dict(a, names=_logbook_names(a["refs"])) for a in logbook.activations(connection, 30)],
+        "home_count": connection.execute("SELECT COUNT(*) c FROM qso WHERE user_id = ? AND activation_id IS NULL",
+                                         (connection.user_id,)).fetchone()["c"],
+        "defaults": _logbook_defaults(connection),
+        "wsjtx": {"mine": taker == connection.user_id, "someone": bool(taker) and taker != connection.user_id,
+                  "listening": listener["listening"], "where": listener["where"],
+                  "dial": listener["dial"], "logged": listener["logged"],
+                  "logged_nowhere": listener["logged_nowhere"], "last_logged": listener["last_logged"]},
+    }
+
+
+@app.route("/logbook")
+def logbook_page():
+    """The station log: the activation being worked, the contacts, how they
+    stand with the program, and the files the program takes."""
+    connection = conn()
+    return render_template("logbook.html", modes=list(logbook.MODE_ORDER), bands=logbook.bands(),
+                           band_edges=logbook.band_edges(),
+                           rst={m: logbook.default_rst(m) for m in logbook.MODE_ORDER},
+                           **profile_block(connection))
+
+
+@app.route("/api/logbook")
+def api_logbook():
+    """Everything the log page shows, for the account signed in. Nothing is
+    fetched: the park names are the held lists', the spots the last sample's."""
+    connection = conn()
+    try:
+        wanted = int(request.args["activation"]) if request.args.get("activation") else None
+    except ValueError:
+        abort(400)
+    if wanted and not logbook.get_activation(connection, wanted):
+        abort(404)
+    return jsonify(_logbook_state(connection, wanted))
+
+
+@app.route("/api/logbook/start", methods=["POST"])
+def api_logbook_start():
+    connection = conn()
+    body = request.get_json(silent=True) or {}
+    try:
+        act = logbook.start(connection, body.get("program"), body.get("refs"), body.get("my_call"),
+                            body.get("my_grid") or "", body.get("note") or "")
+    except logbook.Refused as exc:
+        return _logbook_refused(exc)
+    log.info("station log: an activation begun (%s, %d reference%s)", act["program"].upper(),
+             len(act["refs"]), "" if len(act["refs"]) == 1 else "s")
+    return jsonify(_logbook_state(connection))
+
+
+@app.route("/api/logbook/finish", methods=["POST"])
+def api_logbook_finish():
+    connection = conn()
+    body = request.get_json(silent=True) or {}
+    logbook.finish(connection, body.get("id"))
+    return jsonify(_logbook_state(connection))
+
+
+@app.route("/api/logbook/resume", methods=["POST"])
+def api_logbook_resume():
+    connection = conn()
+    body = request.get_json(silent=True) or {}
+    try:
+        act = logbook.resume(connection, int(body.get("id")))
+    except (TypeError, ValueError):
+        abort(400)
+    if not act:
+        abort(404)
+    return jsonify(_logbook_state(connection))
+
+
+@app.route("/api/logbook/activation/<int:activation_id>/delete", methods=["POST"])
+def api_logbook_activation_delete(activation_id):
+    connection = conn()
+    if not logbook.get_activation(connection, activation_id):
+        abort(404)
+    gone = logbook.remove_activation(connection, activation_id)
+    log.info("station log: an activation deleted with %d contact%s", gone, "" if gone == 1 else "s")
+    return jsonify(_logbook_state(connection))
+
+
+@app.route("/api/logbook/check")
+def api_logbook_check():
+    """While a call is being typed: whether it would be a duplicate here,
+    when this account worked it before, and the park it is spotted at in
+    the last POTA sample - which is how a park-to-park fills itself in."""
+    connection = conn()
+    call = logbook.clean_call(request.args.get("call"))
+    if not call:
+        return jsonify({"ok": True, "call": None})
+    act = logbook.current(connection)
+    program = act["program"] if act else "pota"
+    try:
+        theirs = logbook.clean_refs(request.args.get("their") or "")
+    except logbook.Refused:
+        theirs = []
+    probe = {"id": 1 << 62, "call": call, "utc": logbook._stamp(logbook.utc_now()),
+             "band": (request.args.get("band") or "").replace(" ", "").lower(),
+             "mode": (request.args.get("mode") or "").upper(), "their_refs": theirs}
+    key = logbook._dupe_key(probe, program)
+    dupe = next((r for r in logbook.contacts(connection, act["id"] if act else None)
+                 if logbook._dupe_key(r, program) == key), None)
+    before = [r for r in logbook.worked_before(connection, call) if not dupe or r["id"] != dupe["id"]]
+    return jsonify({"ok": True, "call": call, "dupe": dupe, "before": before,
+                    "spotted": logbook.spotted(call, spotlog.live().get("spots"))})
+
+
+@app.route("/api/logbook/qso", methods=["POST"])
+def api_logbook_add():
+    connection = conn()
+    body = request.get_json(silent=True) or {}
+    try:
+        _row, dupe = logbook.add(connection, body)
+    except logbook.Refused as exc:
+        return _logbook_refused(exc)
+    state = _logbook_state(connection)
+    state["dupe"] = dupe
+    return jsonify(state)
+
+
+@app.route("/api/logbook/qso/<int:qso_id>", methods=["POST"])
+def api_logbook_edit(qso_id):
+    connection = conn()
+    body = request.get_json(silent=True) or {}
+    try:
+        row = logbook.edit(connection, qso_id, body)
+    except logbook.Refused as exc:
+        return _logbook_refused(exc)
+    if not row:
+        abort(404)
+    return jsonify(_logbook_state(connection, row["activation_id"]))
+
+
+@app.route("/api/logbook/qso/<int:qso_id>/delete", methods=["POST"])
+def api_logbook_delete(qso_id):
+    connection = conn()
+    row = logbook.get_contact(connection, qso_id)
+    if not row:
+        abort(404)
+    logbook.remove(connection, qso_id)
+    return jsonify(_logbook_state(connection, row["activation_id"]))
+
+
+@app.route("/api/logbook/spot", methods=["POST"])
+def api_logbook_spot():
+    """Spot this activation on POTA: the activator's call, the park, the
+    frequency and mode, and a comment, sent to POTA's spot list the way its
+    own Add Spot form sends them. Only on a press, with the fields shown
+    first - `send` false answers with what would go and sends nothing."""
+    connection = conn()
+    body = request.get_json(silent=True) or {}
+    act = logbook.current(connection)
+    if not act or act["program"] != "pota":
+        return jsonify({"ok": False, "message": "spotting is for an open POTA activation"}), 400
+    try:
+        khz = float(body.get("freq_khz"))
+        if khz < 100:
+            khz *= 1000
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "message": "the frequency is a number of kHz, like 14285"}), 400
+    if not logbook.band_for(khz):
+        return jsonify({"ok": False, "message": f"{khz:g} kHz is not in an amateur band"}), 400
+    mode = str(body.get("mode") or "").upper()
+    if mode not in logbook.MODES:
+        return jsonify({"ok": False, "message": "which mode? SSB, CW, FT8 and the rest"}), 400
+    comment = re.sub(r"\s+", " ", str(body.get("comment") or "")).strip()[:80]
+    if len(act["refs"]) > 1:
+        # One spot names one park; the others go in the comment, as the field
+        # loggers do it.
+        comment = (comment + " " if comment else "") + "n-fer: " + " ".join(act["refs"])
+    spot = spotlog.spot_body(act["my_call"], act["refs"][0], khz, mode, comment)
+    if not body.get("send"):
+        return jsonify({"ok": True, "sent": False, "spot": spot, "to": spotlog.POST_SPOT})
+    ok, words = spotlog.post_spot(spot)
+    # Not sent is an answer, not a fault: no signal at a park is ordinary.
+    return jsonify({"ok": ok, "sent": ok, "spot": spot, "message": words})
+
+
+@app.route("/api/logbook/wsjtx", methods=["POST"])
+def api_logbook_wsjtx():
+    """Whether WSJT-X's logged contacts come to this account's log. One
+    account at a time, since the listener is the unit's."""
+    connection = conn()
+    body = request.get_json(silent=True) or {}
+    if body.get("on"):
+        logbook.set_wsjtx_account(connection, connection.user_id)
+    elif logbook.wsjtx_account(connection) == connection.user_id:
+        logbook.set_wsjtx_account(connection, None)
+    return jsonify(_logbook_state(connection))
+
+
+def _logbook_file(name, text, kind):
+    """A file from the log, handed over for download and kept on the unit
+    too: a kiosk's downloads folder is out of reach, and the copy under the
+    state directory is one the operator can find again."""
+    folder = paths.STATE / "logbook"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(text, encoding="ascii", errors="replace")
+    except OSError as exc:
+        log.warning("station log: a copy of an export could not be kept on the unit: %s", exc)
+    return Response(text, mimetype=kind, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.route("/api/logbook/export/<int:activation_id>")
+def api_logbook_export(activation_id):
+    """The file the program takes: an ADIF per park for POTA (?ref= picks
+    the park of a two-fer), SOTA's CSV for a summit, or ?format=adi for a
+    summit's contacts as ADIF."""
+    connection = conn()
+    act = logbook.get_activation(connection, activation_id)
+    if not act:
+        abort(404)
+    rows = logbook.contacts(connection, act["id"])
+    if not rows:
+        return jsonify({"ok": False, "message": "there are no contacts in this activation to write"}), 400
+    if act["program"] == "sota":
+        # The SOTA database takes each UTC day's activation as its own file.
+        day = request.args.get("day") or logbook.sota_days(rows)[0]
+        if day not in logbook.sota_days(rows):
+            abort(404)
+        if request.args.get("format") != "adi":
+            return _logbook_file(logbook.sota_file_name(act, rows, day), logbook.sota_csv(act, rows, day), "text/csv")
+        that_day = [r for r in rows if r["utc"][:10] == day]
+        name = logbook.sota_file_name(act, rows, day)[:-4] + ".adi"
+        return _logbook_file(name, logbook.adif(that_day, act, act["refs"][0]), "text/plain")
+    files = dict(logbook.pota_files(act, rows))
+    ref = (request.args.get("ref") or act["refs"][0]).upper()
+    pick = next((n for n in files if f"@{ref}-" in n), None)
+    if not pick:
+        abort(404)
+    return _logbook_file(pick, files[pick], "text/plain")
+
+
+@app.route("/api/logbook/export.adi")
+def api_logbook_export_all():
+    """Every contact this account has logged, as one ADIF file, for a
+    general logbook or Logbook of the World's TQSL to read."""
+    connection = conn()
+    rows = logbook.contacts(connection, everything=True)
+    acts = {a["id"]: a for a in logbook.activations(connection, 100000)}
+    body = logbook._adif_header("Every contact in this ELMER log")
+    for row in rows:
+        act = acts.get(row["activation_id"])
+        body += logbook._adif_record(row, act, act["refs"][0] if act and len(act["refs"]) == 1 else None)
+    call = logbook._file_call(db.get_profile(connection).get("callsign") or "log")
+    return _logbook_file(f"{call}-log-{logbook.utc_now():%Y%m%d}.adi", body, "text/plain")
+
+
+# --------------------------------------------------------------------------
+# a day out
+# --------------------------------------------------------------------------
+
+_OUTING_PACKING = {}          # user id -> {"running", "lines", "started"}
+_OUTING_LOCK = threading.Lock()
+
+
+def _outing_state(connection):
+    profile = db.get_profile(connection)
+    place = qth_for(connection, profile)
+    here = None
+    if place.get("lat") is not None:
+        here = {"lat": place["lat"], "lon": place["lon"],
+                "label": place.get("short") or place.get("grid") or "the station"}
+    snap = None
+    if here:
+        try:
+            snap = propagation.snapshot(lat=here["lat"], lon=here["lon"])
+        except Exception as exc:     # noqa: BLE001 - the plan stands without its bands
+            log.warning("outing: no space weather for the bands: %s", exc)
+    described = outing.describe(connection, here, snap)
+    with _OUTING_LOCK:
+        packing = dict(_OUTING_PACKING.get(connection.user_id) or {})
+    described.update(ok=True, packing=packing or None, local=_is_local(request.remote_addr),
+                     units=units.system(profile["settings"].get("units"))["key"])
+    return described
+
+
+@app.route("/api/outing")
+def api_outing():
+    """The day out this account has planned, with everything that can be
+    said about each stop. Nothing is fetched: the bands are computed, the
+    weather and the records are whatever Pack for the day kept."""
+    return jsonify(_outing_state(conn()))
+
+
+@app.route("/api/outing", methods=["POST"])
+def api_outing_save():
+    connection = conn()
+    try:
+        outing.save(connection, request.get_json(silent=True) or {})
+    except outing.Refused as exc:
+        return jsonify({"ok": False, "message": str(exc)}), 400
+    return jsonify(_outing_state(connection))
+
+
+@app.route("/api/outing/clear", methods=["POST"])
+def api_outing_clear():
+    connection = conn()
+    outing.clear(connection)
+    return jsonify(_outing_state(connection))
+
+
+@app.route("/api/outing/pack", methods=["POST"])
+def api_outing_pack():
+    """Fetch what the day needs while there is a signal: each stop's record,
+    the weather at each stop at its hour, and the area around the first stop.
+    A press, and from the unit's own screen, like Fetch what is near: it is
+    somebody else's bandwidth and the operator's decision when to spend it.
+    It runs behind the page, which asks how it is going."""
+    _local_json_or_403()
+    connection = conn()
+    who = connection.user_id
+    with _OUTING_LOCK:
+        if (_OUTING_PACKING.get(who) or {}).get("running"):
+            return jsonify(_outing_state(connection))
+        _OUTING_PACKING[who] = {"running": True, "lines": [], "started": time.time()}
+
+    def run():
+        state = _OUTING_PACKING[who]
+        try:
+            with closing(db.connect(user_id=who)) as own:
+                outing.pack(own, say=lambda line: state["lines"].append(str(line)))
+        except Exception as exc:     # noqa: BLE001 - said on the page and in the log
+            log.exception("outing: packing for the day stopped")
+            state["lines"].append(f"packing stopped: {exc}")
+        finally:
+            state["running"] = False
+            state["finished"] = time.time()
+
+    threading.Thread(target=run, name="outing-pack", daemon=True).start()
+    log.info("outing: packing for the day")
+    return jsonify(_outing_state(connection))
+
+
+@app.route("/api/outing/print", methods=["POST"])
+def api_outing_print():
+    """The day on a sheet for the vehicle, onto the Printouts shelf."""
+    body = request.get_json(silent=True) or {}
+    connection = conn()
+    state = _outing_state(connection)
+    if not state["stops"]:
+        abort(400, "there are no stops in the plan to print")
+    profile = db.get_profile(connection)
+    spare = _spare_card("activations")
+    pdf = outingpdf.build(state, station={"callsign": profile_callsign() or ""},
+                          system=state["units"], spare=spare)
+    first = state["stops"][0]
+    name = "day-out-%s.pdf" % first["at"][:10]
+    row = prints.keep(pdf, name, "activations", "A day out, %s" % first["at"][:10],
+                      {"stops": [s["ref"] for s in state["stops"]], **_card_meta(spare)})
+    return _print_reply(row, _wants_raw(body))
+
+
 @app.route("/api/pota/<call>")
 def api_pota(call):
     """One operator's POTA record, once somebody has asked for it.
@@ -2610,6 +3018,22 @@ def api_bandplan_reach():
     snap = propagation.snapshot(lat=place["lat"], lon=place["lon"])
     if not snap.get("ok"):
         return jsonify({"ok": False, "error": snap.get("error") or "no reading"}), 503
+    # From a park or a summit rather than from here, and at the hour of a
+    # stop on a day out: `at` is a held reference, `when` a UTC time. The
+    # sky is today's reading either way - the sun is the part that moves.
+    when = None
+    at_ref = (request.args.get("at") or "").strip().upper()
+    if at_ref:
+        held = references.find(at_ref)
+        if not held or held.get("lat") is None:
+            return jsonify({"ok": False, "error": f"{at_ref} is not in the held lists, so the map has no there"}), 404
+        place = {"lat": held["lat"], "lon": held["lon"], "short": at_ref, "grid": held.get("grid") or ""}
+    if request.args.get("when"):
+        try:
+            when = datetime.fromisoformat(request.args["when"].upper().replace("Z", "+00:00"))
+            when = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+        except ValueError:
+            abort(400, "when is a UTC time, like 2026-11-29T15:00:00Z")
     # A zoomed view asks for its window at a finer step: top, bottom, left
     # and span in degrees. Capped at a few thousand cells however it is
     # asked, so a Pi is never asked for more than it can do in a second.
@@ -2697,7 +3121,8 @@ def api_bandplan_reach():
         if not permission["permitted"]:
             return jsonify({"ok": False, "out_of_bounds": permission, "band": shown, "class": cls,
                             "error": "FM is out of bounds here - " + permission["why"]})
-    key = (name, round(place["lat"], 1), round(place["lon"], 1), snap.get("fetched"), snap.get("muf"), window, step, mode,
+    key = (name, round(place["lat"], 1), round(place["lon"], 1), when.isoformat() if when else None,
+           snap.get("fetched"), snap.get("muf"), window, step, mode,
            kind if antenna else "", round(antenna["height_ft"]) if antenna else 0, round(watts, 1), emission,
            (round(antenna["heading"]) if antenna and antenna["heading"] is not None else None),
            bool(antenna and antenna.get("heading_assumed")),
@@ -2709,7 +3134,7 @@ def api_bandplan_reach():
         return jsonify({"ok": True, "cached": True, **hit[1]})
     started = time.perf_counter()
     made = propagation.reach_map(mhz, place["lat"], place["lon"], snap, step=step, window=window, mode=mode,
-                                 watts=watts, antenna=antenna, emission=emission)
+                                 watts=watts, antenna=antenna, emission=emission, when=when)
     made["watts_cap"] = watts_cap
     made["far_end"] = bandplan.far_end(next((b["name"] for b in bandplan.BANDS if b["name"].replace(" ", "") == name), name))
     if antenna:
@@ -2720,7 +3145,8 @@ def api_bandplan_reach():
     log.debug("reach map for %s%s in %.0f ms", name, f" window {window} at {step}" if window else "",
               (time.perf_counter() - started) * 1000)
     return jsonify({"ok": True, "cached": False, "qth": {"lat": place["lat"], "lon": place["lon"],
-                                                        "short": place.get("short") or place.get("grid")}, **made})
+                                                        "short": place.get("short") or place.get("grid")},
+                    "from_ref": at_ref or None, "when": when.isoformat() if when else None, **made})
 
 
 @app.route("/api/bandplan/allocation")

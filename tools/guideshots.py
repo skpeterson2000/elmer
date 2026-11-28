@@ -128,14 +128,71 @@ FIGURES = [
      "setup": "for (let i = 0; i < 20 && !document.querySelector('#ac-live-bands a, #ac-live-bands span');"
               " i++) await new Promise(r => setTimeout(r, 300))",
      "why": "On the air now: the parks being activated, by band, each a way into the map."},
+    # -- The log and a day out. The operator's own unit may have neither, and
+    # a figure must not write contacts into somebody's real log to get one,
+    # so these are taken from a throwaway state seeded by seed_field() below.
+    {"name": "log-activation", "chapter": "activations", "url": "/logbook", "where": "#lb-act",
+     "settle": 2.5, "seed": "field",
+     "why": "An activation under way: the count in its UTC day, a duplicate, a park-to-park, and a spot."},
+    {"name": "log-contacts", "chapter": "activations", "url": "/logbook", "where": "#lb-list",
+     "settle": 2.5, "seed": "field",
+     "why": "The contacts, newest first, the duplicate struck through and not counted."},
+    {"name": "outing", "chapter": "activations", "url": "/activations", "where": "#ot", "settle": 3.0,
+     "seed": "field",
+     "why": "A day out: two parks, each with its leg, its light, its bands and its weather."},
     {"name": "library", "chapter": "library", "url": "/library",
      "where": "#lib-catalogue", "settle": 4.0,
      "why": "The card catalogue: every book, where it is, and whether it may be taken away."},
 ]
 
 
-def serve(port):
-    """ELMER, on a port of its own, with the operator's own state."""
+def seed_field(state):
+    """A unit with a day out planned and a park being activated, for the log's
+    figures. Written into a throwaway state directory, never the operator's.
+    The other stations are example calls; the parks are real references from
+    the National Park Service list every unit carries."""
+    code = r"""
+import sys
+from datetime import datetime, timedelta, timezone
+sys.path.insert(0, %r)
+from elmer import db, logbook, outing
+conn = db.connect()
+conn.execute("UPDATE profile SET callsign = 'K0DEMO', name = 'Demo' WHERE id = 1")
+conn.commit()
+s = db.get_profile(conn)["settings"]
+s["location"] = {"lat": 46.6, "lon": -94.3, "grid": "EN26"}
+db.save_settings(conn, s)
+now = logbook.utc_now()
+start = now - timedelta(minutes=55)
+act = logbook.start(conn, "pota", "US-0690", "K0DEMO", "EL17hg", now=start)
+for i, (c, f, m, sent, rcvd, ref) in enumerate([
+        ("W1AW", 14285, "SSB", "59", "57", ""), ("N4XYZ", 14285, "SSB", "59", "55", ""),
+        ("KB9ZZZ", 14285, "SSB", "57", "59", "US-4567"), ("N4XYZ", 14286, "SSB", "59", "59", ""),
+        ("VE3AAA", 14062, "CW", "599", "579", ""), ("K5QRP", 14062, "CW", "559", "599", ""),
+        ("W7FTE", 14074, "FT8", "-08", "-12", "")]):
+    logbook.add(conn, {"call": c, "freq_khz": f, "mode": m, "rst_sent": sent, "rst_rcvd": rcvd,
+                       "their_refs": ref, "utc": start + timedelta(minutes=6 * i + 3)})
+day = (datetime.now().astimezone() + timedelta(days=1)).replace(hour=10, minute=0, second=0, microsecond=0)
+outing.save(conn, {"stops": [{"ref": "US-0716", "at": day.isoformat(), "hours": 2},
+                             {"ref": "US-0698", "at": (day + timedelta(hours=4)).isoformat(), "hours": 2.5}]})
+p = outing.plan(conn)
+p["weather"] = {"US-0716": {"temperature_f": 41, "wind_mph": 9, "wind_from": "NW",
+                            "sky_text": "Partly Sunny", "rain_chance": 0.05}}
+db.kv_set(conn, outing.KEY, p)
+""" % str(ROOT)
+    subprocess.run([sys.executable, "-c", code], env=dict(os.environ, ELMER_STATE=str(state)), check=True)
+
+
+SEEDS = {"field": seed_field}
+
+
+def serve(port, state=None):
+    """ELMER, on a port of its own, with the operator's own state - or, for
+    a seeded figure, a throwaway one."""
+    env = dict(os.environ)
+    if state is not None:
+        env.update(ELMER_STATE=str(state), ELMER_ULS="off", ELMER_REGIONAL="off", ELMER_DROP_URL="",
+                   ELMER_TOWERWITCH="")
     proc = subprocess.Popen(
         [sys.executable, "-c",
          "import sys; sys.path.insert(0, %r)\n"
@@ -146,7 +203,7 @@ def serve(port):
          "spotlog.sample()\n"
          "app.run(host='127.0.0.1', port=%d, threaded=True, use_reloader=False)"
          % (str(ROOT), port)],
-        env=dict(os.environ), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(150):
         try:
             urllib.request.urlopen("http://127.0.0.1:%d/api/ping" % port, timeout=1).close()
@@ -236,17 +293,30 @@ def main():
         print("this needs chromium")
         return 1
     SHOTS.mkdir(parents=True, exist_ok=True)
-    port = _browser._free_port()
-    server = serve(port)
-    try:
-        for figure in wanted:
-            print(take(figure, port, _browser), flush=True)
-    finally:
-        server.terminate()
+    plain = [f for f in wanted if not f.get("seed")]
+    seeded = {}
+    for f in wanted:
+        if f.get("seed"):
+            seeded.setdefault(f["seed"], []).append(f)
+    batches = [(None, plain)] if plain else []
+    batches += [(name, figs) for name, figs in seeded.items()]
+    import tempfile
+    for seed, figures in batches:
+        state = None
+        if seed:
+            state = Path(tempfile.mkdtemp(prefix="elmer-guide-%s-" % seed))
+            SEEDS[seed](state)
+        port = _browser._free_port()
+        server = serve(port, state)
         try:
-            server.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            server.kill()
+            for figure in figures:
+                print(take(figure, port, _browser), flush=True)
+        finally:
+            server.terminate()
+            try:
+                server.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                server.kill()
     return 0
 
 
