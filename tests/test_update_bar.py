@@ -31,7 +31,9 @@ FAILS = []
 
 def check(label, got, want):
     ok = got == want
-    print(f"  {'ok  ' if ok else 'FAIL'}  {label}: {got!r}" + ("" if ok else f"  (wanted {want!r})"))
+    # ascii(), not repr(): a Windows console is cp1252 and has no tick mark,
+    # and printing the marks this test reads took the test down there.
+    print(f"  {'ok  ' if ok else 'FAIL'}  {label}: {ascii(got)}" + ("" if ok else f"  (wanted {ascii(want)})"))
     if not ok:
         FAILS.append(label)
 

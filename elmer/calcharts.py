@@ -133,7 +133,9 @@ def summaries():
     for run in runs_on_disk():
         if run["key"] not in out:
             out[run["key"]] = summarize(run)
-    return sorted(out.values(), key=lambda s: s.get("made") or "")
+    # Two runs summarised in the same second tie on "made"; the key breaks it,
+    # or the order is whatever the directory listing gives (it was, on CI).
+    return sorted(out.values(), key=lambda s: (s.get("made") or "", s.get("key") or ""))
 
 
 def prune(keep_key):

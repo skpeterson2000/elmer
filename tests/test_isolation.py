@@ -50,7 +50,10 @@ check("  but the pools are still where they ship",
       (paths.CONTENT / "pools").is_dir(), True)
 check("every test imports the helper first",
       sorted(p.name for p in (ROOT / "tests").glob("test_*.py")
-             if "from elmer" in p.read_text() and "import _isolate" not in p.read_text()),
+             # UTF-8, as the files are: Windows reads cp1252 by default and
+             # stopped at the first curly quote in a test's source.
+             if "from elmer" in p.read_text(encoding="utf-8")
+             and "import _isolate" not in p.read_text(encoding="utf-8")),
       [])
 
 print("\nreading what ships under data/ is not a breach")

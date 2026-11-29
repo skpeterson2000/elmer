@@ -126,6 +126,12 @@ for name in sys.argv[1:]:
         out[name] = "not installed"
     except OSError as exc:
         out[name] = "the library under it is missing (%s)" % exc
+    except Exception as exc:
+        # sounddevice starts PortAudio on import, and with no sound server
+        # (a Pi with no desktop) raises its own PortAudioError: installed,
+        # with nothing to listen to yet - not missing.
+        if type(exc).__name__ != "PortAudioError":
+            out[name] = "it would not import (%s: %s)" % (type(exc).__name__, exc)
 print(json.dumps(out))
 """
 

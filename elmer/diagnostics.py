@@ -1389,7 +1389,26 @@ def package_lines(importer=__import__):
                 raise
             lines.append(f"  {name:<11} NOT INSTALLED - the PortAudio library under it is missing "
                          f"({exc}); run {install_step()} and it puts it back")
+        except Exception as exc:  # noqa: BLE001 - sounddevice's own error class, below
+            # PortAudio starts when sounddevice is imported, and with no sound
+            # server to talk to - a Pi with no desktop, a CI runner - it raises
+            # its own PortAudioError. The package and the library are both
+            # here; there is only nothing to listen to yet. Anything else is
+            # not ours to explain.
+            if name != "sounddevice" or type(exc).__name__ != "PortAudioError":
+                raise
+            lines.append(f"  {name:<11} {_dist_version(name)} - installed, but PortAudio found no sound "
+                         f"server to listen through ({exc})")
     return lines
+
+
+def _dist_version(name):
+    """A package's installed version without importing it."""
+    try:
+        from importlib import metadata
+        return metadata.version(name)
+    except Exception:  # noqa: BLE001 - a version is a nicety, never a failure
+        return "present"
 
 
 def doctor(port=5000):

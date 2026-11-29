@@ -68,6 +68,41 @@ def main():
     lines = diagnostics.package_lines(importer=no_portaudio)
     check("  the sounddevice line says PortAudio", "PortAudio" in lines[-1] and "NOT INSTALLED" in lines[-1], True)
 
+    print("\n-- sounddevice with no sound server to talk to is installed, not missing --")
+    # PortAudio starts when sounddevice is imported, and with no sound server
+    # (a Pi with no desktop, a CI runner) raises its own PortAudioError. That
+    # crashed the self-check on CI, the first time a runner had no server.
+
+    class PortAudioError(Exception):
+        pass
+
+    def no_server(name):
+        if name == "sounddevice":
+            raise PortAudioError("Error initializing PortAudio: PulseAudio_Initialize: Can't connect to server")
+        return __import__(name)
+    lines = diagnostics.package_lines(importer=no_server)
+    check("  the self-check runs on, and says installed with no sound server",
+          ("installed" in lines[-1], "no sound server" in lines[-1], "NOT INSTALLED" in lines[-1]),
+          (True, True, False))
+    import os
+    import tempfile
+    from elmer import upgrade
+    fake = Path(tempfile.mkdtemp(prefix="elmer-fakeaudio-"))
+    (fake / "fakeaudio.py").write_text("class PortAudioError(Exception):\n    pass\n\n"
+                                       "raise PortAudioError('no server')\n", encoding="utf-8")
+    (fake / "fakebroken.py").write_text("raise RuntimeError('broken')\n", encoding="utf-8")
+    was = os.environ.get("PYTHONPATH")
+    os.environ["PYTHONPATH"] = str(fake)
+    try:
+        got = upgrade.missing([{"module": "fakeaudio"}, {"module": "fakebroken"}, {"module": "fakenothere"}])
+    finally:
+        if was is None:
+            os.environ.pop("PYTHONPATH", None)
+        else:
+            os.environ["PYTHONPATH"] = was
+    check("the update job's probe: no sound server is not missing; broken and absent are",
+          sorted(got or {}), ["fakebroken", "fakenothere"])
+
     print("\n-- only an ImportError counts as missing --")
 
     def broken(name):
