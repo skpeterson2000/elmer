@@ -511,6 +511,10 @@ BUILT_FROM = {
     # argument applies to it: what is being paid for is a thing that survives
     # a car wash and a low branch.
     "screwdriver": ["stainless", "tube14", "tube38", "alu12"],
+    # A rubber duck is a spring of thin wire sealed in rubber, and nobody
+    # chooses its metal. One entry, so the Lab does not offer a choice
+    # that is not there.
+    "duck": ["wire18"],
     # Hundreds of feet strung between posts and a mast: wire, and nothing a
     # tube or a tape measure could be. The conductor does not set a length
     # here - nothing is resonant - only the loss, which on this much wire

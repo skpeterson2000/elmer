@@ -131,6 +131,28 @@ def _sketch(kind, mhz, h_ft, say, dims, W, H):
         _label(d, cx, 6, f"seen from above, hung flat {say(h_ft)} up", color=GREY)
         return d
 
+    if kind == "duck":
+        # Two handhelds side by side, to one scale: the duck, its spring
+        # drawn as the coil it is, and the quarter-wave whip it is measured
+        # against. The case is drawn and not dimensioned - it is the other
+        # half of the antenna, and its size is the radio's.
+        quarter, duck, case = 234.0 / mhz, 0.15 * lam, 0.4
+        sc = (top - gy - 16) / (case + quarter)
+        for x, tall, words in ((cx - 90, duck, f"rubber duck, about {say(duck)}"),
+                               (cx + 90, quarter, f"quarter-wave whip, {say(quarter)}")):
+            yb = gy + case * sc
+            d.add(Rect(x - 9, gy, 18, case * sc, strokeColor=INK, strokeWidth=1.2, fillColor=colors.white))
+            if x < cx:
+                turns, pts = 10, []
+                for i in range(turns * 2 + 1):
+                    pts.append((x + (4 if i % 2 else -4), yb + tall * sc * i / (turns * 2)))
+                _wire(d, pts, 1.2)
+            else:
+                _wire(d, [(x, yb), (x, yb + tall * sc)])
+            _label(d, x + 14, yb + tall * sc / 2, words, "start")
+        _label(d, cx, 6, "the radio and the hand holding it are the other half - drawn to one scale", color=GREY)
+        return d
+
     if kind in VERTICALS:
         rad = whole or (234.0 / mhz)
         if kind == "fiveeighth":

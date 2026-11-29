@@ -100,6 +100,16 @@ ANTENNA_Q = {
                     "fed": "through its matching network - and the Q is brutal"},
     "screwdriver": {"q": 100.0, "r": 50.0, "shape": "vertical",
                     "fed": "at the base, and the motor is what keeps it there"},
+    # The handheld's own antenna: a quarter wave of wire wound into a spring
+    # a few inches long, worked against the radio and the hand holding it.
+    # The Q is an approximation, set so the 2:1 span is about the 2 m
+    # band, which is what a duck sold for it is made to cover; no measured
+    # sweep of one off the radio is quoted, because off the radio it is
+    # not the same antenna. The trace is the antenna, not its efficiency:
+    # a duck can read 1.2:1 and still be 3 to 8 dB down on a quarter-wave
+    # whip (antenna_advice.TYPES["duck"] gives the measurement).
+    "duck":        {"q": 25.0, "r": 50.0, "shape": "vertical",
+                    "fed": "at the radio's connector, worked against the radio and the hand holding it"},
     # Two loaded whips end to end. The Q is worked back from Virginia RACES'
     # measured 2:1 bandwidths (about 100 kHz on 20 m, 40 on 40 m, 20 on
     # 75 m, 2001-02), which is roughly 95 at 14 MHz rising toward 130 at

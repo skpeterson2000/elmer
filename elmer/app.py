@@ -3121,6 +3121,13 @@ def api_bandplan_reach():
         if not permission["permitted"]:
             return jsonify({"ok": False, "out_of_bounds": permission, "band": shown, "class": cls,
                             "error": "FM is out of bounds here - " + permission["why"]})
+    # The map weighs an antenna by the angles it sends power at, not by how
+    # much of the power it sends at all, which for every other antenna here
+    # is most of it. A rubber duck's is not: its measured gap to a
+    # quarter-wave whip (antenna_advice.TYPES["duck"]) is charged as power
+    # that never leaves the radio, so the map draws a duck, not a vertical.
+    antenna_loss_db = antenna_advice.DUCK_LOSS_DB if antenna and kind == "duck" else 0.0
+    radiated = watts * 10.0 ** (-antenna_loss_db / 10.0)
     key = (name, round(place["lat"], 1), round(place["lon"], 1), when.isoformat() if when else None,
            snap.get("fetched"), snap.get("muf"), window, step, mode,
            kind if antenna else "", round(antenna["height_ft"]) if antenna else 0, round(watts, 1), emission,
@@ -3134,8 +3141,12 @@ def api_bandplan_reach():
         return jsonify({"ok": True, "cached": True, **hit[1]})
     started = time.perf_counter()
     made = propagation.reach_map(mhz, place["lat"], place["lon"], snap, step=step, window=window, mode=mode,
-                                 watts=watts, antenna=antenna, emission=emission, when=when)
+                                 watts=radiated, antenna=antenna, emission=emission, when=when)
     made["watts_cap"] = watts_cap
+    # Every figure on the map is at the power radiated, so they agree with
+    # each other; the radio's own is kept beside it for the sentence.
+    made["antenna_loss_db"] = antenna_loss_db
+    made["watts_in"] = round(watts, 1)
     made["far_end"] = bandplan.far_end(next((b["name"] for b in bandplan.BANDS if b["name"].replace(" ", "") == name), name))
     if antenna:
         made["antenna"]["height_ft"] = antenna["height_ft"]

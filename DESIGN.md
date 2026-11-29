@@ -1608,6 +1608,20 @@ Scott then asked for the footprint by day and by night, and caught the first dra
 
 Every vertical was all round: the shape "vertical" meant a factor of one at every bearing. The phased pair, the 4-square and the vertical delta loop are vertically polarised and have a direction, so they have a shape of their own, `varray`: a vertical's elevation over ground, and their own azimuth - the pair a cardioid and the 4-square narrower, both through `patterns.BEAMS` with their published fronts to back (the 4-square's lobe set to Comtek's 92 degrees), the delta loop broadside both ways and filled in off its edges like the flat loop. The collinear stays all round; its gain is worked out, the array factor of two in-phase sections 0.6 wavelength apart, cos(pi d sin e), which takes from the high angles and leaves the horizon alone. Gains are the sources': DF6QV for the pair, Comtek's ACB-4 manual for the 4-square (with K3LC's higher model figure beside it), Cebik for the loop and the collinear (`tests/test_beams.py`).
 
+### The rubber duck
+
+Scott noticed it missing from the VNA bench and from everywhere else. The Lab knew collinears, rhombics and loaded whips, but not the antenna nearly every new operator owns first. It is `duck` now: on the Lab, the VNA bench, the reach map, the station antenna and the printed sheet.
+
+Its figures are a measurement, not a model, and are shown as one. Julian Moss G4ILO compared HT antennas at 145 MHz from the same radio on a meter a couple of meters away ("2m HT antenna shootout", 2011). A quarter-wave telescopic whip was 3 dB up on the Yaesu VX-8GR's own duck, and a two-inch stubby was 5 dB down on it. So a good full-size duck is about 3 dB under a quarter-wave whip, and a stubby about 8. W1UT's "-6 to -8 db" for the Utah VHF Society (2026) is the same range. The Lab prints the duck's gain against the whip, not in dBd, because a dBd figure would claim a model the program does not have.
+
+The Q, 25, is the one figure here that is not measured. It is set so that the 2:1 span is about the 2 m band, which is what a duck sold for 2 m is made to cover. No measured sweep could be read: the pages that held one would not load, and a duck swept off the radio is not the antenna it is on the radio anyway. The comment in `patterns.ANTENNA_Q` says so.
+
+Three places needed more than a row in a table:
+
+- **The VNA bench** tells everything else which way to cut. A duck is not cut, so its reading says a dip far off the band means a duck made for another band. It also says what the duck exists to teach: the coil's loss is inside the match, so 1.2:1 is not a good antenna.
+- **The reach map** weighs an antenna only by the angles it sends power at, which for every other antenna here is the question. A duck would have been drawn as a quarter-wave vertical. Its measured 3 dB (`antenna_advice.DUCK_LOSS_DB`) is charged as power that never leaves the radio. The map is drawn at the radiated watts, so all its figures agree with each other, and the line under it gives both numbers.
+- **RF exposure** is sent 0 dBd, never the measured -3. A measured gap is no figure to shave a safety margin with. The note there says the distance arithmetic does not describe a radio at the face, where the FCC's limits are SAR (47 CFR 1.1310 and 2.1093).
+
 ### One sky for the Lab and the map
 
 The Lab's compass said where an antenna's lobe lands - one hop, geometry only - and read the critical frequency only for NVIS. The reach map rates every cell against the measured sky. So a 20 m inverted V 39 ft up, used on 40 m at night with foF2 at 3.1 MHz, landed 250 km out on the Lab and sat in a dark hole 1,600 km wide on the map. Both answered their own question; Scott saw they disagreed, and the Lab now answers the map's whenever the sky has been read. Any HF question reads it. When the main lobe is steeper than the steepest ray the layer turns back, the Lab says the lobe goes through, puts the skip where the map gates its cells (`propagation.skip_km`, at the reading's layer height, or 300 km, as the map takes it), and says what comes back beyond it: the lower part of the lobe, or the radiation under its half-power edge, which is weaker but is what the map shows working. "Nothing comes back" is said only when no angle returns at all. A shared skip built on the map's layer-shape model was tried first and put the Lab 70 km off the map's own gate - the fix is one function for both, not a better one for one of them (`tests/test_lab_sky.py`).
@@ -3313,9 +3327,9 @@ sight, and a Lab that mixes the two makes the syllabus look bigger than it is.
   heat in a whip's loading coil — which is most of the power — and the people
   nearby, which the RF exposure tool is handed along with the watts.
 
-  Twelve configurations across wire (dipole, inverted-V,
+  Configurations across wire (dipole, inverted-V,
   end-fed half wave, bowtie, full-wave loop), vertical (quarter wave, 5/8 wave,
-  J-pole, ground plane), the Yagi, and mobile: a loaded whip, and a screwdriver
+  J-pole, ground plane, and the handheld's rubber duck), the Yagi, and mobile: a loaded whip, and a screwdriver
   whose coil is driven in and out by a motor. That last one is the only antenna
   here without a single Q, because it is defined by covering a decade — its
   figure is anchored at 40 m and scaled, which lands on the tens of kilohertz

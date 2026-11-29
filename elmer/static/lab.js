@@ -816,6 +816,28 @@ const HEX_BANDS = [
 ];
 /* What the Lab says beside a beam's dimensions: where its figures are
    from, and what the published design is for. */
+/* The handheld's own antenna. Its numbers are G4ILO's measurement at 145 MHz
+   (antenna_advice.TYPES.duck); what changes with the band is only how far
+   a duck is from anything it is meant for. */
+function duckNotes(f, notes) {
+  if (f < 28) {
+    notes.push('<b>A rubber duck is made for VHF and UHF.</b> At ' + f.toFixed(3) + '&nbsp;MHz ' +
+      'a quarter wave is ' + (234 / f).toFixed(0) + '&nbsp;ft, and a radio case is far too ' +
+      'small to be the other half of anything that size. On HF this is a loaded whip&rsquo;s job.');
+    return;
+  }
+  notes.push('<b>Half an antenna.</b> A quarter wave of wire wound into a spring, worked against ' +
+    'the radio&rsquo;s case and the hand holding it. The lengths above are what a duck is, not ' +
+    'what to cut: it is bought, made for a band.');
+  notes.push('<b>About 3&nbsp;dB under a quarter-wave whip for a good full-size duck, about ' +
+    '8 for a stubby</b>, measured by G4ILO on 2&nbsp;m from the same radio. Five watts into the ' +
+    'stubby did what less than one did into the whip. The ' + (234 / f * 12).toFixed(0) +
+    '&nbsp;inch whip on the same connector is the cheapest improvement there is.');
+  notes.push('<b>A good SWR is not a good antenna.</b> The coil&rsquo;s loss sits inside the ' +
+    'match, so a duck can read 1.2:1 and still be the weakest antenna in the drawer. Sweep one ' +
+    'on the VNA bench for where it is resonant, and expect your hand to move it.');
+}
+
 function beamNotes(type, f, notes) {
   if (type === 'moxon') {
     notes.push('<b>About 5.8&nbsp;dBi in free space and over 30&nbsp;dB front to back</b> in #14 wire, ' +
@@ -881,6 +903,15 @@ const ANTENNAS = {
   collinear: {shape: 'vert', label: 'Collinear vertical', gain: 3.0, z: 50, ref: OVER_GROUND,
     build: f => ({'Upper section, five-eighths wave': 584 / f, 'Lower section, quarter wave': 234 / f,
                   'Each of 4 radials': 246 / f})},
+  /* The handheld's own antenna, bought rather than cut. Its figure is not a
+     model's: G4ILO measured it against a quarter-wave whip on the same radio
+     at 145 MHz (antenna_advice.TYPES.duck), so it is shown against that and
+     not as dBd. The lengths are what a duck is, not what to cut. */
+  duck: {shape: 'vert', label: 'Rubber duck', gain: -3.0, z: 50,
+    ref: 'against a quarter-wave whip on the same handheld, measured',
+    build: f => ({'A full-size duck, about 15% of a wave': 0.15 * 983.571 / f,
+                  'A stubby, about 4%': 0.04 * 983.571 / f,
+                  'The quarter-wave whip it is measured against': 234 / f})},
   /* The beams beside the Yagi. Dimensions and figures are their designers'
      published ones (antenna_advice.TYPES gives the sources): the Moxon's
      from Cebik's #14 wire table, worked back to feet over f; the hexbeam's
@@ -1836,9 +1867,10 @@ function calcAnt() {
        copper is the better part of an inch short of the wire figure. */
     /* A beam's dimensions are its designer's, published for the wire they
        name; they are shown as published, not rescaled. */
+    /* A duck's lengths are what one is, not what to cut, and are not either. */
     if (!isBeam(type) && Math.abs(k - 0.95) > 0.0005) {
       Object.keys(rows).forEach(key => {
-        if (!/gap|Feed tap/i.test(key)) rows[key] = rows[key] * k / 0.95;
+        if (type !== 'duck' && !/gap|Feed tap/i.test(key)) rows[key] = rows[key] * k / 0.95;
       });
     }
     gain = spec.gain;
@@ -1850,6 +1882,7 @@ function calcAnt() {
     if (type === 'deltaloop') notes.push('<b>About 3.3&nbsp;dBi in free space</b> (Cebik, 40&nbsp;m), fed a quarter of the way round from the apex for vertical polarisation; about 115&nbsp;&Omega; there, so a quarter wave of 75&nbsp;&Omega; coax to bring it near 50. It fires through the triangle, both ways.');
     if (type === 'collinear') notes.push('<b>About 3&nbsp;dB over a quarter-wave ground plane</b> (Cebik: 3.25&nbsp;dB on 6&nbsp;m, 2.6 to 2.9 on 70&nbsp;cm), all round: the gain is the pattern flattened toward the horizon, not aimed.');
     if (type === 'groundplane') z = radialZ(antAngle());
+    if (type === 'duck') duckNotes(f, notes);
     gainRef = spec.ref || FREE_SPACE;
     if (type === 'efhw') {
       notes.push('The end of a half wave is a high-voltage, high-impedance ' +
@@ -2099,7 +2132,10 @@ function calcAnt() {
     '<div class="row mt" style="gap:1rem">' +
       '<span>Wavelength <b>' + lamFt.toFixed(2) + ' ft</b></span>' +
       (z ? '<span>Feed impedance &asymp; <b>' + z + ' &Omega;</b></span>' : '') +
-      (gain === null || gain === undefined
+      (type === 'duck'
+        ? '<span>Gain <b>about &minus;3&nbsp;dB</b> <span class="tiny muted">(a stubby about ' +
+          '&minus;8, ' + escapeHTML(gainRef) + ')</span></span>'
+        : gain === null || gain === undefined
         ? '<span>Gain <b id="an-tw-gain">with the pattern below</b></span>'
         : '<span>Gain <b>' + (gain >= 0 ? '+' : '') + gain.toFixed(1) + ' dBd</b> ' +
           '<span class="tiny muted">(' + (gain + 2.15).toFixed(1) + ' dBi, ' +
@@ -2107,14 +2143,19 @@ function calcAnt() {
     '</div>' +
     '<div class="small muted" style="margin-top:.6rem">' +
       notes.map(n => '<p>' + n + '</p>').join('') +
-      '<p><b>What this figure is.</b> An estimate against a half-wave dipole, ' +
+      (type === 'duck'
+        ? '<p><b>What this figure is.</b> A measurement, not a model: Julian Moss G4ILO\'s, at ' +
+          '145&nbsp;MHz, of the power each antenna put out from the same radio, read on a ' +
+          'meter a couple of meters away (&ldquo;2m HT antenna shootout&rdquo;, 2011). One radio and one meter: the size of the gap is the finding, ' +
+          'not the tenth of a decibel, and how the radio is held moves it too.</p>'
+        : '<p><b>What this figure is.</b> An estimate against a half-wave dipole, ' +
       escapeHTML(gainRef) + ' &mdash; not a measurement, and worth about ' +
       '&plusmn;1&nbsp;dB. Your own installation decides the rest: over real ' +
       'ground a horizontal antenna gains as much as 6&nbsp;dB at the peak of ' +
       'its lobe, most of it once it is half a wavelength up, and height ' +
       'lowers the takeoff angle, which usually matters more for distance than ' +
       'the peak figure does. A gain number quoted without saying what it was ' +
-      'measured against, and where, is worth nothing at all.</p>' +
+      'measured against, and where, is worth nothing at all.</p>') +
       '</div>');
 
   const heightFt = isWhip(type) ? null : num('an-h');
@@ -2446,6 +2487,19 @@ function drawAntenna(shape, rows, type) {
         lbl((310 + x2) / 2, y + t.drop / 2 - 10, 'leg') +
         lbl(310, y - 12, 'feed point') + lbl(350, (y + g) / 2, 'height', 'start');
     }
+  } else if (type === 'duck') {
+    /* The radio and its spring, and beside it the quarter-wave whip it is
+       measured against, to one scale: the duck a full-size one, 15% of a
+       wave, against the whip's 25%. The case is the other half. */
+    let coil = '';
+    for (let i = 0; i <= 16; i++) coil += (i % 2 ? 318 : 302) + ',' + (150 - i * 60 / 16).toFixed(1) + ' ';
+    body = '<rect x="290" y="150" width="40" height="60" rx="5" fill="none" stroke="#8b98a5" stroke-width="2"/>' +
+      '<polyline points="' + coil.trim() + '" fill="none" stroke="#ffb454" stroke-width="2.5"/>' +
+      lbl(280, 112, 'the duck:', 'end') + lbl(280, 126, 'a spring of wire', 'end') +
+      lbl(280, 182, 'the radio and your hand', 'end') + lbl(280, 196, 'are the other half', 'end') +
+      '<rect x="440" y="150" width="40" height="60" rx="5" fill="none" stroke="#8b98a5" stroke-width="1.5" opacity="0.6"/>' +
+      '<line x1="460" y1="150" x2="460" y2="50" stroke="#8b98a5" stroke-width="2" stroke-dasharray="4 3"/>' +
+      lbl(470, 90, 'quarter-wave whip', 'start') + lbl(470, 104, 'about 3 dB better', 'start');
   } else if (shape === 'vert') {
     /* A ground plane is an elevated antenna - that is what lets the radials
        droop at all - so it is drawn up a mast, with the radials above the
@@ -2773,6 +2827,15 @@ function exposurePrefill(a) {
   const horizontalWire = ['dipole', 'loop', 'efhw'];
   const vertical = ['quarter', 'fiveeighth', 'jpole', 'groundplane'];
 
+  if (a.type === 'duck') {
+    return {controlled: 1, uncontrolled: 1,
+            why: 'a handheld is held at the face, inches away - closer than anything the ' +
+                 'distance arithmetic here is meant for',
+            warn: 'Within 20 cm of the body the FCC sets its limits as SAR, the power the ' +
+                  'tissue absorbs, not as a field at a distance (47 CFR 1.1310 and 2.1093), so ' +
+                  'the figures below do not describe a radio at your face. Less power, and the ' +
+                  'antenna held clear of the face, are the two things in your hands.'};
+  }
   if (isWhip(a.type)) {
     return {controlled: 3, uncontrolled: 6,
             why: 'a vehicle whip sits within a few feet of the people in the car, ' +
@@ -2831,6 +2894,9 @@ function sendToRf() {
      half dB goes to the side that puts the person further from the antenna,
      never the side that brings them closer. */
   row.gain_dbd = Math.ceil(a.gain * 2) / 2;
+  /* A duck's -3 is against a quarter-wave whip, not a dipole, and a measured
+     gap is no figure to shave an exposure margin with: it goes as 0 dBd. */
+  if (a.type === 'duck') row.gain_dbd = 0;
   row.antenna = a.description;
   row.gain_source = 'modelled';        // computed here, not typed by hand
   if (near.controlled) row.distance_controlled_ft = near.controlled;
@@ -5703,6 +5769,13 @@ if (document.getElementById('vn-chart')) {
     const st = stationAntenna();
     if (st && [...vnKind.options].some(o => o.value === st.kind)) vnKind.value = st.kind;
     vnKind.addEventListener('change', () => {
+      /* A duck is a VHF and UHF antenna: chosen with an HF frequency in the
+         box, it opens on 2 m rather than sweeping nonsense on 20. */
+      const f0 = document.getElementById('vn-f0'), c = document.getElementById('vn-center');
+      if (vnKind.value === 'duck' && f0 && (parseFloat(f0.value) || 0) < 28) {
+        f0.value = '146.000';
+        if (c) c.value = '146.000';
+      }
       if (ANTENNA_KINDS.includes(vnKind.value)) setStationAntenna({kind: vnKind.value}, 'analyzer');
     });
     document.addEventListener('station-antenna', e => {

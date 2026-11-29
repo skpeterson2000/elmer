@@ -2869,6 +2869,12 @@ async function bpReach(band) {
   const antWords = d.antenna
     ? 'Weighted for ' + escapeHTML((document.querySelector('#bp-reach-ant option:checked') || {}).textContent || d.antenna.kind) + ' ' + Math.round(d.antenna.height_ft || 0) + ' ft up - ' + (d.antenna.height_wl || 0).toFixed(2) + ' of a wavelength - over ' + escapeHTML((document.querySelector('#bp-reach-gnd option:checked') || {}).textContent || 'average ground') + (d.antenna.heading !== null && d.antenna.heading !== undefined ? ', laid at ' + Math.round(d.antenna.heading) + '°' + (d.antenna.heading_assumed ? ' (assumed - the laid box is empty)' : '') : ', the same all round') + ': each path by the angle its first hop leaves at, the ground\'s reflection at that angle, and what the antenna puts that way. Real terrain still moves the lobes. '
     : 'The sky alone, every takeoff angle served equally, which no antenna does - pick yours above. ';
+  /* A duck's measured loss, charged as power: the map's watts are what it
+     radiates, and the radio's are said beside them. */
+  const lossWords = d.antenna_loss_db
+    ? 'A rubber duck radiates about ' + d.antenna_loss_db + ' dB less than a quarter-wave whip would from the same radio (G4ILO, measured on 2 m), so the map is drawn at ' +
+      d.watts + ' W of the ' + d.watts_in + ' W the radio makes; a stubby gives up about 8 dB. '
+    : '';
   /* The long way round: a path does not stop at the edge of the map or at
      the far side of the world, and where going the other way is the better
      path, the map is lit by it and says so. */
@@ -2876,7 +2882,7 @@ async function bpReach(band) {
     ? d.long_cells + (d.long_cells === 1 ? ' place on this map is' : ' places on this map are') +
       ' reached better the long way round - leaving on the opposite bearing and carrying on past the far side of the world. '
     : '';
-  document.getElementById('bp-reach-note').textContent = longWords + antWords +
+  document.getElementById('bp-reach-note').textContent = longWords + antWords + lossWords +
     'A model, and labelled as one: one sonde’s reading anchoring a modelled sky, read at the midpoint of each path - the sun’s angle there, not here. ' +
     'It knows the geometry - inside the skip, one hop out to ' + d.one_hop_km + ' km, several past it, each hop paid for, the edges soft the way the layer is - and nothing of the far end’s antenna. ' +
     'Each cell is rated against its own hop’s ceiling, from the layer’s shape' + (d.nvis && d.nvis.m3000_of_layer ? ' (M(3000) ' + d.nvis.m3000_of_layer + ')' : '') + ': straight up the ceiling is the critical frequency itself, and a near hop crosses the D layer once and nearly straight, so the county is rated as the county and not as a long path. ' +

@@ -740,6 +740,54 @@ TYPES = {
             "change.",
         ],
     },
+    # The handheld's own antenna (DUCK_LOSS_DB, below the table). The measured figures are G4ILO's (Julian
+    # Moss, "2m HT antenna shootout", 23 April 2011): relative power at
+    # 145 MHz from the same radio, read on a field-strength counter, the
+    # Yaesu VX-8GR's supplied duck the reference. A quarter-wave telescopic
+    # whip was 3 dB up on it; the Kenwood TH-D72's duck and a 2 inch stubby
+    # each 5 dB down; an 8 inch helical level with it. So against the
+    # quarter wave, about 3 dB down for a good full-size duck and about 8 for
+    # a stubby - the range W1UT gives (Utah VHF Society training, 2026:
+    # "-6 to -8 db"). The length range, 4 to 15 percent of a wavelength, is
+    # Wikipedia's "Rubber ducky antenna" article.
+    "duck": {
+        "title": "Rubber duck - the handheld's own antenna",
+        "height": (0, 5, 6),
+        "polarisation": "vertical",
+        "source": "Julian Moss G4ILO, \"2m HT antenna shootout\" (amateurradio.com, 23 April 2011), "
+                  "measured at 145 MHz; W1UT, Utah VHF Society training, 30 June 2026",
+        "why": [
+            "A quarter wave of wire wound into a spring a few inches long and sealed in rubber: "
+            "a normal-mode helix, resonant at a length a pocket can carry. A full-size duck is about "
+            "15 percent of a wavelength, a stubby as little as 4.",
+            "It is half an antenna. The other half is the radio's case and the hand and arm holding "
+            "it, which is why the same duck works differently held, clipped to a belt and standing "
+            "on a desk.",
+        ],
+        "watch": [
+            "Measured against a quarter-wave whip on the same radio at 145 MHz, G4ILO found a good "
+            "full-size duck about 3 dB down and a two-inch stubby about 8 dB down. Five watts into that "
+            "stubby did what a watt and a half did into the good duck, and what less than one did "
+            "into the quarter wave.",
+            "A good SWR is not a good antenna. The coil's loss is in the match, so a duck can read "
+            "1.2:1 on the analyzer and still be the weakest antenna in the drawer. The analyzer tells "
+            "you where it is resonant, and the hand moves even that.",
+            "A dual-band duck is a compromise on both bands, and one sold for a scanner or a "
+            "business radio may be resonant well away from the amateur band. G4ILO found the TH-D72's "
+            "own duck resonant near 158 MHz.",
+        ],
+        "better": [
+            "A quarter-wave whip on the same connector is the cheapest real improvement: about 3 dB "
+            "over a good duck in G4ILO's measurement, the same as doubling the power. A longer whip "
+            "does better still, and is more to carry.",
+            "Hold the radio upright and up, away from the body: the duck is vertically polarised, "
+            "a repeater's antenna is too, and a radio held flat or at the waist throws much of that "
+            "away.",
+            "For anything past the local repeater, a duck is the antenna to replace, not to tune. "
+            "A J-pole or a ground plane on a mast, or a small Yagi held by hand, is a different "
+            "radio.",
+        ],
+    },
     # Two mobile whips back to back on a dipole mount: the "hamstick dipole".
     # The single whip above needs the vehicle body or a set of radials to
     # work against, and in a car park, a condo or an attic there is neither;
@@ -1071,6 +1119,11 @@ TYPES = {
         ],
     },
 }
+
+# A good full-size duck's measured gap to a quarter-wave whip on the same
+# radio, G4ILO at 145 MHz (TYPES["duck"]). The reach map charges it as power
+# that never leaves the radio; a stubby is about 8.
+DUCK_LOSS_DB = 3.0
 
 
 # Whether the antenna somebody has chosen suits what they said they are doing.
@@ -2025,6 +2078,12 @@ def suits(kind, use, mhz):
     spec = TYPES.get(kind)
     if not spec:
         return None
+    if kind == "duck" and mhz < 28.0:
+        return {"verdict": "out of its range",
+                "note": "A rubber duck is made for VHF and UHF, where a quarter wave is a couple of "
+                        "feet or less and a spring a few inches long can stand in for it. On HF the "
+                        "same idea is a loaded whip, and the radio's case is far too small to be the "
+                        "other half of it."}
     want = WANTS.get(use)
     if want and spec["polarisation"] != want[0]:
         return {"verdict": "wrong shape",

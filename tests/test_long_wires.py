@@ -105,8 +105,9 @@ def main():
               for m in re.finditer(r'<optgroup label="([^"]+)">(.*?)</optgroup>', html, re.S)}
     named = {label.split(" &mdash;")[0] + " " + label.split("&mdash; ")[1].split(",")[0]: kinds
              for label, kinds in groups.items() if "&mdash;" in label}
-    check("all round: the verticals and the whips, nothing that must be aimed",
-          named.get("All round no aiming"), ["quarter", "groundplane", "fiveeighth", "jpole", "whip", "screwdriver", "collinear"])
+    check("all round: the verticals, the whips and the duck, nothing that must be aimed",
+          named.get("All round no aiming"), ["quarter", "groundplane", "fiveeighth", "jpole", "whip", "screwdriver", "collinear",
+                                            "duck"])
     check("two ways: the wires that fire broadside, and the V along itself",
           named.get("Aim it two ways"), ["dipole", "invertedv", "efhw", "bowtie", "loop", "whipdipole", "vbeam", "deltaloop"])
     check("one way: the beams, the rhombic and the terminated wires",

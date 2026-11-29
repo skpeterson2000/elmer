@@ -157,11 +157,11 @@ def sweep(kind="dipole", f0_mhz=14.2, line="rg8x", feet=0.0, center_mhz=None,
         "antenna": at_antenna, "shack": at_shack,
         "rows": rows,
         "read": reading(center, at_antenna, at_shack, feet, matched,
-                        spec["label"], z0),
+                        spec["label"], z0, kind),
     }
 
 
-def reading(center, at_antenna, at_shack, feet, matched_db, line_label, z0):
+def reading(center, at_antenna, at_shack, feet, matched_db, line_label, z0, kind=None):
     """The sentence an experienced operator would say looking at that screen.
 
     This is the part that is not on the instrument. A NanoVNA will show you a
@@ -175,6 +175,17 @@ def reading(center, at_antenna, at_shack, feet, matched_db, line_label, z0):
         if abs(off) < 0.002:
             out.append("Resonant essentially where you are looking - the "
                        "reactance crosses zero inside the sweep.")
+        elif kind == "duck":
+            # Nobody cuts a rubber duck. A dip well off the band says it was
+            # made for another one, which is the commonest thing wrong with
+            # a duck bought loose.
+            where = ("Resonance is at %.3f MHz, %.1f%% %s where you want it. "
+                     % (res, abs(off) * 100.0, "below" if res < center else "above"))
+            out.append(where + (
+                "A duck is not cut: one this far off was made for another band - a "
+                "scanner's, a business radio's - and the fix is one made for this one."
+                if abs(off) > 0.03 else
+                "Close enough to use: the hand holding the radio moves the dip too."))
         else:
             # A half-wave element is a half wavelength: the fractional length
             # error is the fractional frequency error, the other way up.
@@ -186,10 +197,18 @@ def reading(center, at_antenna, at_shack, feet, matched_db, line_label, z0):
                 % (res, pct, "below" if longer else "above",
                    "long" if longer else "short",
                    "Shorten" if longer else "Lengthen", pct))
-        out.append("Below resonance the reactance is negative and the antenna "
-                   "is short; above it the reactance is positive and it is "
-                   "long. That sign is the instruction, and it is the thing an "
-                   "SWR meter cannot give you.")
+        if kind == "duck":
+            out.append("On the analyzer a duck has lost its other half - the "
+                       "radio's case and the hand holding it - and putting them "
+                       "back moves the dip. And a good match is not a good "
+                       "antenna: the coil's loss is inside it, so a duck that "
+                       "reads 1.2:1 is still about 3 dB under a quarter-wave "
+                       "whip, and a stubby about 8.")
+        else:
+            out.append("Below resonance the reactance is negative and the antenna "
+                       "is short; above it the reactance is positive and it is "
+                       "long. That sign is the instruction, and it is the thing an "
+                       "SWR meter cannot give you.")
     else:
         out.append("The reactance does not cross zero inside this sweep, so "
                    "resonance is outside it - widen the span or move the "

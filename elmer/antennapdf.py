@@ -113,6 +113,12 @@ NOT_CUT = {
             "and the loading coil is what makes a short antenna resonate; "
             "tuning is done by moving the tap or the tip, following the "
             "instructions that came with it.",
+    "duck": "A rubber duck is bought, not cut: a quarter wave of wire wound into a spring inside "
+            "the rubber, a full-size one about 15% of a wavelength long and a stubby as little as 4%. "
+            "The radio's case and your hand are the other half of it. Buy one made for the band, "
+            "not for a scanner. Against a quarter-wave whip on the same radio, G4ILO measured a "
+            "good duck about 3 dB down and a stubby about 8 dB down at 145 MHz, so the whip is the "
+            "upgrade.",
     "screwdriver": "A screwdriver is bought, not cut: the motor moves the coil "
                    "and that is the tuning. What there is to build is the "
                    "mount, the bond to the vehicle and the counterpoise.",

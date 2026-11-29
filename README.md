@@ -149,7 +149,8 @@ Contact gained a first-contact track; parks and summits have a card of what
 has worked for others, with the National Park Service units bundled, and a
 trip can be planned around a place typed rather than around home; the
 Tools and Lab pages grew a bench of instruments and the safety the exam
-asks, and a card on noise and the near field. The band plan draws where a
+asks, and a card on noise and the near field; the Lab, the VNA bench and the
+reach map know a handheld's rubber duck, and its measured loss. The band plan draws where a
 band reaches from your station right now — the path model asked for every
 cell of a grid, a field with soft edges and isolines, one way or the round
 trip, zoomable with borders that follow the zoom — and asks the same path
