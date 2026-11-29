@@ -5,6 +5,10 @@ which in this repository is written as a sentence about what changed for
 the person using it. `git log` has the rest. The build a unit runs is the
 short commit id on its dashboard and in every problem report.
 
+## 2026-11-29
+
+- The splash's test times the splash from its own first request to the server, not from launching the browser, so a Chromium slow to start on a Windows runner no longer fails a splash that left on time.
+
 ## 2026-11-28
 
 - The self-check no longer stops on a unit with no sound server, such as a Pi with no desktop: sounddevice starts PortAudio when it loads, and with nothing to talk to it raised an error the self-check did not expect. It now says sounddevice is installed and PortAudio found no sound server, and **Update now** no longer counts it as a package still to install.

@@ -59,7 +59,7 @@ def the_route():
 
 # A server whose warm-up takes `delay` seconds, or never finishes (None),
 # and which writes down when a browser first asks for the dashboard.
-SERVE = """import sys, time
+SERVE = """import os, sys, time
 sys.path.insert(0, %r)
 from flask import request
 from elmer import app as appmod
@@ -73,15 +73,22 @@ def slow():
 appmod._warm_up = slow
 @appmod.app.before_request
 def _mark():
-    if request.path == '/' and 'ELMER' not in request.headers.get('User-Agent', ''):
+    if 'ELMER' in request.headers.get('User-Agent', ''):
+        return
+    if request.path == '/':
         open(mark, 'a').write(repr(time.time()) + chr(10))
+    elif request.args.get('probe') and not os.path.exists(mark + '.first'):
+        open(mark + '.first', 'w').write(repr(time.time()))
 appmod.app.run(host='127.0.0.1', port=%d, threaded=True, use_reloader=False)
 """
 
 
 def splash_left_at(delay, extra="", settle=12.0):
     """Open the splash against a server with this warm-up, and return how
-    long after the browser was started it asked for the dashboard, or None."""
+    long after the splash's own first request it asked for the dashboard, or
+    None. Timed from that request and not from launching the browser, which
+    put Chromium's start-up into every figure - about a second here, nearer
+    three on a Windows runner, which failed the backstop's bound there."""
     import tempfile
     port = _browser._free_port()
     mark = Path(tempfile.mkdtemp()) / "home.txt"
@@ -95,7 +102,6 @@ def splash_left_at(delay, extra="", settle=12.0):
             except OSError:
                 time.sleep(0.2)
         splash = (ROOT / "elmer" / "static" / "splash.html").as_uri() + f"?port={port}{extra}"
-        began = time.time()
         _browser.evaluate(splash, "1", width=900, height=600, settle=settle)
     finally:
         server.terminate()
@@ -105,9 +111,10 @@ def splash_left_at(delay, extra="", settle=12.0):
             server.kill()
     try:
         first = float(mark.read_text().split()[0])
+        opened = float(Path(str(mark) + ".first").read_text())
     except (OSError, ValueError, IndexError):
         return None
-    return first - began
+    return first - opened
 
 
 def the_splash():
@@ -115,18 +122,19 @@ def the_splash():
     check("chromium is on this machine", bool(_browser.available()), True)
     if not _browser.available():
         return
-    # Timed from the browser's start, which includes Chromium coming up - a
-    # second or so - so the bounds allow for it.
+    # Timed from the splash's first request to the server, so a browser
+    # slow to start does not move the figures; the bounds allow for a probe
+    # every half second or second and a page to load.
     slow = splash_left_at(8.0)
     check("a warm-up taking 8 s holds the splash past its 4 s hold, until it is done",
           slow is not None and slow >= 8.0, True)
     quick = splash_left_at(0.0)
     check("one done at once: the splash goes after its hold, not before",
-          quick is not None and 4.0 <= quick <= 7.5, True)
+          quick is not None and 3.9 <= quick <= 6.0, True)
     # A backstop past the hold, so leaving at the hold would be caught.
     never = splash_left_at(None, extra="&ready_ms=6000")
     check("a server that never says ready is gone to after the backstop, not at the hold",
-          never is not None and 6.0 <= never <= 10.5, True)
+          never is not None and 6.0 <= never <= 9.0, True)
     print(f"  (the browser asked for the dashboard at {slow and round(slow, 1)} s, "
           f"{quick and round(quick, 1)} s and {never and round(never, 1)} s)")
 
