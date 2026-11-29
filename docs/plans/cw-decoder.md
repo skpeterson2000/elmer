@@ -502,9 +502,88 @@ test does).
      in eight trials, too few to say anything about one kind against
      another. They need runs of their own if the decision turns on them.
 
-   Not yet measured: hand and bug fists, static crashes and a second
-   station, and the charts. The
+   **Hand and bug fists (2026-11-29).** The baseline against FLDigi at
+   its best, settled, the same eight trials a point; the flat channel -8
+   to +8 dB. The bench's hand strays about 12% element to element (24% on
+   word gaps), drifts up to 8% in speed across the over, and sends dahs
+   2.5 to 4 dots long, drawn once an over; its bug sends machine dots and
+   hand dahs.
+
+   | Fist, text, speed | Baseline: under 10% at | FLDigi: under 10% at | Errors at +8, baseline / FLDigi | Calls right at +8, baseline / FLDigi |
+   | --- | --- | --- | --- | --- |
+   | keyer, contacts, 20 (above) | +0.6 dB | -4.8 dB | 0.00 / 0.02 | 16/16 / 14/16 |
+   | hand, groups, 20 | +3.0 dB | not by +8 | 0.05 / 0.13 | 4/6 / 3/6 |
+   | hand, groups, 15 | not by +8 | +1.9 dB | 0.18 / 0.09 | 4/6 / 4/6 |
+   | hand, contacts, 20 | +3.8 dB | not by +8 | 0.09 / 0.15 | 12/16 / 10/16 |
+   | bug, groups, 20 | +1.0 dB | not by +8 | 0.01 / 0.11 | 6/6 / 4/6 |
+   | bug, groups, 25 | +1.0 dB | not by +8 | 0.01 / 0.16 | 6/6 / 4/6 |
+   | bug, contacts, 20 | +1.7 dB | not by +8 | 0.00 / 0.13 | 16/16 / 10/16 |
+
+   On mid-latitude moderate fading, contacts at 20, FLDigi copies a hand
+   at 0.36 to 0.39 and a bug at 0.30 to 0.35 from +10 to +30 dB, against
+   about 0.24 for a keyer; the baseline prints junk.
+
+   - **FLDigi has a floor of 11 to 16% on a hand or a bug, even on a
+     steady signal at +8 dB.** Its errors are not misread letters but
+     whole characters gone and words run together - FMUHC printed as
+     AHC, 66JDB as 6M. The squelch is not the cause: off, the same
+     trials fail at the same characters.
+   - **It is the weight of the dahs.** Laid against each trial's own
+     dah-to-dot ratio, the trials near 3 copy clean, at 3.3 they lose a
+     few characters, and at 3.65 to 4 they lose many - for the hand and
+     the bug alike. FLDigi appears to take its unit from its dots and
+     dahs together as though a dah were three dots, so a heavy dah
+     stretches its ruler and its character and word gaps are misread.
+     The baseline measures the dot from the dots alone.
+   - **So on a steady signal above about +2 dB the baseline copies a
+     bug better than FLDigi**, and a hand at 20 WPM above about +4. The baseline's
+     dot length is taken from the whole recording, as its threshold is,
+     but nothing about learning dots and dahs apart needs hindsight: a
+     live decoder can keep the two as separate measures from the first
+     few elements. ELMER's should.
+   - The baseline fails the slow hand (0.18 at +8, at 15 WPM) where
+     FLDigi does not; that was not looked into, beyond noting that its
+     one fixed ruler is the obvious suspect for a hand whose speed walks.
+   - **How heavy real fists are is what the bench cannot say.** Its
+     dahs are drawn evenly from 2.5 to 4 dots, and the finding rests on
+     the heavy end. Recordings of real hand and bug sending, measured for
+     their dah-to-dot ratio, should settle how much of the band sends
+     like that before the decision leans on it.
+
+   Not measured, and not needed for the decision: static crashes and a
+   second station, real fists' dah-to-dot ratios, and the charts. The
    harness read squelch back before FLDigi had applied it and recorded
-   "on" for the runs set off; it now waits for FLDigi to report what it was told, and the three
-   result files were corrected by hand with a note saying so.
-5. **The decision** on question 4, with those numbers in hand.
+   "on" for the runs set off; it now waits for FLDigi to report what it
+   was told, and the three result files were corrected by hand with a
+   note saying so.
+5. **The decision** on question 4 - **decided 2026-11-29: build it,
+   scoped to where FLDigi is weak.** Step 4 was a gross comparison, to
+   say whether a decoder of ELMER's own is worth the time, and it says
+   yes, in three places, two of them cheap:
+   - **The first word of an over.** FLDigi loses its first letter, and
+     the first word is usually a callsign - in a park exchange, the
+     hunter's own. Holding the first word until the level and speed are
+     known gets it right a second late. Part of phase 3.
+   - **Hand and bug fists.** FLDigi stays at 11 to 16% errors on a
+     steady signal at +8 dB, and the baseline - one fixed ruler - already
+     beats it on a bug above about +2 dB. Learning dots and dahs as
+     separate lengths is the fix, and it is phase 3's job anyway. The
+     finding rests on heavy dahs, 3.5 to 4 dots; if real fists are
+     lighter, this win is smaller.
+   - **Fading**, the hard one and the one question 4 named. No setting
+     of FLDigi's gets it under about 0.34 errors on mid-latitude moderate
+     or 0.26 on high-latitude disturbed, even at +30 dB, so it never
+     reaches the 10% the bar was written around. The bar becomes the
+     floor: past phase 1, ELMER's signal stage copies those two channels
+     at +30 dB with fewer errors than FLDigi, by more than the 95%
+     intervals overlap, and prints from noise no more than FLDigi at
+     squelch 10. Nothing measured yet says it can; a quick threshold that
+     followed the level did worse than FLDigi. This is research, and if
+     phase 1 and 2 cannot move the floor, the decoder stops at the two
+     cheap wins and says so.
+
+   Where FLDigi wins - a weak, steady keyer, by 3 to 5 dB over the
+   baseline at 50 Hz - ELMER's decoder has to come level with a narrow
+   filter matched to the speed, phase 2's, before it is worth an
+   operator's switching. The rest of step 4 is not run: none of it would
+   change this.
