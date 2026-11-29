@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-28
 
+- The CW decoder's bench can make its test signals: hand-sent, bug and keyer fists at any speed, through the ITU's standard fading conditions (F.1487), with noise at a stated signal-to-noise ratio, other stations, static and a carrier, each one seeded and with the text sent recorded. Measured back from the samples by its test. Nothing an operator sees yet; it is the first step of the plan in docs/plans/cw-decoder.md.
 - **Update now** shows the update as five steps under a bar that counts them - fetching, putting it in place, checking what it needs, installing what it needs, starting again - and installs any new package a version needs where ELMER runs from its own virtual environment. On a Pi, where packages need sudo, it says what to run and keeps saying it until the package is in, instead of a message the reload wiped a second later. `./install.sh --update` now installs what the new version needs, too.
 - Repair sets edits aside instead of throwing them away: the files are put back as the repository has them, and `git stash pop` brings the edits back. It says the files it lists are changes made on this machine, not updates.
 - Hover a park or a station on the reach map and it says what the map holds at that spot: its score out of 100, one way or the round trip as the switch is set, for the power and mode on the panel. A park on CW rated with the panel on SSB says so, and which mode to set to rate it as it is.

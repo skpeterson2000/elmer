@@ -25,6 +25,22 @@ the measuring.
   radio's serial port itself: one port has one owner, and flrig is it.
 - **The bench comes first.** No decoder code is kept that the bench has not
   measured.
+- **The four questions below, answered as suggested** (Scott, 2026-11-28):
+  SNR in 2500 Hz with the decoder's own bandwidth beside it; FLDigi through a
+  virtual audio cable at its defaults and its best; letter groups for the
+  signal stage on its own; and the bar for going past phase 1 as written in
+  question 4. The bench is the first tell: it decides whether to pursue the
+  decoder at all, or to look for another way to the same end.
+- **The language is a measurement too.** FLDigi is C++ already, so where it
+  loses on a fading or hand-sent signal the loss is its method - a yes-or-no
+  on every slice of audio, a fixed idea of timing - not its speed. The heavy
+  arithmetic here (filters, transforms) runs in numpy's and scipy's compiled
+  code, with Python steering. What a lower-level language could buy is
+  speed on a Pi decoding a whole passband in real time, and the bench
+  measures that on a Pi. If Python cannot keep up, the order is: more of the
+  work batched into numpy, then one signal at a time, and a compiled part
+  last, because it puts a compiler in every Pi's and Windows machine's
+  install.
 
 ---
 
@@ -255,11 +271,18 @@ test does).
 
 ## Order of work, with the tests for each
 
-1. **The synthesizer** (`elmer/cwsignal.py`): text to timings to keyed tone,
+1. **The synthesizer** (`elmer/cwsignal.py`) - **done 2026-11-28**,
+   `tests/test_cwsignal.py`: text to timings to keyed tone,
    the fists, the channels, the noise, QRM and QRN. Test: a tone's measured
    power and pitch, its keying edges, the signal-to-noise ratio measured back
    from the samples within 0.2 dB, the fading paths' Doppler spread measured
    from a long run, and the same seed giving the same samples.
+   The channel table is F.1487-0 (05/2000) Annex 3, sections 2 to 4, read
+   from the recommendation's own text: two paths of equal mean attenuation,
+   equal spreads, no frequency shifts; ten named conditions, the near-
+   vertical one (7 ms, 1 Hz) included. As measured by the test: the SNR
+   within 0.01 dB of the figure asked, each spread's 2-sigma width within
+   1%, the envelope Rayleigh.
 2. **The scoring** (`tools/cwbench.py`): edit distance, callsigns,
    fields, text from nothing, the intervals. Test: hand-made decodes with
    known scores.
