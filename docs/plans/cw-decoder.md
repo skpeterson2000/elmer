@@ -373,11 +373,50 @@ test does).
      On the fading channels only one was ever right: FLDigi, squelch off,
      at +8 dB on moderate fading.
 
-   Not yet measured: FLDigi's own best settings (its matched filter, SOM
-   decoding, a narrower bandwidth, the squelch level), contacts and park
-   exchanges as text, hand and bug fists, and the charts. The best-settings
-   run comes before the decision, so ELMER is measured against FLDigi at
-   its best and not at one operator's settings. The harness read squelch
+   **FLDigi at its best (2026-11-28).** Twenty-two settings, squelch off,
+   several copies side by side (each on its own port and sound card), the
+   same trials for every one: on the flat channel -8 to +4 dB, six trials
+   a point; on the fading channels +0 to +8, and the floor at +8 and +30.
+
+   | Setting (over the operator's) | Flat: under 10% at | From noise | Mid-moderate +8 | High-disturbed +8 |
+   | --- | --- | --- | --- | --- |
+   | none (150 Hz) | -2.8 dB | 35 a minute | 0.42 | 0.41 |
+   | CWBANDWIDTH 50 | **-5.4 dB** | 71 a minute | 0.40 | 0.36 |
+   | CWMFILT 1 (matched filter) | -5.0 dB | 62 a minute | 0.41 | 0.37 |
+   | CWMFILT 1, SOM 1 | -4.8 dB | 54 a minute | 0.42 | 0.40 |
+   | CWBANDWIDTH 100 (with or without SOM) | -4.4 dB | 44 a minute | 0.42 | 0.38-0.42 |
+   | CWUSESOMDECODING 1 | -2.7 dB | 54 a minute | 0.43 | 0.44 |
+   | CWBANDWIDTH 250 | -1.4 dB | 36 a minute | 0.44 | 0.45 |
+
+   - **On a steady signal FLDigi's best is 50 Hz**: 10% at -5.4 dB, 2.6 dB
+     better than the operator's 150, for twice the text from noise. The
+     matched filter is within half a decibel of it. SOM decoding does
+     nothing here. **-5.4 dB is the number ELMER's decoder has to beat on
+     a flat channel.**
+   - **On fading nothing FLDigi offers moves the floor.** At 50 Hz, its
+     receive AGC's attack and decay (all nine), speed tracking off at the
+     true 20 WPM, and its detection thresholds lower and higher left it at
+     about 0.34 on mid-latitude moderate fading and 0.26 on high-latitude
+     disturbed - at +30 dB, where noise is no part of it. The thresholds
+     gave identical numbers whichever way they were set, which may mean
+     FLDigi does not take them from its settings file; they are counted
+     as not tested.
+   - **The floor is the channel's, not the bench's.** The bench's faded
+     signal was measured back: on mid-moderate a dah swings about 1.4 dB
+     inside itself, and no clipping reaches FLDigi (each trial is scaled
+     under full scale). On the gentle mid-quiet fading FLDigi copies 6 to
+     15%. F.1487's moderate condition moves the level within about half a
+     second, and a threshold that follows the strongest level of the last
+     1.5 s - a quick test, given the speed - did worse than FLDigi, 0.61
+     at +30 dB. So beating FLDigi on fading is the decoder's real work: a
+     level estimate that follows each element, and soft decisions with
+     what ELMER knows about calls and exchanges behind them. That is
+     where a decoder of ELMER's own could be better than FLDigi, and not
+     only as good.
+
+   Not yet measured: the squelch level at 50 Hz (the trade between the
+   empty screen and the copy), contacts and park exchanges as text, hand
+   and bug fists, and the charts. The harness read squelch
    back before FLDigi had applied it and recorded "on" for the runs set
    off; it now waits for FLDigi to report what it was told, and the three
    result files were corrected by hand with a note saying so.
