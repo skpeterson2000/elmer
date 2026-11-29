@@ -414,10 +414,44 @@ test does).
      where a decoder of ELMER's own could be better than FLDigi, and not
      only as good.
 
-   Not yet measured: the squelch level at 50 Hz (the trade between the
-   empty screen and the copy), contacts and park exchanges as text, hand
-   and bug fists, and the charts. The harness read squelch
-   back before FLDigi had applied it and recorded "on" for the runs set
-   off; it now waits for FLDigi to report what it was told, and the three
+   **The squelch level at 50 Hz (2026-11-29).** Seven levels, the same
+   trials as the 50 Hz run with squelch off: the flat channel -8 to +12
+   dB, six trials a point, and two minutes of noise alone for each; the
+   fading channels at +8 and +30, four trials a point.
+
+   | Squelch | Flat: under 10% at | From noise (characters in 2 minutes) | Mid-moderate +8 / +30 | High-disturbed +8 / +30 |
+   | --- | --- | --- | --- | --- |
+   | off | -5.4 dB | 71 a minute (one minute) | 0.40 / - | 0.36 / - |
+   | 3 | -5.4 dB | 72.5 a minute (145) | 0.38 / 0.35 | 0.35 / 0.27 |
+   | 6 | -5.4 dB | 72.5 a minute (145) | 0.39 / 0.35 | 0.35 / 0.27 |
+   | 10 | -5.4 dB | 3 a minute (6) | 0.38 / 0.35 | 0.36 / 0.27 |
+   | 15 | -5.1 dB | 1.5 a minute (3) | 0.39 / 0.35 | 0.35 / 0.27 |
+   | 20 | -1.6 dB | 1 a minute (2) | 0.38 / 0.35 | 0.36 / 0.27 |
+   | 30 | +2.6 dB | 1.5 a minute (3) | 0.43 / 0.35 | 0.37 / 0.27 |
+   | 45 | above +12 dB | 1 a minute (2) | 0.92 / 0.39 | 0.95 / 0.30 |
+
+   - **At 50 Hz the squelch has a knee between 6 and 10.** Up to 6 it
+     lets all the noise through; at 10 it keeps nearly all of it off the
+     screen (6 characters in two minutes against 145) and costs the copy
+     nothing measurable. 15 costs about 0.3 dB, inside what six trials a
+     point can tell apart. Past that the cost climbs fast: 20 gives up
+     3.8 dB and the operator's 30 gives up 8 dB, for no less noise than
+     10. **FLDigi at its best is 50 Hz with squelch at 10: 10% errors at
+     -5.4 dB, about 3 characters a minute from noise.** That pair, and
+     not either number alone, is what ELMER's decoder has to beat.
+   - The crossing between 10 and 15 is drawn from points 4 dB apart, so
+     the knee is located to a level or two, not exactly. The counts from
+     noise at 10 and above are a handful of characters each, too few to
+     rank those levels against each other.
+   - On fading the squelch up to 30 changes nothing: the floor is the
+     same 0.35 and 0.27 at +30. Only 45 shuts a faded signal out at +8.
+   - The noise is the bench's white noise. Static crashes and other
+     stations would open a squelch more often than this; the bench can
+     make both, but `tools/cwbench.py` does not run them yet.
+
+   Not yet measured: contacts and park exchanges as text, hand and bug
+   fists, static crashes and a second station, and the charts. The
+   harness read squelch back before FLDigi had applied it and recorded
+   "on" for the runs set off; it now waits for FLDigi to report what it was told, and the three
    result files were corrected by hand with a note saying so.
 5. **The decision** on question 4, with those numbers in hand.
