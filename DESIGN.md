@@ -99,7 +99,9 @@ to the log — the dashboard shows the tail of it — not onto the study screens
 
 **What leaves a unit.** Your progress lives in `data/elmer.db` on the unit and
 nowhere else. The program reaches out for what it needs to stay current — space
-weather, the ionosonde record, the rule text, the pools, its own updates, the
+weather, the ionosonde record, the rule text, the pools, its own updates (and, when an update needs a
+package the unit lacks and ELMER runs from its own virtual environment, that
+package from the Python Package Index, asked for by name), the
 local coordinator's band plan for the QTH's state (or for the state a
 single-band sheet is printed for, when a trip's place is typed), the weather at a golf
 course from the National Weather Service (the course's, not yours), the POTA
@@ -5359,8 +5361,8 @@ is cut loose; poppler missing on Windows is installed with winget; OP25
 running before a game is stopped. Each does that one thing when pressed,
 says what it did, and the check runs again. The press works from the unit's
 own screen only - across the network the line just says what to do. Changed
-files stay a terminal matter (`./install.sh --repair` throws edits away, and
-nothing on a dashboard should do that by accident).
+files stay a terminal matter (`./install.sh --repair` sets edits aside with
+`git stash`, and nothing on a dashboard should even do that by accident).
 
 It also reports on the two things that decide every answer ELMER gives about a
 place, because both could be dead while the rest of the self-check printed
@@ -6014,8 +6016,8 @@ to this copy, and if it finds any of them it asks what you came for:
 ELMER is already installed here
   found: study data, menu entry
 
-    1) Update    fetch the latest ELMER and apply it
-    2) Repair    put back anything missing or changed, and re-check
+    1) Update    fetch the latest ELMER, apply it, and install what it needs
+    2) Repair    put back anything missing; set edits made here aside
     3) Change    where the icons go: menu, desktop, or neither
     4) Remove    take away the menu entry and the virtualenv
     5) Check     run the self-check and change nothing
@@ -6040,6 +6042,15 @@ them and offers to put them back. That question ignores `--yes` and defaults to
 no, because "do not pester me" is not "you may delete my work"; a script has to
 say `--discard-local-changes` to answer it. Untracked files are never touched,
 and neither is anything in `data/`.
+
+Putting them back used to be `git checkout -- .`, and that did once take a
+morning's uncommitted work on the machine ELMER is written on: a list of
+changed files under the word Repair reads like updates found, and was
+confirmed as one. It is `git stash` now, which leaves the tree exactly as
+clean and the edits recoverable (`git stash pop`), and the question says the
+files are edits made on this machine and how to have them back. A unit that
+only pulls has no git identity, and stash records one, so the command is
+given ELMER's for that one run.
 
 The menu entry lives in your own share directory rather than in the install, so
 a machine with two copies of ELMER on it still has only one entry, belonging to
@@ -6088,6 +6099,37 @@ button. Pressing that restarts ELMER onto the new code — in kiosk mode the
 full-screen browser is handed to the new process rather than closed, so all
 anyone sees is the page reloading. The button is offered only to a browser on
 the machine itself; a phone on the LAN sees the version and nothing to press.
+
+**What a new version needs.** A fast-forward brings ELMER's files and nothing
+under them, and the day a version needed a package the unit did not have
+(sounddevice, for the CW decoder) the old press said "run ./install.sh" in a
+box that the automatic reload wiped a second later - on a kiosk, with no
+terminal to run it in. So **Update now** starts a job (`upgrade.py`) of five
+named steps: fetch; put in place, by the rules below; check what the new
+requirements.txt names against the unit's own Python, in a separate process
+so the answer is what the restarted ELMER will find; install what is missing;
+restart. Where ELMER runs from its own virtual environment it installs the
+missing packages there itself, one at a time, exactly as install.sh's venv
+branch would. Where the packages are the system's - Raspberry Pi OS, apt -
+installing needs sudo, which a web server must never hold, so the step ends
+in what to run, `./install.sh --update`, and the dashboard keeps saying it,
+looking again at most once a minute, until the package imports. It restarts
+either way: a version must start without its new packages, which is why they
+are imported inside the function that uses them. `./install.sh --update`
+updates and then hands over (`exec`) to the new copy of itself, which makes
+the install walk - check, install what is missing - without the icons; the
+handover is because install.sh may be one of the files that just changed, and
+bash reads a script as it goes. `./elmer.py --update` and the startup offer
+install in a virtual environment too, and say what to run otherwise.
+
+**The bar counts steps, not seconds.** A step over is a fifth of it, and the
+install step fills by packages done; nothing inside a step is estimated,
+because pip gives no honest percentage and a timer that guesses is a timer
+that lies. The total is fixed when the job starts, so the bar never moves
+backward. The job is kept in `update-run.json` under the state directory as
+well as in memory, because its last step ends in a different process from the
+one that began it: the restarted server reads it back and ticks the restart
+only if it is running the commit the job put in place.
 
 The only setting is whether it looks at all:
 

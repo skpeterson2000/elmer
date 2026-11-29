@@ -44,7 +44,7 @@ from . import (
     palette, peeking, propagation, qr, ranks, reachout, references, regional,
     repeaters, rfexposure, rfpdf, runladder, show, smith, spotlog,
     srs, sweeps, terrain, ticket, touchstone, tournament, towerwitch,
-    track, trivia, uls, units, update, vna, voice, weather,
+    track, trivia, uls, units, update, upgrade, vna, voice, weather,
     whipbuild, wsjtx,
 )
 from . import supporter
@@ -10546,7 +10546,24 @@ def _update_payload(status):
         # the people who have thanked the developer with a coffee, under the build
         "supporters": named,
         "supporter_words": credits.words(named),
+        "last_run": _last_update_run(),
     }
+
+
+def _last_update_run():
+    """The screen's last update job, while it has something to say: a
+    package still waiting for somebody, or an update finished in the last
+    ten minutes. Older than that it is history, and the log has it."""
+    job = upgrade.progress()
+    if not job:
+        return None
+    if job.get("running") or job.get("still_needed"):
+        return job
+    try:
+        ended = datetime.fromisoformat(str(job.get("finished")).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return job if (datetime.now(timezone.utc) - ended).total_seconds() < 600 else None
 
 
 @app.route("/api/coffee")
@@ -10756,15 +10773,22 @@ def api_update_policy():
 
 @app.route("/api/update/apply", methods=["POST"])
 def api_update_apply():
+    """Start the update job (see upgrade.py): fetch, put in place, check and
+    install what the new version needs, restart. The page follows it on
+    /api/update/progress. Refused at once, with the reason, when it cannot
+    start - local edits, an update already running."""
     _local_json_or_403()
-    ok, message, detail = update.apply()
+    ok, message = upgrade.start(request_restart)
     if not ok:
         return jsonify({"ok": False, "message": message}), 409
-    restarting = bool(detail.get("to"))
-    if restarting:
-        request_restart()
-    return jsonify({"ok": True, "message": message, "detail": detail,
-                    "restarting": restarting})
+    return jsonify({"ok": True, "message": message, "progress": upgrade.progress()})
+
+
+@app.route("/api/update/progress")
+def api_update_progress():
+    """How far the update job has got: its steps, each with its state and a
+    few words, and the fraction of them over. Read-only."""
+    return jsonify({"ok": True, "progress": upgrade.progress()})
 
 
 def request_restart():

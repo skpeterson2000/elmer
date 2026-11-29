@@ -102,7 +102,9 @@ the sun come from a clock and fetch nothing.
 Between releases ELMER is versioned by build: the short commit id on the
 dashboard and in every problem report; [CHANGELOG.md](CHANGELOG.md) is one
 line a commit, by day. The dashboard's *Update now* brings a unit to the
-current build.
+current build, with a bar that counts its steps, and installs any new package
+the build needs where ELMER may (on a Pi it says what to run:
+`./install.sh --update`).
 
 **Pre-release.** ELMER is in pre-release. Features will continue to appear
 and to be refined while bugs are found and taken out, and what a feature
@@ -239,6 +241,9 @@ for the vehicle, opens the log ready at each stop, and draws the reach map
 from the park. An open POTA activation can spot itself, shown first and
 sent on a second press. Hovering a park or a station on the reach map
 gives the map's own score at that spot, for the switch and the panel as set.
+An update shows its steps under a bar that counts them, and installs a
+package the new version needs where ELMER may; Repair sets edits aside
+rather than throwing them away.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.
 
 **What does not work yet.**

@@ -19,7 +19,8 @@ usage() {
 ELMER installer
 
   ./install.sh                 install, or ask what to do if already installed
-  ./install.sh --update        fetch and apply the latest ELMER
+  ./install.sh --update        fetch and apply the latest ELMER, then install
+                               whatever new packages that version needs
   ./install.sh --repair        put back what is missing or changed, and re-check
   ./install.sh --check         run the self-check and change nothing
   ./install.sh --change        change an install that is already here: where
@@ -34,8 +35,9 @@ ELMER installer
   ./install.sh --no-launcher   do not ask about icons, and add none
   ./install.sh --discard-local-changes
                                with --repair, put modified tracked files back
-                               as the repository has them. This throws those
-                               edits away, so it is never assumed.
+                               as the repository has them without asking. The
+                               edits are set aside with git stash, not thrown
+                               away: git stash pop brings them back.
 
 Your study data in data/ is never touched by any of these.
 USAGE
@@ -45,7 +47,7 @@ ASSUME_YES=0
 FORCE_VENV=0
 WANT_LAUNCHER=1
 DISCARD=0
-MODE=""                       # update | repair | check | change | connect | remove | install
+MODE=""                       # update | after_update | repair | check | change | connect | remove | install
 
 for arg in "$@"; do
     case "$arg" in
@@ -53,6 +55,7 @@ for arg in "$@"; do
         --venv)        FORCE_VENV=1 ;;
         --no-launcher) WANT_LAUNCHER=0 ;;
         --update)      MODE=update ;;
+        --after-update) MODE=after_update; WANT_LAUNCHER=0 ;;   # the new copy's half of --update
         --repair)      MODE=repair ;;
         --check)       MODE=check ;;
         --change|--icons) MODE=change ;;
@@ -258,12 +261,19 @@ do_update() {
         head2 "Updating ELMER"
     fi
     if [ "$ASSUME_YES" = 1 ]; then
-        "$PY" ./elmer.py --update --yes || return 1
+        ELMER_FROM_INSTALLER=1 "$PY" ./elmer.py --update --yes || return 1
     else
-        "$PY" ./elmer.py --update || return 1
+        ELMER_FROM_INSTALLER=1 "$PY" ./elmer.py --update || return 1
     fi
-    head2 "Checking the install"
-    "$PY" ./elmer.py --doctor || true
+    # The version just put in place may need packages this one never heard
+    # of, and this script may itself be one of the files that changed. So
+    # the rest is the new copy's: it checks what is here and installs what
+    # is missing, the same walk an install makes, without the icons. exec,
+    # so not another line of this old copy is read.
+    local args=(--after-update)
+    [ "$ASSUME_YES" = 1 ] && args+=(--yes)
+    [ "$FORCE_VENV" = 1 ] && args+=(--venv)
+    exec "$HERE/install.sh" "${args[@]}"
 }
 
 # Tracked files that have drifted from the repository are the one thing that
@@ -284,10 +294,20 @@ repair_tracked_files() {
     head2 "Local changes"
     printf '  These tracked files differ from the repository:\n\n'
     printf '%s\n' "$changed" | sed 's/^/      /'
-    printf '\n  Putting them back is what lets a drifted install update again.\n'
-    printf '  %sThat throws those edits away and cannot be undone.%s\n' "$AMBER" "$OFF"
-    if confirm_destructive "Put these files back as the repository has them?"; then
-        git checkout -- . && ok "restored from the repository"
+    printf '\n  These are edits made on this machine, not updates from the\n'
+    printf '  repository. Putting the files back is what lets a drifted install\n'
+    printf '  update again. The edits are set aside, not thrown away:\n'
+    printf '  %sgit stash pop%s in this folder brings them back.\n' "$BOLD" "$OFF"
+    if confirm_destructive "Set these edits aside and put the files back?"; then
+        local label
+        label="ELMER repair $(date '+%Y-%m-%d %H:%M')"
+        # A unit that only ever pulls has no git identity, and stash
+        # records one, so it is given ELMER's for this one command.
+        if git -c user.name=ELMER -c user.email=elmer@localhost stash push --quiet -m "$label"; then
+            ok "edits set aside as \"$label\" - git stash list shows them"
+        else
+            bad "git could not set the edits aside, so nothing was changed"
+        fi
     else
         warn "left alone - updates will stay blocked while they differ"
     fi
@@ -388,11 +408,11 @@ if [ -z "$MODE" ] && [ -n "$SIGNS" ] && [ -t 0 ] && [ "$ASSUME_YES" = 0 ]; then
     head2 "ELMER is already installed here"
     printf '  %sfound: %s%s\n\n' "$DIM" "$SIGNS" "$OFF"
     if is_checkout; then
-        printf '    1) Update    fetch the latest ELMER and apply it\n'
+        printf '    1) Update    fetch the latest ELMER, apply it, and install what it needs\n'
     else
         printf '    1) Update    connect this downloaded copy, then bring it up to date\n'
     fi
-    printf '    2) Repair    put back anything missing or changed, and re-check\n'
+    printf '    2) Repair    put back anything missing; set edits made here aside\n'
     # Third because it is the one somebody comes back for. Update and repair
     # are things that go wrong; changing your mind about an icon is not, and
     # having to reinstall to be asked again is why somebody sits looking for
@@ -584,6 +604,8 @@ head2 "Checking the install"
 
 if [ "$MODE" = repair ]; then
     printf '\n%sRepaired.%s\n' "$BOLD" "$OFF"
+elif [ "$MODE" = after_update ]; then
+    printf '\n%sUp to date, with everything this version needs.%s\n' "$BOLD" "$OFF"
 else
     printf '\n%sReady.%s\n' "$BOLD" "$OFF"
 fi

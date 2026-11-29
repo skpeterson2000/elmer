@@ -289,9 +289,12 @@ def blocked(status=None):
     return None
 
 
-def apply():
-    """Fast-forward the install.  Returns (ok, message, detail dict)."""
-    status = check()
+def apply(status=None):
+    """Fast-forward the install.  Returns (ok, message, detail dict).
+
+    `status` is a check made a moment ago, so the screen's update job, which
+    fetches as a step of its own, does not fetch twice."""
+    status = status or check()
     if status.get("error"):
         return False, status["error"], status
     why = blocked(status)
@@ -584,10 +587,39 @@ def offer_at_startup(status=None, seconds=20, ask=None):
     if not ok:
         return False
     if detail.get("rerun_install"):
-        print("  This one changed the dependencies - run ./install.sh "
-              "before starting again.")
+        _packages_at_the_terminal()
     print("  Restarting into it.\n", flush=True)
     return True
+
+
+def _packages_at_the_terminal():
+    """After an update that changed requirements.txt: what the new version
+    needs and this install lacks, put in where ELMER may do that itself (its
+    own virtual environment), and said where it may not. The same steps the
+    screen's update job takes, said as lines."""
+    from . import upgrade
+    reqs = upgrade.requirements()
+    gone = upgrade.missing(reqs)
+    if gone is None:
+        print("  Could not check the packages - ./elmer.py --doctor will say what is missing.")
+        return
+    need = [r for r in reqs if r["module"] in gone]
+    if not need:
+        print("  It needs nothing new.")
+        return
+    if upgrade.can_install():
+        still = []
+        for n, req in enumerate(need, 1):
+            print(f"  Installing {req['pip']} ({n} of {len(need)}) ...", flush=True)
+            ok, words = upgrade.install(req)
+            print(f"    {words}")
+            if not ok:
+                still.append(req)
+        if not still:
+            return
+        need = still
+    print("  It needs " + ", ".join(r["pip"] for r in need) + ", which is not installed.")
+    print("  " + upgrade.by_hand(need)["words"])
 
 
 def watch(get_policy, interval=CHECK_EVERY, delay=FIRST_CHECK_DELAY,

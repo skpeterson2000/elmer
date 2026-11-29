@@ -111,7 +111,14 @@ function renderUpdate(d) {
       'press, whenever it suits you. Updating is a fast-forward, and never ' +
       'happens while there are local changes here.</p>';
 
-  if (strip) {
+  if (strip && d.last_run && (d.last_run.running || updating)) {
+    // A job is under way, from this page or another: follow it.
+    strip.innerHTML = updateRunHTML(d.last_run);
+    if (!updating) { updating = true; followUpdate(strip); }
+  } else if (strip && d.last_run && (!waiting || (d.last_run.still_needed || []).length)) {
+    // How the last one went, while it has something to say: a newer update waiting comes first.
+    strip.innerHTML = updateRunHTML(d.last_run);
+  } else if (strip) {
     strip.innerHTML = waiting && !d.blocked
       ? '<div class="panel tight welcome"><div class="row" style="gap:.8rem">' +
           '<b>An ELMER update is waiting</b>' +
@@ -180,26 +187,90 @@ function applyButtons(busy) {
   });
 }
 
-/* The server goes away mid-request when it restarts onto the new code, so the
-   page waits for it to answer again and reloads itself. On a kiosk this is the
-   only thing anybody sees of an update. */
-async function waitForServer(box, tries) {
-  for (let n = 0; n < (tries || 60); n++) {
-    await new Promise(r => setTimeout(r, 1000));
-    try {
-      const res = await fetch('/api/update', {cache: 'no-store'});
-      if (res.ok) { location.reload(); return; }
-    } catch (e) { /* still down, which is expected */ }
+/* The update job, as a bar and its steps (see elmer/upgrade.py). The bar
+   counts steps that are over - a fifth each, and the install step filled
+   by packages done - and nothing else: no timer, no estimate inside a
+   step, because a bar that guesses is a bar that lies. A step in progress
+   says what it is doing, and the bar waits for it. */
+const RUN_MARK = {done: '✓', doing: '…', todo: '·', skipped: '–', you: '!', failed: '✗'};
+
+function updateRunHTML(job) {
+  const pct = Math.round(100 * (job.fraction || 0));
+  const [over, of] = job.step_of || [0, 5];
+  const doing = (job.steps || []).find(s => s.state === 'doing');
+  const failed = (job.steps || []).find(s => s.state === 'failed');
+  let head;
+  if (job.running) {
+    head = '<b>Updating</b> &mdash; step ' + Math.min(of, over + 1) + ' of ' + of + ': ' +
+      escapeHTML(doing ? doing.label.toLowerCase() : 'starting');
+    if (doing && doing.key === 'install' && job.packages && job.packages.of) {
+      head += ' (' + job.packages.done + ' of ' + job.packages.of + ' package' + (job.packages.of === 1 ? '' : 's') + ')';
+    }
+  } else if (job.ok === false) {
+    head = '<b>The update stopped</b>' + (failed ? ' at &ldquo;' + escapeHTML(failed.label.toLowerCase()) + '&rdquo;' : '') +
+      '. Nothing after that step was done.';
+  } else {
+    head = '<b>Updated' + (job.to ? ' to <span class="mono">' + escapeHTML(job.to) + '</span>' : '') + '.</b>';
   }
-  box.innerHTML = '<div class="panel tight welcome">ELMER updated but has not ' +
-    'come back yet. Reload the page in a moment.</div>';
+  const rows = (job.steps || []).map(s =>
+    '<li class="tiny' + (s.state === 'todo' || s.state === 'skipped' ? ' muted' : '') + '"' +
+      (s.state === 'you' || s.state === 'failed' ? ' style="color:var(--amber)"' : '') + '>' +
+      '<span class="mono" style="display:inline-block;width:1.1rem">' + (RUN_MARK[s.state] || '·') + '</span>' +
+      escapeHTML(s.label) + (s.words ? ' &mdash; ' + escapeHTML(s.words) : '') + '</li>').join('');
+  const left = job.still_needed || [];
+  const hand = left.length && job.by_hand
+    ? '<div class="small" style="margin-top:.5rem;color:var(--amber)"><b>Still to do:</b> ' +
+      escapeHTML(left.map(r => r.pip).join(', ')) + ' is not installed yet. ' + escapeHTML(job.by_hand.words) +
+      ' <span class="mono">' + escapeHTML(job.by_hand.command) + '</span>. ELMER runs without it meanwhile; ' +
+      'the part that needs it says so. This goes away when it is in.</div>'
+    : '';
+  return '<div class="panel tight welcome">' +
+    '<div class="small">' + head + '</div>' +
+    '<div class="meter" style="margin:.45rem 0" role="progressbar" aria-valuemin="0" aria-valuemax="100" ' +
+      'aria-valuenow="' + pct + '" title="' + over + ' of ' + of + ' steps over">' +
+      '<i class="' + (job.ok === false ? 'fill-mid' : 'fill-high') + '" style="width:' + pct + '%"></i></div>' +
+    '<ul style="list-style:none;margin:0;padding:0">' + rows + '</ul>' + hand + '</div>';
 }
 
-/* A second press before the first repaints would start a second
-   fast-forward, and git's index lock turns that into a failure message about
-   a running git process - which reads as ELMER breaking rather than as the
-   operator pressing twice. */
+/* A second press before the first repaints would start a second job; the
+   server refuses it anyway, but the button should not offer it. */
 let updating = false;
+
+/* Follow the job until it is over. While the server restarts onto the new
+   code it does not answer, which is expected: the page keeps asking, and
+   the last step is ticked only when the server is back on the new commit.
+   A finished update with nothing left to do reloads the page onto the new
+   code; one with a package still to install stays, so the words do. */
+async function followUpdate(box, tries) {
+  let lost = 0;
+  for (;;) {
+    await new Promise(r => setTimeout(r, 1000));
+    let job = null;
+    try {
+      const res = await fetch('/api/update/progress', {cache: 'no-store'});
+      if (res.ok) job = (await res.json()).progress;
+      lost = 0;
+    } catch (e) {
+      // still restarting
+      if (++lost > (tries || 120)) {
+        box.innerHTML = '<div class="panel tight welcome">ELMER updated but has not come back yet. ' +
+          'Reload the page in a moment.</div>';
+        return;
+      }
+      continue;
+    }
+    if (!job) continue;
+    box.innerHTML = updateRunHTML(job);
+    if (job.running) continue;
+    updating = false;
+    if (job.ok && !(job.still_needed || []).length && (job.steps || []).some(s => s.key === 'restart' && s.state === 'done')) {
+      setTimeout(() => location.reload(), 1500);
+    } else {
+      applyButtons(false);
+    }
+    return;
+  }
+}
 
 async function applyUpdate() {
   if (updating) return;
@@ -207,8 +278,7 @@ async function applyUpdate() {
   applyButtons(true);
   const strip = document.getElementById('update-strip');
   const panel = document.getElementById('software');
-  const box = strip && strip.innerHTML ? strip : panel;
-  box.innerHTML = '<div class="panel tight welcome">Updating&hellip;</div>';
+  const box = strip || panel;
   let res;
   try {
     res = await fetch('/api/update/apply', {
@@ -216,10 +286,8 @@ async function applyUpdate() {
       body: '{}'});
   } catch (err) {
     // Contact lost is not the same as refused: the update may well have
-    // landed, so this does not offer the press again.
-    box.innerHTML = '<div class="panel tight welcome">Lost contact while ' +
-                    'updating. Reload the page in a moment.</div>';
-    return;
+    // started, so this follows it rather than offering the press again.
+    return followUpdate(box);
   }
   const d = await res.json().catch(() => ({}));
   if (!res.ok || !d.ok) {
@@ -231,16 +299,8 @@ async function applyUpdate() {
                     escapeHTML(d.message || res.status) + '</div>';
     return;
   }
-  if (d.detail && d.detail.rerun_install) {
-    box.innerHTML = '<div class="panel tight welcome">Updated to ' +
-      escapeHTML(d.detail.to) + '. This one changed the dependencies &mdash; ' +
-      'run <span class="mono">./install.sh</span> before starting ELMER again.' +
-      '</div>';
-  } else {
-    box.innerHTML = '<div class="panel tight welcome">Updated to ' +
-      escapeHTML(d.detail ? d.detail.to : '') + '. Restarting&hellip;</div>';
-  }
-  if (d.restarting) waitForServer(box);
+  if (d.progress) box.innerHTML = updateRunHTML(d.progress);
+  followUpdate(box);
 }
 
 document.addEventListener('click', async e => {
@@ -613,8 +673,9 @@ function renderSelfCheck(d) {
               : 'Lines with a known remedy offer a Fix on the unit’s own screen. ')
           : '') +
         'Changed files are put back from a terminal, on purpose: ' +
-        '<span class="mono">./install.sh --repair</span> restores them from the ' +
-        'repository, which throws those edits away and cannot be undone.</p>'
+        '<span class="mono">./install.sh --repair</span> puts them back as the ' +
+        'repository has them, and sets the edits aside rather than throwing them away: ' +
+        '<span class="mono">git stash pop</span> brings them back.</p>'
       : '') +
     '<div class="row" style="margin-top:.7rem">' +
       '<button class="btn sm" data-selfcheck="run">Check again</button></div>' +

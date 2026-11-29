@@ -71,9 +71,10 @@ def _update_command(update, apply_it, assume_yes):
         print(f"\n  {message}\n")
         return False
     print(f"\n  {message} - {detail['subject']}")
-    if detail.get("rerun_install"):
-        print("\n  This update touched requirements.txt or install.sh.")
-        print("  Run ./install.sh once before starting ELMER again.")
+    if detail.get("rerun_install") and not os.environ.get("ELMER_FROM_INSTALLER"):
+        # From install.sh --update the installer goes straight on to do it.
+        print()
+        update._packages_at_the_terminal()
     print("\n  Start ELMER as usual to run the new code.\n")
     return True
 
