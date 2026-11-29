@@ -309,7 +309,76 @@ test does).
    the envelope crosses the threshold is taken out (an opening and a
    closing), or a single sample's mark sets the dot length; and a code that
    is both a prosign and a sign (.-.-. is AR or +) is read as the prosign.
-4. **FLDigi through the virtual cable**: the bench's harness, its result
+4. **FLDigi through the virtual cable** (`tools/cwbench.py`, class FLDigi) - **harness built and first run 2026-11-28**: the bench's harness, its result
    file and charts. First run: FLDigi and the baseline across every
    condition, written up here as the measured starting point.
+   How it is done: a copy of FLDigi of its own, its settings the
+   operator's ~/.fldigi/fldigi_def.xml copied to a temporary folder with
+   the audio pointed at the bench, so the operator's FLDigi is never
+   touched; a PipeWire null sink as the cable, played into with pw-play
+   (sounddevice cannot pick a PipeWire sink by name, and pw-play paces the
+   trial in real time by itself); FLDigi hearing the sink's monitor through
+   PulseAudio; its receive text polled every 50 ms over XML-RPC, so each
+   piece has the time it appeared. FLDigi 4.2.06 writes prosigns as <AR>,
+   ELMER's own form, so no table is needed for it.
+   Two things the first trials showed. **Squelch** is on in the
+   operator's settings, and at 0 dB it let nothing through at all; it is
+   the same trade the bench's part 3 measures (less from noise, less from
+   weak signals), so FLDigi is run with squelch both as set and off. And
+   **the baseline sees the future**: it reads the whole recording before
+   choosing its threshold and dot length, which no live decoder can, so
+   its start-up numbers flatter it. FLDigi lost the first CQ CQ of a clean
+   trial while it settled. ELMER's real decoder has to work live, as FLDigi
+   does, and is measured that way.
+
+   **The measured starting point (2026-11-28).** Five-character groups, a
+   keyer at 20 WPM, four trials a point (246 characters), seed 1, -12 to
+   +8 dB in 2500 Hz; FLDigi 4.2.06 on the operator's CW settings
+   (CWBANDWIDTH 150, tracking on, matched filter and SOM decoding off,
+   squelch level 30). The character error rate, where 0.10 is the 10% the
+   comparison is quoted by and over 1.00 means more junk printed than text
+   sent:
+
+   | Channel | Decoder | -12 | -8 | -4 | 0 | +4 | +8 | Under 10% at | From noise |
+   | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+   | flat | baseline | 10.17 | 7.40 | 3.60 | 3.42 | 0.00 | 0.00 | +0.9 dB | 502 a minute |
+   | flat | FLDigi, squelch off | 0.87 | 0.87 | 0.17 | 0.03 | 0.02 | 0.03 | **-2.7 dB** | 68 a minute |
+   | flat | FLDigi, squelch on | 0.99 | 0.99 | 1.00 | 0.97 | 0.93 | 0.27 | not by +8 | 1 a minute |
+   | mid-moderate | baseline | 6.45 | 4.39 | 3.02 | 2.26 | 1.38 | 0.96 | not by +8 | 502 a minute |
+   | mid-moderate | FLDigi, squelch off | 0.87 | 0.80 | 0.63 | 0.49 | 0.43 | 0.40 | not by +8 | 58 a minute |
+   | mid-moderate | FLDigi, squelch on | 0.99 | 0.98 | 0.99 | 0.96 | 0.89 | 0.73 | not by +8 | 0 a minute |
+   | high-disturbed | baseline | 9.00 | 7.52 | 7.07 | 6.70 | 6.50 | 6.46 | not by +8 | 502 a minute |
+   | high-disturbed | FLDigi, squelch off | 0.87 | 0.92 | 1.00 | 0.70 | 0.53 | 0.41 | not by +8 | 58 a minute |
+   | high-disturbed | FLDigi, squelch on | 1.00 | 0.99 | 0.98 | 0.98 | 0.96 | 0.85 | not by +8 | 1 a minute |
+
+   What it says:
+   - **On a flat channel FLDigi with squelch off is the number to beat**:
+     10% about 3.6 dB weaker than the baseline, and a seventh of its text
+     from noise. The baseline's failure is all insertions - noise read as
+     marks - which is what its fixed threshold was expected to cost.
+   - **The operator's squelch costs most of the copy.** Set at 30 it is
+     still losing a quarter of the text at +8 dB on a flat channel, to buy
+     an empty screen on noise. The trade is real; at this level it is a
+     poor one, and a squelch that follows the signal is part of what the
+     decoder has to do better.
+   - **Fading beats both.** On moderate mid-latitude fading FLDigi is still
+     at 40% at +8 dB, and on fast polar flutter at 41%. Nothing here
+     reaches 10% on a fading channel within the range tried. That is the
+     opening: the phases in section 5 that follow a fade (a threshold that
+     moves, timing that holds through a dropout, what ELMER knows about
+     calls and exchanges) are where a decoder of ELMER's own could do
+     better than FLDigi, not only as well.
+   - **Calls**: FLDigi with squelch off had all three of the trials'
+     callsigns right from 0 dB on the flat channel, the baseline from +4.
+     On the fading channels only one was ever right: FLDigi, squelch off,
+     at +8 dB on moderate fading.
+
+   Not yet measured: FLDigi's own best settings (its matched filter, SOM
+   decoding, a narrower bandwidth, the squelch level), contacts and park
+   exchanges as text, hand and bug fists, and the charts. The best-settings
+   run comes before the decision, so ELMER is measured against FLDigi at
+   its best and not at one operator's settings. The harness read squelch
+   back before FLDigi had applied it and recorded "on" for the runs set
+   off; it now waits for FLDigi to report what it was told, and the three
+   result files were corrected by hand with a note saying so.
 5. **The decision** on question 4, with those numbers in hand.

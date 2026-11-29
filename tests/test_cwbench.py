@@ -140,6 +140,34 @@ def main():
     check("  an interval beside each rate", (len(summ["cer_95"]), len(summ["calls_95"])), (2, 2))
     check("  the invented call counted", summ["calls_invented"], 1)
 
+    print("\n-- FLDigi's settings: the operator's copied, never touched --")
+    import tempfile
+    home = Path(tempfile.mkdtemp(prefix="elmer-home-"))
+    (home / ".fldigi").mkdir()
+    own = ("<FLDIGI_DEFS>\n<AUDIOIO>3</AUDIOIO>\n<CWBANDWIDTH>150</CWBANDWIDTH>\n<CWMFILT>0</CWMFILT>\n"
+           "<CWSPEED>18</CWSPEED>\n</FLDIGI_DEFS>\n")
+    (home / ".fldigi" / "fldigi_def.xml").write_text(own, encoding="utf-8")
+    real_home = Path.home
+    Path.home = classmethod(lambda cls: home)
+    try:
+        fl = cwbench.FLDigi(settings={"CWMFILT": 1, "CWUSESOMDECODING": 1}, workdir=home / "bench")
+        fl._config()
+    finally:
+        Path.home = real_home
+    made = (home / "bench" / "config" / "fldigi_def.xml").read_text(encoding="utf-8")
+    check("the operator's own file is untouched", (home / ".fldigi" / "fldigi_def.xml").read_text(encoding="utf-8"),
+          own)
+    check("  the copy's audio points at the bench (PulseAudio)", "<AUDIOIO>2</AUDIOIO>" in made, True)
+    check("  a setting asked for is laid over the operator's", "<CWMFILT>1</CWMFILT>" in made, True)
+    check("  one the file did not have is added", "<CWUSESOMDECODING>1</CWUSESOMDECODING>" in made, True)
+    check("  the rest is the operator's", "<CWBANDWIDTH>150</CWBANDWIDTH>" in made, True)
+    check("  and every CW setting is recorded for the results file",
+          (fl.cw_settings.get("CWSPEED"), fl.cw_settings.get("CWMFILT")), ("18", "1"))
+
+    check("a copy on another port gets a sound card of its own, so several can run side by side",
+          (cwbench.FLDigi(workdir=home / "a").SINK, cwbench.FLDigi(port=7412, workdir=home / "b").SINK),
+          ("elmer-bench", "elmer-bench-7412"))
+
     print("\n" + ("ALL PASS" if not FAILS else f"FAILURES: {FAILS}"))
     return 1 if FAILS else 0
 
