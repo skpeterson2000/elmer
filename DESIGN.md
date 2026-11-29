@@ -3122,6 +3122,75 @@ This page is the state of the sky. The [band plan](#band-plan) turns it into a
 decision about one band: a 0–100 score for the band in front of you, what it
 means for the mode, and the next 24 hours hour by hour.
 
+### The station clock
+
+A unit with a monitor spends most of its day with nobody at it, and a page
+left open from yesterday makes it look broken. The station clock (`/clock`,
+`elmer/shackclock.py`, `static/clock.js`) is the shack at a glance instead,
+for a screen read from across a room: the clocks, the world by day and
+night, the bands from here, the sky, the sun and the moon, the parks on the
+air, the NCDXF beacons and the log. HamClock filled that kind of screen in
+a great many shacks until its author, WB0OEW, died in January 2026 and its
+servers with him; the plan this came from is `docs/plans/screen-saver.md`.
+It is ELMER's own design, built from what ELMER already holds.
+
+**Nothing is fetched for it.** The sun, the moon and the beacons are a
+clock and arithmetic. The sky is the snapshot every page reads, which
+renews itself behind a page when it is old, as it does for the dashboard -
+so a clock left up keeps it current without a fetch of a kind ELMER did not
+already make. The spots are the sample the unit takes every twenty minutes
+anyway. The bands are the band plan's own outlook. `/api/clock` is asked
+once a minute and the outlook every fifteen; the clocks and the beacons
+are worked out in the browser every second. It awards nothing: the
+Propagation page's medal is for somebody looking at the sky.
+
+**It fits the screen it is on.** No chosen sizes: the root type follows the
+screen's shorter side, and the same page fills 800x480 and 3840x2160. What
+does not fit is left out whole, never shrunk - measured once it is drawn,
+as the hall board drops rows. The panels are ranked: the bands, the sky,
+the sun and the moon, the spots, the beacons, the log. On a wide screen the
+first four sit beside the map and the last two under it; while the column
+beside the map overflows, the spot list gives up rows from its foot, down
+to three, and then its lowest panel moves under the map, where the lowest
+is the one left out. So a panel is only ever missing when every panel
+ranked below it is missing too. On a tall screen there is one column.
+
+**The map** is the relief the reach map uses, with the night laid over it
+from a 360 by 180 grid of sun altitudes scaled up - a 4K screen does not
+need four million suns, and once a minute a Pi can afford this one. The
+gray line is ELMER's, the same as the band plan's strip: the sun below the
+ground but still up for the D layer, D_LAYER_DIP further down. Its edges
+are ramps a degree wide, because on a grid that coarse a hard threshold
+draws a staircase once it is scaled up.
+
+**The spots are rated by the path tool's model, not the reach map's grid.**
+The reach map is the whole answer, but it is a grid for one band, and a
+page left up all day on a Pi must cost next to nothing. So each spot asks
+`propagation.path_bands` once over its own distance - does its band carry
+that far on this sky, at a hundred watts in its mode - and the ones the sky
+carries come first. It is the reach map's model asked once instead of over
+a grid, and it answers "inside the skip zone" for the park down the road.
+
+**The beacons** are NCDXF's schedule, read from ncdxf.org on 2026-11-29:
+eighteen beacons, five frequencies, ten seconds each, a three-minute cycle
+from the top of the hour, each beacon stepping up a band as the next takes
+its place - so the one on band b in slot s is (s - b) mod 18. That day
+three were marked off the air. A status changes and a schedule does not,
+so the panel is the schedule and says so.
+
+**The bands panel** dims the bands the station's class may not use (11 m,
+CB, never), and with no class on the record dims nothing - the clock is not
+the place to tell anybody what is not theirs. 6 m is left out: above about
+30 MHz the model has nothing to say, and the band plan reports what the
+network sees instead. Under the bands, the forecast's own record: its mean
+MUF error six hours ahead with the count of readings, from the unit's
+ledger, or that there are not yet 24 readings to say.
+
+Still to come, in the plan's order: the kiosk switching to it after a
+quiet spell (and never over an exam, a net, a party table, a CW contact or
+the log), the drift against burn-in and the dimming at night, a measured
+hour on a Pi 4 and a Pi 5, and the new sources one at a time.
+
 ### Lab
 
 Interactive versions of the maths the pools test. Only that: the analyser, the

@@ -43,7 +43,7 @@ from . import (
     paths, personal, phonegps, places, pota, prints, programs, provenance,
     palette, peeking, propagation, qr, ranks, reachout, references, regional,
     repeaters, rfexposure, rfpdf, runladder, show, smith, spotlog,
-    srs, sweeps, terrain, ticket, touchstone, tournament, towerwitch,
+    shackclock, srs, sweeps, terrain, ticket, touchstone, tournament, towerwitch,
     track, trivia, uls, units, update, upgrade, vna, voice, weather,
     whipbuild, wsjtx,
 )
@@ -1118,6 +1118,90 @@ def api_eme():
                       "altitude": round(celestial.moon_altitude_azimuth(lat2, lon2, datetime.now(timezone.utc))[0], 1),
                       "windows": [[a.isoformat(timespec="minutes"), b.isoformat(timespec="minutes")]
                                   for a, b in spans]}
+    return jsonify(out)
+
+
+@app.route("/clock")
+def clock_page():
+    """The station clock: the shack at a glance, for a screen nobody is at.
+    Its own page, with no top bar, because it is read from across a room."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    settings = profile["settings"]
+    held = _class_held() or "none"
+    # The amateur bands this class may transmit on, so the clock can dim the
+    # rest. With no class on the record nothing is dimmed: the clock is not
+    # the place to tell anybody what is not theirs.
+    permitted = ([name for name, _mhz, _group in propagation.BANDS
+                  if name == "11m" or bandplan.privileges_for(name, held)]
+                 if held != "none" else None)
+    return render_template("clock.html", clock24=bool(settings.get("clock24")),
+                           license_class=held, permitted=permitted,
+                           d_layer_dip=round(propagation.D_LAYER_DIP, 3),
+                           unit=units.short(settings.get("units")),
+                           unit_name=settings.get("units") or units.DEFAULT,
+                           beacons=shackclock.BEACONS, beacon_khz=shackclock.BEACON_KHZ)
+
+
+@app.route("/api/clock")
+def api_clock():
+    """Everything on the station clock but the bands: the sun and the moon,
+    the sky, the spots rated from here, the beacons and the log.
+
+    Nothing is fetched to answer it. The sun, the moon and the beacons are a
+    clock and arithmetic; the sky is the snapshot every page reads, which
+    renews itself behind the page when it is old, as it does for the
+    dashboard; the spots are the sample the unit takes anyway. And it awards
+    nothing: the Propagation page's medal is for somebody looking at the
+    sky, and a screen nobody is at is not that."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    place = qth_for(connection, profile) or {}
+    now = datetime.now(timezone.utc)
+    sun, moon = celestial.sun_position(now), celestial.moon_position(now)
+
+    def east(gha):
+        return round(((-gha + 180.0) % 360.0) - 180.0, 2)
+
+    out = {"now": now.isoformat(timespec="seconds"), "located": place.get("lat") is not None,
+           "sun": {"lat": round(sun["dec"], 2), "lon": east(sun["gha"])},
+           "moon": {"lat": round(moon["dec"], 2), "lon": east(moon["gha"]),
+                    "phase": celestial.moon_phase(now)},
+           "meteors": celestial.meteor_outlook(now),
+           "beacons": shackclock.beacons_at(now),
+           "log": logbook.glance(connection, now)}
+    lat = lon = None
+    if out["located"]:
+        lat, lon = float(place["lat"]), float(place["lon"])
+        out.update(qth=place.get("short") or place.get("grid") or "", grid=place.get("grid") or "",
+                   lat=lat, lon=lon)
+        ground = celestial.rise_set(lat, lon, now)
+        d_layer = celestial.rise_set(lat, lon, now, altitude=-propagation.D_LAYER_DIP)
+        out["sun"].update({
+            "rise": ground["rise"].isoformat() if ground["rise"] else None,
+            "set": ground["set"].isoformat() if ground["set"] else None,
+            "up_all_day": ground["up_all_window"], "down_all_day": ground["down_all_window"],
+            "d_layer_rise": d_layer["rise"].isoformat() if d_layer["rise"] else None,
+            "d_layer_set": d_layer["set"].isoformat() if d_layer["set"] else None,
+            "altitude": round(celestial.altitude(lat, lon, now, sun=sun), 1)})
+        try:
+            eme = celestial.eme_outlook(lat, lon)
+            out["moon"].update({k: eme.get(k) for k in ("altitude", "up", "rise", "set", "verdict")})
+        except Exception:                          # never at the clock's expense
+            log.exception("station clock: the moon")
+    snap = propagation.snapshot(lat=lat, lon=lon)
+    out["sky"] = {k: snap.get(k) for k in (
+        "ok", "error", "sfi", "sunspots", "k_index", "a_index", "xray", "solar_wind", "aurora",
+        "geomag", "noise", "verdict", "fetched", "updated", "stale", "age_minutes", "muf",
+        "muf_source", "regime")}
+    live = spotlog.live()
+    settings = profile["settings"]
+    rated = shackclock.spots_from_here(live.get("spots"), lat, lon, snap, limit=12)
+    for row in rated:
+        if row.get("km") is not None:
+            row["distance"] = round(units.from_km(row["km"], settings.get("units")))
+    out["spots"] = {"as_of": live.get("as_of"), "stale": live.get("stale"), "rows": rated,
+                    "count": len(live.get("spots") or [])}
     return jsonify(out)
 
 

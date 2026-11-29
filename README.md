@@ -244,7 +244,9 @@ sent on a second press. Hovering a park or a station on the reach map
 gives the map's own score at that spot, for the switch and the panel as set.
 An update shows its steps under a bar that counts them, and installs a
 package the new version needs where ELMER may; Repair sets edits aside
-rather than throwing them away.
+rather than throwing them away. A station clock - the time, the gray
+line, the sky, the bands from here, the parks on the air and the NCDXF
+beacons - fits whatever screen it is on, from the Propagation page.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.
 
 **What does not work yet.**
@@ -273,6 +275,9 @@ rather than throwing them away.
   through a table's wifi like any phone.
 - The propagation forecast loses to persistence on the ledger it keeps
   about itself, and it says so on the page.
+- The station clock does not yet come up by itself on an idle kiosk; it is
+  opened from the Propagation page. Its burn-in drift, night dimming and
+  the new sources in docs/plans/screen-saver.md are still to come.
 - The log cannot say whether you are inside a park. POTA publishes one point
   per park, not its boundary, and the boundary data that exists is too big
   for a Pi, so a two-fer's overlap is for POTA's own map to show. Legs on a

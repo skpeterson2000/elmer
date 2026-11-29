@@ -556,6 +556,21 @@ def tally(act, rows, now=None):
             "clock": clock(now)}
 
 
+def glance(conn, now=None):
+    """The log in a line, for the station clock: how many contacts this
+    account has logged in the current UTC day, and the last one. A fact to
+    read, not a target - nothing here counts toward anything."""
+    now = now or utc_now()
+    day = now.astimezone(timezone.utc).date().isoformat()
+    today = conn.execute("SELECT COUNT(*) FROM qso WHERE user_id = ? AND utc >= ?",
+                         (conn.user_id, day)).fetchone()[0]
+    row = conn.execute("SELECT call, band, mode, utc FROM qso WHERE user_id = ? "
+                       "ORDER BY utc DESC, id DESC LIMIT 1", (conn.user_id,)).fetchone()
+    last = ({"call": row["call"], "band": row["band"], "mode": row["mode"], "utc": row["utc"]}
+            if row else None)
+    return {"today": int(today), "last": last, "day": day}
+
+
 def clock(now=None):
     """Where the UTC day is: the date it is, and the minutes to 0000 UTC,
     with `closing` true in the last hour. An activation's day is UTC's, and

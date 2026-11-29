@@ -1,0 +1,113 @@
+"""The station clock: what ELMER shows when nobody is at it.
+
+A unit with a monitor spends most of its day with nobody at it, and a page
+left open from yesterday makes it look broken. The station clock is the
+shack at a glance instead - the time, the sun and the moon, the sky, the
+bands from here, who is on the air - gathered from what ELMER already holds,
+readable from across the room. docs/plans/screen-saver.md is the plan.
+
+Almost all of it is somebody else's module: the sun and the moon are
+`celestial`, the sky is the snapshot `propagation` caches, the bands are the
+Band Plan's own outlook, the spots are `spotlog`'s sample, the log is
+`logbook`. Two things live here because they belong to no other page:
+
+- **The NCDXF/IARU beacons.** Eighteen beacons share five frequencies, ten
+  seconds each, in a three-minute cycle: at the end of its ten seconds a
+  beacon steps up to the next band and the next beacon takes its place. So
+  which one is on which band is a clock and a table, and fetches nothing.
+  The order and the frequencies are NCDXF's (ncdxf.org/beacon, read
+  2026-11-29). Whether a beacon is on the air is NCDXF's to say, and it
+  changes - three were marked off the air that day - so this is the
+  schedule, and the page says so.
+- **The spots, rated from here.** The reach map is the whole answer, but it
+  is a grid computed for one band, and a page left up all day on a Pi must
+  cost next to nothing. So each spot is rated by `propagation.path_bands`
+  over its distance - the path tool's question, does this band carry this
+  far on this sky at a hundred watts - which is the reach map's own model
+  asked once rather than over a grid.
+"""
+from datetime import datetime, timezone
+
+from . import geo, propagation
+
+# The slot order, 1 to 18, as NCDXF lists it: call, and where.
+BEACONS = [
+    ("4U1UN", "United Nations, New York"), ("VE8AT", "Canada, Inuvik"),
+    ("W6WX", "United States, Mt. Umunhum"), ("KH6RS", "Hawaii, Maui"),
+    ("ZL6B", "New Zealand, Masterton"), ("VK6RBP", "Australia, Rolystone"),
+    ("JA2IGY", "Japan, Mt. Asama"), ("RR9O", "Russia, Novosibirsk"),
+    ("VR2B", "Hong Kong"), ("4S7B", "Sri Lanka, Colombo"),
+    ("ZS6DN", "South Africa, Pretoria"), ("5Z4B", "Kenya, Kimathi"),
+    ("4X6TU", "Israel, Tel Aviv"), ("OH2B", "Finland, Lohja"),
+    ("CS3B", "Madeira, Sao Jorge"), ("LU4AA", "Argentina, Buenos Aires"),
+    ("OA4B", "Peru, Lima"), ("YV5B", "Venezuela, Caracas"),
+]
+# The five frequencies, in the order a beacon climbs them.
+BEACON_KHZ = [14100, 18110, 21150, 24930, 28200]
+SLOT_S = 10
+CYCLE_S = SLOT_S * len(BEACONS)          # three minutes, starting on the hour
+
+
+def beacons_at(when=None):
+    """Which beacon is on each of the five frequencies at `when`, and how
+    many seconds it has left: [{"khz", "call", "where", "left"}, ...].
+
+    Slot s of the cycle has beacon s on 14.100, the one before it on 18.110
+    (it was on 14.100 ten seconds ago and has stepped up), and so on - the
+    beacon on band b is (s - b) mod 18."""
+    when = when or datetime.now(timezone.utc)
+    t = when.astimezone(timezone.utc)
+    into = (t.hour * 3600 + t.minute * 60 + t.second + t.microsecond / 1e6) % CYCLE_S
+    slot = int(into // SLOT_S)
+    left = SLOT_S - (into - slot * SLOT_S)
+    out = []
+    for band, khz in enumerate(BEACON_KHZ):
+        call, where = BEACONS[(slot - band) % len(BEACONS)]
+        out.append({"khz": khz, "call": call, "where": where, "left": round(left, 1)})
+    return out
+
+
+def spots_from_here(spots, lat, lon, snap, limit=None):
+    """The live POTA spots, each with its distance and bearing from the QTH
+    and how its own band carries that far on this sky: {"score", "label",
+    "works"} from `propagation.path_bands`, at a hundred watts in the spot's
+    mode where ELMER knows it. Best first: the ones the sky carries, then
+    by score, then nearest.
+
+    With no QTH or no sky there is nothing to rate against, and the spots
+    come back as they are, freshest first, with `rated` false."""
+    rows = []
+    sky_ok = bool(snap and snap.get("ok")) and lat is not None and lon is not None
+    for spot in spots or []:
+        row = dict(spot)
+        row["rated"] = False
+        if lat is not None and lon is not None and spot.get("lat") is not None:
+            km = geo.distance_km(lat, lon, spot["lat"], spot["lon"])
+            row["km"] = round(km)
+            row["bearing"] = round(geo.bearing_deg(lat, lon, spot["lat"], spot["lon"]))
+            if sky_ok and spot.get("band"):
+                row.update(_rate(km, spot, snap))
+        rows.append(row)
+    if sky_ok:
+        rows.sort(key=lambda r: (not r.get("works"), -(r.get("score") or 0), r.get("km") or 0))
+    else:
+        rows.sort(key=lambda r: r.get("spotted") or "", reverse=True)
+    return rows[:limit] if limit else rows
+
+
+EMISSION = {"CW": "cw", "SSB": "ssb", "USB": "ssb", "LSB": "ssb", "FT8": "ft8", "FT4": "ft8",
+            "AM": "am", "FM": "fm"}
+
+
+def _rate(km, spot, snap):
+    got = propagation.path_bands(
+        max(km, 1.0), fof2=snap.get("fof2"),
+        hmf2=snap.get("hmf2") or propagation.HMF2_DEFAULT,
+        elevation=snap.get("elevation_used") or 0.0,
+        k_index=snap.get("k_index") or 2.0, muf=snap.get("muf"),
+        watts=100.0, emission=EMISSION.get((spot.get("mode") or "").upper(), "ssb"))
+    for row in got["bands"]:
+        if row["band"] == spot["band"]:
+            return {"rated": True, "works": bool(row["works"]),
+                    "score": row.get("score"), "label": row.get("label") or ""}
+    return {}

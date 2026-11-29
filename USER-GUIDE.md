@@ -70,6 +70,7 @@ This guide is long because ELMER does a lot, and a long guide is no use to someb
 - Get WSJT-X's logged contacts into my log - *The log: From WSJT-X*
 - Spot myself from a park - *The log: Spotting yourself*
 - Decide whether tonight is worth it for moonbounce - *EME*
+- Leave the time, the sky and the bands up on a screen nobody is at - *The station clock*
 
 **Everything else**
 
@@ -600,6 +601,23 @@ Every control on the page is labeled the way a contact would put it and keys its
 The moon, from a clock and a place, nothing fetched. Where the moon is from your QTH, whether the moonbounce window is open, and a map of the world showing who else can see it: drag the slider through the next four days and watch the window sweep, and click anywhere on the map for that place's opening and closing times. A QTH has to be set first, since a window needs both ends, and the page says so if it is not.
 
 **Reading the map.** The colors are sky conditions and only that: green where both ends have the moon twenty degrees up or better, amber where the lower end is between eight and twenty, dark red where one end is under eight, cyan where they can see it and you cannot, gray where the moon is down. The symbols are things, not conditions: a circle is you, a diamond is the spot you clicked, and the moon and sun glyphs are the points those are directly overhead. Beneath it, what the numbers mean: distance, which is about two decibels between perigee and apogee, declination and the sky noise behind it, and separation from the sun. The meteor calendar is here too, with the showers and what they are good for. Point a dish with a real ephemeris; decide whether to bother tonight with this.
+
+## The station clock
+
+A screen with nobody at it, showing the shack at a glance and readable from across the room. Open it with **Station clock** on the Propagation page; a touch, a key or a click anywhere goes back to where you were.
+
+It fits whatever screen it is on - a seven-inch Pi display, a laptop, a television - and has no sizes to choose. What does not fit is left out whole, never shrunk: the bands and the sky are always there, then the sun and the moon, the parks on the air, the beacons and the log, in that order. On a wide screen the beacons and the log sit under the map; on a tall one everything is in one column.
+
+- **The clocks.** UTC, large, and local, with the date in both and when the UTC day ends in your own time - which is when an activation's day ends.
+- **The map.** The world by day and night, with the gray line in amber: the stretch where the sun has set on the ground but not yet eighty kilometers up, which is ELMER's gray line on every page. Your QTH is the circle, and the sun and moon glyphs mark where each is overhead. It moves once a minute.
+- **The bands from here.** Each band's word now, and a strip for the next six hours, from the same forecast as the band plan. Bands your class may not use are dimmed. Under it, how far off the forecast's MUF has been six hours ahead on this unit, with the number of readings - or that there are not yet enough to say. 6 m is left to the band plan, which reports what the network sees.
+- **The sky.** The solar flux, sunspots, K and A, X-ray, solar wind and aurora, with the time they were read.
+- **The sun and the moon.** Sunrise and sunset, the gray line's evening and morning windows, how high the sun is, the moon's phase and whether it is up, and a meteor shower when one is near.
+- **On the air at parks.** The activators in the unit's latest sample of the POTA feed, the ones your station can probably work first: each is rated by whether its band carries that far on this sky at a hundred watts, with its distance and bearing.
+- **NCDXF beacons, by the schedule.** Which of the eighteen beacons is on each of the five frequencies this second, and how long it has left. This is the published schedule, not whether a beacon is on the air - NCDXF says which are off.
+- **The log.** How many contacts you have logged this UTC day, and the last one. A fact, not a target.
+
+Nothing on it is fetched for it. The sky is the reading every page shares, the spots are the sample the unit takes anyway, and the rest is a clock and arithmetic.
 
 ## The Lab
 

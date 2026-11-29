@@ -1,0 +1,377 @@
+/* The station clock: the shack at a glance, for a screen nobody is at.
+
+   Three things are asked of the server, each as often as it changes:
+   /api/clock once a minute (the sun and the moon, the sky, the spots rated
+   from here, the log), the Band Plan's outlook every fifteen minutes, and
+   the map's land and relief once. The clocks and the beacons are worked out
+   here every second from the browser's own clock, because they are a clock.
+
+   Nothing animates. The map is redrawn once a minute, which is as fast as
+   the gray line moves far enough to see, and its day and night are worked
+   out on a 360 by 180 grid and scaled up - a 4K screen does not need four
+   million suns. A page that is up all day on a Pi has to cost next to
+   nothing, so nothing here runs that does not have to. */
+
+const CK = JSON.parse(document.getElementById('ck-data').textContent);
+const D2R = Math.PI / 180;
+const SUN_GROUND = -0.833;                 // the upper limb on the horizon, refraction in
+let ckClock = null, ckOutlook = null, ckLand = null, ckCoast = null, ckRelief = null;
+
+const QUALITY = s => s >= 80 ? 'q4' : s >= 60 ? 'q3' : s >= 35 ? 'q2' : s >= 15 ? 'q1' : 'q0';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+
+function localTime(d, seconds) {
+  if (CK.clock24) return pad(d.getHours()) + ':' + pad(d.getMinutes()) + (seconds ? ':' + pad(d.getSeconds()) : '');
+  const h = d.getHours() % 12 || 12;
+  return h + ':' + pad(d.getMinutes()) + (seconds ? ':' + pad(d.getSeconds()) : '') + (d.getHours() < 12 ? ' AM' : ' PM');
+}
+const at = iso => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? localTime(d) : ''; };
+
+/* ---------- the NCDXF beacons: the same arithmetic as shackclock.py ---------- */
+
+function ckBeaconsAt(when) {
+  const t = when || new Date();
+  const into = ((t.getUTCHours() * 3600 + t.getUTCMinutes() * 60 + t.getUTCSeconds() +
+                 t.getUTCMilliseconds() / 1000) % (10 * CK.beacons.length));
+  const slot = Math.floor(into / 10), n = CK.beacons.length;
+  return CK.beacon_khz.map((khz, band) => {
+    const b = CK.beacons[((slot - band) % n + n) % n];
+    return {khz: khz, call: b[0], where: b[1], left: Math.ceil(10 - (into - slot * 10))};
+  });
+}
+window.ckBeaconsAt = ckBeaconsAt;
+
+/* ---------- the clocks, every second ---------- */
+
+function tick() {
+  const now = new Date();
+  document.getElementById('ck-utc').textContent =
+    pad(now.getUTCHours()) + ':' + pad(now.getUTCMinutes()) + ':' + pad(now.getUTCSeconds());
+  document.getElementById('ck-local').textContent = localTime(now);
+  document.getElementById('ck-utc-date').textContent =
+    now.toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC'});
+  // An activation's day is UTC's, and in the Americas it ends in the early
+  // evening - the log says when, and so does the clock.
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  document.getElementById('ck-local-date').textContent =
+    now.toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'}) +
+    ' · UTC day ends ' + localTime(next);
+  const beacons = document.querySelector('#ck-beacons .body');
+  if (beacons) {
+    beacons.innerHTML = ckBeaconsAt(now).map(b =>
+      '<div class="ck-row"><span class="mono">' + (b.khz / 1000).toFixed(3) + '</span> <b>' + b.call +
+      '</b> <span class="k">' + esc(b.where) + '</span><span class="v">' + b.left + ' s</span></div>').join('') +
+      '<div class="tiny muted">The schedule, not a status: NCDXF says which are on the air.</div>';
+    // Said once: after that the panel is fit()'s to show or leave out, and
+    // a second's tick must not put back a panel the screen had no room for.
+    if (!document.getElementById('ck-beacons').dataset.has) { show('ck-beacons', true); fit(); }
+  }
+}
+
+/* ---------- the map ---------- */
+
+function nightLayer(dec, sunLon) {
+  // Each cell's sun altitude, from the same spherical triangle as everywhere
+  // else: daylight clear, the gray line amber - the sun below the ground but
+  // still up for the D layer, which is ELMER's gray line on every page - and
+  // night dark.
+  const W = 360, H = 180, layer = document.createElement('canvas');
+  layer.width = W; layer.height = H;
+  const ctx = layer.getContext('2d'), img = ctx.createImageData(W, H), px = img.data;
+  const sd = Math.sin(dec * D2R), cd = Math.cos(dec * D2R);
+  const dLayer = SUN_GROUND - CK.d_layer_dip;
+  // The edges are ramps a degree wide rather than steps: on a grid this
+  // coarse a hard threshold draws a staircase once it is scaled up.
+  const ramp = (v, width) => Math.max(0, Math.min(1, v / width));
+  for (let y = 0; y < H; y++) {
+    const lat = (90 - (y + 0.5)) * D2R, sl = Math.sin(lat), cl = Math.cos(lat);
+    for (let x = 0; x < W; x++) {
+      const lon = -180 + x + 0.5;
+      const alt = Math.asin(sl * sd + cl * cd * Math.cos((lon - sunLon) * D2R)) / D2R;
+      const i = (y * W + x) * 4;
+      const below = ramp(SUN_GROUND - alt, 1.0);          // 0 in daylight, 1 once the sun is down
+      const dark = ramp(dLayer - alt, 1.5);               // 0 on the gray line, 1 once it is past
+      if (!below) { px[i + 3] = 0; continue; }
+      // amber on the gray line, blending to the night's blue-black past it
+      px[i] = 255 * (1 - dark) + 2 * dark;
+      px[i + 1] = 170 * (1 - dark) + 6 * dark;
+      px[i + 2] = 70 * (1 - dark) + 14 * dark;
+      px[i + 3] = below * (92 * (1 - dark) + 165 * dark);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return layer;
+}
+
+function tall() { return window.matchMedia('(max-aspect-ratio: 1/1)').matches; }
+
+function drawMap() {
+  const box = document.getElementById('ck-map'), canvas = document.getElementById('ck-canvas');
+  const left = document.getElementById('ck-left'), head = document.getElementById('ck-head');
+  // The map is 2:1, as wide as its column allows and no taller than the room
+  // the clocks leave - on a tall screen, two fifths of the screen at most, so
+  // the panels under it have the rest.
+  const gap = parseFloat(getComputedStyle(left).rowGap) || 0;
+  // (On a tall screen the column is as high as what is in it, so its own
+  // height would only hand the map back the size it already had.)
+  const room = tall() ? window.innerHeight * 0.4 : left.clientHeight - head.offsetHeight - gap;
+  const w = Math.max(40, Math.floor(Math.min(box.clientWidth, room * 2)));
+  const h = Math.floor(w / 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  if (ckRelief) ctx.drawImage(ckRelief, 0, 0, w, h);
+  else {
+    ctx.fillStyle = '#0b1622'; ctx.fillRect(0, 0, w, h);
+    if (ckLand) {
+      ctx.fillStyle = '#26303b';
+      ctx.beginPath();
+      (ckLand.land || []).forEach(ring => ring.forEach((p, n) => n ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))));
+      ctx.fill('evenodd');
+    }
+  }
+  if (ckClock) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(nightLayer(ckClock.sun.lat, ckClock.sun.lon), 0, 0, w, h);
+  }
+  if (ckCoast) {
+    ctx.strokeStyle = 'rgba(235,240,245,.45)'; ctx.lineWidth = Math.max(0.6, w / 1600);
+    ckCoast.forEach(line => {
+      ctx.beginPath();
+      line.forEach((p, n) => n ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])));
+      ctx.stroke();
+    });
+  }
+  if (!ckClock) return;
+  const size = Math.max(12, w / 38);
+  const mark = (lat, lon, glyph, color) => {
+    ctx.font = size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(glyph, X(lon) + 1, Y(lat) + 1);
+    ctx.fillStyle = color; ctx.fillText(glyph, X(lon), Y(lat));
+  };
+  mark(ckClock.sun.lat, ckClock.sun.lon, '☀', '#ffd66b');
+  mark(ckClock.moon.lat, ckClock.moon.lon, '☽', '#f3f6ff');
+  if (ckClock.located) mark(ckClock.lat, ckClock.lon, '◯', '#ffffff');
+}
+
+/* ---------- the panels ---------- */
+
+function show(id, has) {
+  const el = document.getElementById(id);
+  el.dataset.has = has ? '1' : '';
+  el.hidden = !has;
+}
+function body(id) { return document.querySelector('#' + id + ' .body'); }
+
+function paintWhere(d) {
+  document.getElementById('ck-where').innerHTML = d.located
+    ? '<b>' + esc(d.qth) + '</b>' + (d.grid && d.grid !== d.qth ? '<br>' + esc(d.grid) : '')
+    : 'No QTH set';
+}
+
+function paintSky(sky) {
+  if (!sky || !sky.ok) {
+    body('ck-sky').innerHTML = '<span class="muted">No reading of the sky in hand yet.</span>';
+    show('ck-sky', true);
+    return;
+  }
+  const num = (label, v) => v == null || v === '' ? '' : '<div class="ck-num"><b>' + esc(v) + '</b>' + label + '</div>';
+  const read = sky.fetched ? 'read ' + at(sky.fetched) : '';
+  body('ck-sky').innerHTML = '<div class="ck-nums">' +
+    num('solar flux', sky.sfi) + num('sunspots', sky.sunspots) + num('K index', sky.k_index) +
+    num('A index', sky.a_index) + num('X-ray', sky.xray) +
+    num('solar wind, km/s', sky.solar_wind) + num('aurora', sky.aurora) + '</div>' +
+    (sky.verdict ? '<div class="tiny" style="margin-top:.25rem">' + esc(sky.verdict) + '</div>' : '') +
+    '<div class="tiny muted">' + read + (sky.stale ? ' · ' + sky.age_minutes + ' minutes old, a new one on its way' : '') + '</div>';
+  show('ck-sky', true);
+}
+
+function paintSun(d) {
+  const s = d.sun, m = d.moon, lines = [];
+  const row = (k, v) => '<div class="ck-row"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>';
+  if (d.located) {
+    if (s.up_all_day) lines.push(row('Sun', 'up all day'));
+    else if (s.down_all_day) lines.push(row('Sun', 'down all day'));
+    else {
+      lines.push(row('Sunrise, sunset', at(s.rise) + ' · ' + at(s.set)));
+      if (s.set && s.d_layer_set) lines.push(row('Gray line, evening', at(s.set) + '–' + at(s.d_layer_set)));
+      if (s.d_layer_rise && s.rise) lines.push(row('Gray line, morning', at(s.d_layer_rise) + '–' + at(s.rise)));
+    }
+    lines.push(row('Sun now', s.altitude > 0 ? Math.round(s.altitude) + '° up' : Math.round(-s.altitude) + '° down'));
+  }
+  const phase = m.phase || {};
+  let moon = esc(phase.name || '') + ', ' + Math.round((phase.lit || 0) * 100) + '% lit';
+  if (d.located && m.altitude != null) {
+    moon += m.up ? ' · up ' + Math.round(m.altitude) + '°' + (m.verdict ? ', EME ' + esc(m.verdict) : '')
+                 : (m.rise ? ' · rises ' + at(m.rise) : ' · down');
+  }
+  lines.push(row('Moon', moon));
+  const met = d.meteors || {};
+  if (met.now) lines.push(row('Meteors', esc(met.now.name) + (met.now.days ? ', peak in ' + met.now.days + ' d' : ', peak today') + ' (ZHR ' + met.now.zhr + ')'));
+  else if (met.next && met.next.days <= 14) lines.push(row('Meteors', esc(met.next.name) + ' in ' + met.next.days + ' days'));
+  if (!d.located) lines.push('<div class="tiny muted">Set a QTH for the times from here.</div>');
+  body('ck-sun').innerHTML = lines.join('');
+  show('ck-sun', true);
+}
+
+function paintSpots(sp) {
+  const rows = (sp && sp.rows) || [];
+  if (!rows.length) {
+    body('ck-spots').innerHTML = '<span class="muted">' +
+      (sp && sp.stale ? 'The last sample of the spot feed is over an hour old.' : 'No activators in the latest sample.') + '</span>';
+    show('ck-spots', true);
+    return;
+  }
+  const html = rows.map(r => {
+    let how = esc(r.band || '') + ' ' + esc(r.mode || '');
+    if (r.distance != null) how += ' · ' + r.distance + ' ' + esc(CK.unit) + ' ' + r.bearing + '°';
+    const word = r.rated ? '<div class="how ' + (r.works ? QUALITY(r.score || 0) : 'q0') + '">' + esc(r.label || '') + '</div>' : '';
+    return '<div class="ck-spot" data-trim="1"><div class="who"><b>' + esc(r.call) + '</b> ' + esc(r.ref) +
+      ' <span class="muted">' + esc(r.name || '') + '</span><div class="tiny muted">' + how + '</div></div>' + word + '</div>';
+  }).join('');
+  body('ck-spots').innerHTML = html + '<div class="tiny muted" id="ck-spots-foot"></div>';
+  body('ck-spots').dataset.total = sp.count;
+  show('ck-spots', true);
+}
+
+function paintLog(lg) {
+  if (!lg || !lg.last) { show('ck-log', false); return; }
+  const when = lg.last.utc ? lg.last.utc.slice(11, 16) + 'Z' : '';
+  body('ck-log').innerHTML =
+    '<div class="ck-row"><span class="k">This UTC day</span><span class="v">' + lg.today +
+    (lg.today === 1 ? ' contact' : ' contacts') + '</span></div>' +
+    '<div class="ck-row"><span class="k">Last</span><span class="v">' + esc(lg.last.call) + ' ' +
+    esc(lg.last.band) + ' ' + esc(lg.last.mode) + ' ' + when + '</span></div>';
+  show('ck-log', true);
+}
+
+function paintBands(o) {
+  if (!o || !o.ok) {
+    body('ck-bands').innerHTML = '<span class="muted">No outlook without a reading of the sky.</span>';
+    show('ck-bands', true);
+    return;
+  }
+  // Above about 30 MHz the model has nothing to say, so 6 m is left to the
+  // Band Plan, which says what the network is reporting instead.
+  const rows = (o.bands || []).filter(b => b.mhz < 30).map(b => {
+    const score = (b.now && b.now.score) || 0;
+    const cells = (b.hours || []).slice(0, 7).map(h => '<i class="' + QUALITY(h.score) + '" title="' +
+      at(h.at) + ' ' + h.score + '/100"></i>').join('');
+    const mine = !CK.permitted || CK.permitted.indexOf(b.band) >= 0;
+    return '<div class="ck-band ' + QUALITY(score) + (mine ? '' : ' not-yours') + '">' +
+      '<span class="name">' + esc(b.band) + '</span><span class="word">' + esc((b.now && b.now.label) || '') +
+      '</span><span class="ck-strip">' + cells + '</span></div>';
+  }).join('');
+  // How good the outlook has been, from this unit's own record, with the
+  // count beside it - or that there is not yet enough to know.
+  let record = '';
+  const six = o.record && o.record.skill && o.record.skill.by_lead && o.record.skill.by_lead['6'];
+  if (!o.located) record = 'Now only: set a QTH for the next six hours from here.';
+  else if (six && six.n >= 24 && six.mae != null) {
+    record = 'Six hours ahead, the MUF forecast has been off by ' + six.mae.toFixed(1) +
+      ' MHz on average here (' + six.n + ' readings).';
+  } else {
+    record = 'Not yet enough record here to say how good the forecast is (' + ((six && six.n) || 0) + ' readings).';
+  }
+  body('ck-bands').innerHTML = rows + '<div class="tiny muted" style="margin-top:.2rem">Now and the next six hours. ' + record + '</div>';
+  show('ck-bands', true);
+}
+
+/* ---------- fitting the screen ---------- */
+
+/* Measured, not assumed. Everything with something to show goes in, each
+   panel in its home: the bands, the sky, the sun and the spots beside the
+   map, the beacons and the log under it. Then, while the column beside the
+   map overflows, the spot list gives up rows from its foot (down to three),
+   and after that its lowest-ranked panel moves down under the map. Under
+   the map the same again, and there a panel that still does not fit is
+   left out - always the lowest-ranked one left. On a tall screen there is
+   no room beside the map, so there is one column and it is all ranked
+   together. Nothing is shrunk to make room, and nothing is cut in half. */
+function fit() {
+  const side = document.getElementById('ck-side'), under = document.getElementById('ck-under');
+  const all = Array.from(document.querySelectorAll('.ck-p')).sort((a, b) => a.dataset.rank - b.dataset.rank);
+  all.forEach(p => {
+    (p.dataset.under && !tall() ? under : side).appendChild(p);
+    p.hidden = !p.dataset.has;
+  });
+  const over = el => el.scrollHeight > el.clientHeight + 1;
+  const spots = document.getElementById('ck-spots');
+  const trims = Array.from(spots.querySelectorAll('[data-trim]'));
+  trims.forEach(r => { r.hidden = false; });
+  let shown = trims.length;
+  const trim = area => { while (spots.parentNode === area && !spots.hidden && over(area) && shown > 3) trims[--shown].hidden = true; };
+  const ranked = area => all.filter(p => p.parentNode === area && !p.hidden);
+  trim(side);
+  if (!tall()) {
+    while (over(side) && ranked(side).length > 1) {
+      const last = ranked(side).pop();
+      under.insertBefore(last, under.firstChild);
+      if (last === spots) { trims.forEach(r => { r.hidden = false; }); shown = trims.length; }
+    }
+    trim(under);
+  }
+  const area = tall() ? side : under;
+  for (let list = ranked(area); over(area) && list.length; list = ranked(area)) list.pop().hidden = true;
+  const foot = document.getElementById('ck-spots-foot');
+  if (foot) {
+    const total = +body('ck-spots').dataset.total || trims.length;
+    foot.textContent = shown < total ? shown + ' of ' + total + ' activators, the best placed from here first' : '';
+  }
+  window.ckFitted = all.filter(p => !p.hidden).map(p => p.id);
+}
+
+function layout() { drawMap(); fit(); }
+
+/* ---------- asking the server ---------- */
+
+async function loadClock() {
+  try {
+    const r = await fetch('/api/clock');
+    if (!r.ok) throw new Error(r.status);
+    ckClock = await r.json();
+  } catch (e) {
+    console.warn('station clock: /api/clock did not answer: ' + e);
+    return;
+  }
+  paintWhere(ckClock); paintSky(ckClock.sky); paintSun(ckClock); paintSpots(ckClock.spots); paintLog(ckClock.log);
+  layout();
+}
+
+async function loadBands() {
+  try {
+    const r = await fetch('/api/propagation/outlook');
+    ckOutlook = await r.json();
+  } catch (e) {
+    console.warn('station clock: the outlook did not answer: ' + e);
+    return;
+  }
+  paintBands(ckOutlook);
+  fit();
+}
+
+fetch('/static/maps/coast.json').then(r => r.json()).then(c => { ckCoast = c; drawMap(); }).catch(() => {});
+fetch('/static/maps/land.json').then(r => r.json()).then(l => { ckLand = l; if (!ckRelief) drawMap(); }).catch(() => {});
+{
+  const img = new Image();
+  img.onload = () => { ckRelief = img; drawMap(); };
+  img.src = '/static/maps/relief.jpg';
+}
+
+tick();
+setInterval(tick, 1000);
+loadClock();
+loadBands();
+setInterval(loadClock, 60 * 1000);
+setInterval(loadBands, 15 * 60 * 1000);
+window.addEventListener('resize', layout);
+
+/* A touch, a key or a click goes back to where the operator was. */
+function leave() { if (history.length > 1) history.back(); else location.href = '/'; }
+document.addEventListener('pointerdown', leave);
+document.addEventListener('keydown', leave);
+setTimeout(() => { document.getElementById('ck-hint').hidden = true; }, 15000);

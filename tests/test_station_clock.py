@@ -1,0 +1,252 @@
+#!/usr/bin/env python3
+"""The station clock: the shack at a glance, on whatever screen it is on.
+
+    python3 tests/test_station_clock.py
+
+What is being proved, and why:
+
+- The NCDXF/IARU beacons are where NCDXF's own table puts them. The table
+  (ncdxf.org/beacon) gives each beacon's first slot on each band within the
+  hour; a handful of those are checked here, and the cycle repeating every
+  three minutes. The page works the same schedule out in the browser every
+  second, and it is checked against this one at the same instants.
+- The log in a line counts this account's contacts in the current UTC day
+  only - not yesterday's, not another account's - and names the last one.
+- The spots are rated from here: the ones the sky carries first, best
+  score first, with distance and bearing; with no QTH, nothing is rated
+  and the freshest come first.
+- /api/clock answers with no network (the sky is stubbed here, as it is
+  the snapshot every page reads), and awards nothing: the Propagation
+  page's medal is for somebody looking at the sky.
+- In a real browser at 800x480, 1280x720, 1920x1080 and 3840x2160, and
+  on a tall 600x1024: nothing overflows; the clocks and the map are always
+  there; panels are left out whole and only from the lowest rank; the sky
+  carries its age and the bands panel its sample size; and the page asks
+  nothing of anywhere but the unit.
+"""
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _isolate  # noqa: E402,F401  - before anything from elmer
+import _browser  # noqa: E402
+
+FAILS = []
+
+
+def check(label, got, want):
+    ok = got == want
+    print(("  ok    " if ok else "  FAIL  ") + label + ": " + repr(got))
+    if not ok:
+        print("        wanted: " + repr(want))
+        FAILS.append(label)
+
+
+# The sky, canned - the clock is asked to show a reading, not to fetch one.
+SNAP = {"ok": True, "sfi": 152, "sunspots": 121, "k_index": 2, "a_index": 7, "xray": "B6.2",
+        "solar_wind": 412, "aurora": 3, "verdict": "A good sky.", "fetched": "2026-11-29T21:40:00+00:00",
+        "muf": 24.0, "fof2": 7.2, "hmf2": 290, "elevation_used": 20.0, "elevation": 20.0,
+        "muf_source": "modelled", "regime": "lit", "is_day": True, "bands": [], "vhf": {}}
+
+
+def spot(n, lat, lon, band="20m", mhz=14.062, mode="CW"):
+    return {"call": "K%dABC" % n, "ref": "US-%04d" % (100 + n), "name": "Park %d" % n, "lat": lat, "lon": lon,
+            "mhz": mhz, "band": band, "mode": mode, "spotted": "2026-11-29T21:%02d:00Z" % n,
+            "expires": None, "comment": ""}
+
+
+SPOTS = [spot(i, 30 + i, -100 + 3 * i) for i in range(15)]
+
+
+def beacons():
+    from elmer import shackclock
+    print("\n-- the NCDXF beacons, against NCDXF's table --")
+    at = lambda h, m, s: shackclock.beacons_at(datetime(2026, 11, 29, h, m, s, tzinfo=timezone.utc))
+    on = lambda got, khz: next(b["call"] for b in got if b["khz"] == khz)
+    check("00:00:00 - 4U1UN starts the hour on 14.100", on(at(0, 0, 0), 14100), "4U1UN")
+    check("  and CS3B is on 28.200 at the same moment", on(at(0, 0, 0), 28200), "CS3B")
+    check("00:00:10 - VE8AT on 14.100, 4U1UN stepped up to 18.110",
+          (on(at(0, 0, 10), 14100), on(at(0, 0, 10), 18110)), ("VE8AT", "4U1UN"))
+    check("00:00:30 - 4U1UN on 24.930, YV5B on 28.200", (on(at(0, 0, 30), 24930), on(at(0, 0, 30), 28200)),
+          ("4U1UN", "YV5B"))
+    check("00:00:50 - VE8AT on 28.200", on(at(0, 0, 50), 28200), "VE8AT")
+    check("00:02:20 - CS3B on 14.100", on(at(0, 2, 20), 14100), "CS3B")
+    check("00:02:50 - YV5B, the last slot", on(at(0, 2, 50), 14100), "YV5B")
+    check("the cycle starts again every three minutes, any hour", on(at(17, 3, 0), 14100), "4U1UN")
+    check("  and no two beacons share a moment", len({b["call"] for b in at(9, 41, 27)}), 5)
+    check("seconds left in the slot", at(0, 0, 3)[0]["left"], 7.0)
+    check("the Hawaii beacon is KH6RS, as NCDXF lists it", on(at(0, 0, 30), 14100), "KH6RS")
+
+
+def the_log():
+    from elmer import db, logbook
+    print("\n-- the log in a line --")
+    conn = db.connect(user_id=1)
+    now = datetime(2026, 11, 29, 21, 0, tzinfo=timezone.utc)
+    stamp = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
+    # Yesterday's, two of today's, and one of today's in another account.
+    for c, when, user in (("W1AW", now - timedelta(days=1), 1), ("K9XYZ", now - timedelta(hours=3), 1),
+                          ("N0CALL", now - timedelta(minutes=5), 1), ("KA1ZZZ", now, 2)):
+        conn.execute("INSERT INTO qso (user_id, utc, call, band, mode, created) VALUES (?, ?, ?, '20m', 'CW', ?)",
+                     (user, stamp(when), c, stamp(when)))
+    conn.commit()
+    got = logbook.glance(conn, now)
+    check("today's contacts are this UTC day's, and this account's", got["today"], 2)
+    check("  the last one named", (got["last"]["call"], got["last"]["band"], got["last"]["mode"]),
+          ("N0CALL", "20m", "CW"))
+    conn.user_id = 3                                   # an account with nothing in its log
+    check("an account with nothing logged has no last contact", logbook.glance(conn, now), {"today": 0, "last": None,
+                                                                                         "day": "2026-11-29"})
+
+
+def the_spots():
+    from elmer import shackclock
+    print("\n-- the spots, rated from here --")
+    near = spot(1, 46.0, -93.0)                       # a few dozen miles: inside 20 m's skip
+    far = spot(2, 35.0, -80.0)                        # about 1,700 km: one hop
+    got = shackclock.spots_from_here([near, far], 46.60, -94.31, SNAP)
+    check("both rated", [r["rated"] for r in got], [True, True])
+    check("the one the sky carries comes first", got[0]["call"], far["call"])
+    check("  with a distance and a bearing", (got[0]["km"] > 1000, 90 < got[0]["bearing"] < 180), (True, True))
+    check("  and the near one is inside the skip zone", (got[1]["works"], got[1]["label"]),
+          (False, "Inside the skip zone"))
+    plain = shackclock.spots_from_here([near, far], None, None, SNAP)
+    check("with no QTH nothing is rated, and the freshest come first",
+          ([r["rated"] for r in plain], plain[0]["call"]), ([False, False], far["call"]))
+    check("a limit keeps the best", len(shackclock.spots_from_here(SPOTS, 46.6, -94.3, SNAP, limit=4)), 4)
+
+
+def the_api():
+    from elmer import app as appmod, game, propagation, spotlog
+    print("\n-- /api/clock, with no network --")
+    propagation.snapshot = lambda *a, **k: dict(SNAP)
+    spotlog.live = lambda now=None: {"as_of": "2026-11-29T21:40:00Z", "stale": False, "spots": list(SPOTS)}
+    awarded = []
+    real_award = game.award
+    game.award = lambda *a, **k: awarded.append(a) or real_award(*a, **k)
+    client = appmod.app.test_client()
+    client.post("/api/settings", json={"location": {"lat": 46.60, "lon": -94.31, "short": "Pequot Lakes",
+                                                    "grid": "EN36"}, "units": "imperial"})
+    d = client.get("/api/clock").get_json()
+    check("answers, located", (d["located"], d["qth"]), (True, "Pequot Lakes"))
+    check("the sun's subpoint is within the tropics", -23.5 <= d["sun"]["lat"] <= 23.5, True)
+    check("  sunrise and sunset from here", bool(d["sun"].get("rise") or d["sun"].get("up_all_day")
+                                                  or d["sun"].get("down_all_day")), True)
+    check("the moon's phase", "name" in d["moon"]["phase"], True)
+    check("the sky is the snapshot's, with its age", (d["sky"]["sfi"], d["sky"]["fetched"]),
+          (152, SNAP["fetched"]))
+    check("the spots rated, twelve at most, with the count beside them",
+          (len(d["spots"]["rows"]), d["spots"]["count"], d["spots"]["rows"][0]["rated"]), (12, 15, True))
+    check("  distances in the operator's units", "distance" in d["spots"]["rows"][0], True)
+    check("five beacons", len(d["beacons"]), 5)
+    check("it awards nothing", awarded, [])
+    game.award = real_award
+    check("the page itself", client.get("/clock").status_code, 200)
+
+
+SERVE = (
+    "import sys; sys.path.insert(0, %r)\n"
+    "from elmer import app as appmod, places, propagation, spotlog\n"
+    "propagation.snapshot = lambda *a, **k: dict(%r)\n"
+    "spotlog.live = lambda now=None: {'as_of': '2026-11-29T21:40:00Z', 'stale': False, 'spots': %r}\n"
+    "places.refresh_in_background = lambda *a, **k: None\n"
+    "appmod._prefetch_regional = lambda place: None\n"
+    "appmod.app.run(host='127.0.0.1', port=%%d, threaded=True, use_reloader=False)" % (str(ROOT), SNAP, SPOTS))
+
+PAGE = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 150));
+  const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
+  await until(() => window.ckFitted && document.querySelector('#ck-bands .ck-band'), 15000);
+  await nap(800);
+  const over = ['ck-side', 'ck-under'].map(i => { const e = document.getElementById(i); return e.scrollHeight - e.clientHeight; });
+  const box = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+  const inside = el => { const [l, t, r, b] = box(el); return l >= -1 && t >= -1 && r <= innerWidth + 1 && b <= innerHeight + 1; };
+  const panels = [...document.querySelectorAll('.ck-p')].filter(p => !p.hidden);
+  const moments = [[0, 0, 0], [0, 0, 30], [0, 2, 50], [13, 7, 41]].map(([h, m, s]) =>
+    ckBeaconsAt(new Date(Date.UTC(2026, 10, 29, h, m, s))).map(b => b.call));
+  resolve(JSON.stringify({
+    fitted: window.ckFitted, over: over,
+    all_inside: panels.every(inside) && inside(document.getElementById('ck-canvas')),
+    utc: document.getElementById('ck-utc').textContent,
+    map: document.getElementById('ck-canvas').getBoundingClientRect().width,
+    sky: (document.querySelector('#ck-sky .body') || {}).textContent || '',
+    bands: (document.querySelector('#ck-bands .body') || {}).textContent || '',
+    away: performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin)),
+    beacons: moments}));
+})
+"""
+
+RANK = ["ck-bands", "ck-sky", "ck-sun", "ck-spots", "ck-beacons", "ck-log"]
+
+
+def in_a_browser():
+    from elmer import shackclock
+    print("\n-- in a real browser, on five screens --")
+    check("chromium is on this machine", bool(_browser.available()), True)
+    if not _browser.available():
+        return
+    port = _browser._free_port()
+    server = subprocess.Popen([sys.executable, "-c", SERVE % port], env=dict(os.environ),
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        base = f"http://127.0.0.1:{port}"
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(base + "/api/ping", timeout=1)
+                break
+            except OSError:
+                time.sleep(0.2)
+
+        def post(path, body):
+            req = urllib.request.Request(base + path, data=json.dumps(body).encode(),
+                                         headers={"Content-Type": "application/json", "Cookie": "elmer_user=1"})
+            urllib.request.urlopen(req, timeout=10).read()
+
+        post("/api/settings", {"location": {"lat": 46.60, "lon": -94.31, "short": "Pequot Lakes", "grid": "EN36"},
+                               "units": "imperial"})
+        post("/api/logbook/qso", {"call": "W1AW", "band": "20m", "mode": "CW"})
+        want_beacons = [[b["call"] for b in shackclock.beacons_at(datetime(2026, 11, 29, h, m, s, tzinfo=timezone.utc))]
+                        for h, m, s in ((0, 0, 0), (0, 0, 30), (0, 2, 50), (13, 7, 41))]
+        for w, h in ((800, 480), (1280, 720), (1920, 1080), (3840, 2160), (600, 1024)):
+            got = json.loads(_browser.evaluate(base + "/clock", PAGE, width=w, height=h, settle=1.0,
+                                               cookies={"elmer_user": "1"}) or "{}")
+            name = "%dx%d" % (w, h)
+            fitted = got.get("fitted") or []
+            check(name + ": nothing overflows", got.get("over"), [0, 0])
+            check(name + ":   every panel and the map inside the screen", got.get("all_inside"), True)
+            check(name + ":   the clock is running", len(got.get("utc", "")) == 8 and got["utc"][2] == ":", True)
+            check(name + ":   the map is there", (got.get("map") or 0) > 200, True)
+            check(name + ":   the bands and the sky always shown", fitted[:2], RANK[:2])
+            check(name + ":   left out whole, and only from the lowest rank", fitted, RANK[:len(fitted)])
+            check(name + ":   the sky carries its age", "read " in got.get("sky", ""), True)
+            check(name + ":   the bands carry the record's sample size", "readings" in got.get("bands", ""), True)
+            check(name + ":   nothing asked of anywhere but the unit", got.get("away"), [])
+            if w == 1920:
+                check("the page's beacons are the server's, at the same instants", got.get("beacons"), want_beacons)
+                check("on a full HD screen, all six panels", fitted, RANK)
+    finally:
+        server.terminate()
+        server.wait(timeout=10)
+
+
+def main():
+    beacons()
+    the_log()
+    the_spots()
+    the_api()
+    in_a_browser()
+    print("\n" + ("ALL PASS" if not FAILS else f"FAILURES: {FAILS}"))
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

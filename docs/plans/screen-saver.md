@@ -139,8 +139,11 @@ A page that is up all day must cost almost nothing.
 
 - The clock is text, updated once a second. The map is redrawn once a
   minute. Nothing animates.
-- Every panel reads from a cache the unit already keeps. The screen saver
-  never starts a fetch of its own; it shows the age of what it has.
+- Every panel reads from a cache the unit already keeps, and shows the age
+  of what it has. The sky is the snapshot every page reads, which renews
+  itself behind a page when it is old, as it does for the dashboard - so the
+  screen saver keeps it current, and starts no fetch of a kind ELMER did not
+  already make.
 - Measured on a Pi 4 and a Pi 5 before it is offered: Chromium's share of
   a core with the screen saver up for an hour, against the same browser on
   a still page. The target is that the difference cannot be seen in the
@@ -197,8 +200,15 @@ it, and anything that writes to the operator's records.
 
 ## Order of work, with the tests for each
 
-1. **The page, from what ELMER has.** Panels 1 to 8 on one page that fits
-   its screen. Test: the page in a headless browser at 800x480, 1280x720,
+1. **The page, from what ELMER has** - **done 2026-11-29**, `/clock`,
+   `elmer/shackclock.py`, `static/clock.js`, `tests/test_station_clock.py`;
+   opened for now from the Propagation page. Settled while building it: the
+   spots are rated by `propagation.path_bands` over each spot's distance,
+   the reach map's model asked once rather than over a grid; 6 m is left to
+   the band plan; the panels' order is fixed for now (bands, sky, sun and
+   moon, spots, beacons, log), and a panel that does not fit beside the map
+   moves under it before anything is left out. Panels 1 to 8 on one page
+   that fits its screen. Test: the page in a headless browser at 800x480, 1280x720,
    1920x1080 and 3840x2160 - nothing overflows, the clocks and the map are
    always there, panels are dropped whole and in rank; every figure has an
    age; the bands panel shows the forecast's sample size; the page makes no
