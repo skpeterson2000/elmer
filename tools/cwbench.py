@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """The CW decoder bench: how a decoder's copy is scored.
 
+    python3 tools/cwbench.py                          # the baseline, flat channel
+    python3 tools/cwbench.py --channel mid-moderate --snr -10:12:2 --trials 20
+    python3 tools/cwbench.py --text contact --fist hand --wpm 18
+
 This is step 2 of docs/plans/cw-decoder.md. elmer/cwsignal.py makes a trial
 with the text that was sent recorded; this scores what a decoder printed
 against it. Running the decoders - ELMER's directly, FLDigi through a
@@ -74,7 +78,9 @@ def normalize(text, prosigns=None):
     """Upper case, a prosign as its letters, single spaces, no ends."""
     text = str(text or "").upper()
     for written, letters in (prosigns or ELMER_PROSIGNS).items():
-        text = text.replace(written.upper(), f" {letters} ")
+        # its letters where it stands, no spaces added: the truth writes a
+        # prosign inside a group the same way (cwsignal.truth, cw.plain)
+        text = text.replace(written.upper(), letters)
     return " ".join(text.split())
 
 
@@ -92,7 +98,7 @@ def flatten(decoded, prosigns=None):
     for at, piece in decoded:
         raw = str(piece or "").upper()
         for written, letters in (prosigns or ELMER_PROSIGNS).items():
-            raw = raw.replace(written.upper(), f" {letters} ")
+            raw = raw.replace(written.upper(), letters)
         for ch in raw:
             if ch.isspace():
                 ch = " "
@@ -354,3 +360,79 @@ def summarize(scores, seed=0):
     out["lock"] = {"median": locks[len(locks) // 2] if locks else None, "locked": len(locks),
                    "of": sum(1 for s in scores if "lock" in s)}
     return out
+
+
+# --------------------------------------------------------------------------
+# running a decoder across conditions
+# --------------------------------------------------------------------------
+
+def decoders():
+    """The decoders the bench can run directly, by name: each takes the
+    samples and the rate and returns a timed decode."""
+    from elmer import cwdecode
+    return {"baseline": lambda samples, rate: cwdecode.baseline(samples, rate)}
+
+
+def sweep(decode, snrs, trials=10, seed=1, **kw):
+    """One decoder across signal-to-noise ratios, `trials` seeded trials at
+    each, everything else as `kw` says (see cwsignal.trial). Returns the
+    summary at each ratio and the 10% crossing."""
+    from elmer import cwsignal
+    rows = []
+    for snr in snrs:
+        scores = []
+        for k in range(trials):
+            t = cwsignal.trial(seed * 100000 + k, snr_db=snr, **kw)
+            scores.append(score(t, decode(t["samples"], t["rate"])))
+        rows.append(dict(summarize(scores, seed), snr=snr))
+    return {"rows": rows, "crossing": crossing([(r["snr"], r["cer"]) for r in rows])}
+
+
+def nothing(decode, seconds=60.0, trials=5, seed=1, rate=8000):
+    """Characters a minute a decoder prints from noise alone."""
+    import numpy as np
+    printed = 0.0
+    for k in range(trials):
+        x = np.random.default_rng(seed * 100000 + k).normal(0.0, 0.1, int(seconds * rate))
+        hyp, _ = flatten(decode(x, rate))
+        printed += sum(1 for ch in hyp if not ch.isspace())
+    return printed * 60.0 / (seconds * trials)
+
+
+def main(argv=None):
+    import argparse
+    ap = argparse.ArgumentParser(description="Score a CW decoder on synthesized trials.")
+    ap.add_argument("--decoder", default="baseline", choices=sorted(decoders()))
+    ap.add_argument("--channel", default="flat", help="flat, or an ITU-R F.1487 condition: "
+                    "low-quiet ... high-disturbed")
+    ap.add_argument("--text", default="groups", choices=["groups", "contact", "park"])
+    ap.add_argument("--fist", default="keyer", choices=["keyer", "hand", "bug"])
+    ap.add_argument("--wpm", type=float, default=20.0)
+    ap.add_argument("--snr", default="-16:8:2", help="from:to:step, in dB in 2500 Hz")
+    ap.add_argument("--trials", type=int, default=10)
+    ap.add_argument("--seed", type=int, default=1)
+    args = ap.parse_args(argv)
+    lo, hi, step = (float(v) for v in args.snr.split(":"))
+    snrs = [round(lo + k * step, 2) for k in range(int(round((hi - lo) / step)) + 1)]
+    decode = decoders()[args.decoder]
+    got = sweep(decode, snrs, args.trials, args.seed, text=args.text, wpm=args.wpm, fist=args.fist,
+                chan=args.channel)
+    print(f"\n  {args.decoder}: {args.text}, {args.fist} at {args.wpm:g} WPM, channel {args.channel}, "
+          f"{args.trials} trials a point, seed {args.seed}\n")
+    print("   SNR dB   error rate (95%)          calls right (95%)")
+    for r in got["rows"]:
+        lo95, hi95 = r["cer_95"]
+        right, sent = r["calls"]
+        c95 = r["calls_95"]
+        print(f"  {r['snr']:+6.1f}   {r['cer']:6.1%} ({lo95:5.1%}-{hi95:5.1%})   "
+              f"{right:3d}/{sent:<3d} ({c95[0]:4.0%}-{c95[1]:4.0%})" if sent else
+              f"  {r['snr']:+6.1f}   {r['cer']:6.1%} ({lo95:5.1%}-{hi95:5.1%})")
+    print(f"\n  10% error crossed at: {got['crossing']}")
+    print(f"  from noise alone: {nothing(decode, seed=args.seed):.0f} characters a minute\n")
+    return 0
+
+
+if __name__ == "__main__":
+    import sys
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
+    sys.exit(main())

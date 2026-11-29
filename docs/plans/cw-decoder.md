@@ -293,10 +293,22 @@ test does).
    bootstrap over trials, since insertions can take it past 1 and it is not
    a proportion; FLDigi's prosign characters are read from its own
    configuration by the harness, not assumed.
-3. **A baseline decoder**: the simplest thing that works - one channel,
+3. **A baseline decoder** (`elmer/cwdecode.py`) - **done 2026-11-28**, `tests/test_cwdecode.py`: the simplest thing that works - one channel,
    envelope, threshold, fixed timing - so the bench has something of
    ELMER's to measure from the first day, and the proving trial (clean tone,
    perfect copy) runs in a test.
+   The proving trial passes: groups, contacts and park exchanges at 10, 20
+   and 35 WPM, every one copied perfectly. Its first numbers, letter groups
+   from a keyer at 20 WPM (`tools/cwbench.py`), are the ones to beat:
+   - flat channel: 10% character errors at about +2.3 dB in 2500 Hz;
+   - mid-latitude moderate fading: still over 70% errors at +12 dB, and
+     high-latitude disturbed (30 Hz flutter) over 600% at +10 dB - the one
+     fixed threshold loses every fade, and the flutter chops every dot;
+   - from noise alone: about 520 characters a minute.
+   Two things it needed that no plan said: a flicker shorter than 5 ms as
+   the envelope crosses the threshold is taken out (an opening and a
+   closing), or a single sample's mark sets the dot length; and a code that
+   is both a prosign and a sign (.-.-. is AR or +) is read as the prosign.
 4. **FLDigi through the virtual cable**: the bench's harness, its result
    file and charts. First run: FLDigi and the baseline across every
    condition, written up here as the measured starting point.
