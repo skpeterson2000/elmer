@@ -1,0 +1,356 @@
+#!/usr/bin/env python3
+"""The CW decoder bench: how a decoder's copy is scored.
+
+This is step 2 of docs/plans/cw-decoder.md. elmer/cwsignal.py makes a trial
+with the text that was sent recorded; this scores what a decoder printed
+against it. Running the decoders - ELMER's directly, FLDigi through a
+virtual audio cable - and writing the results file are step 4, and go in
+this file beside the scoring.
+
+What is scored, for each trial:
+
+- **Character error rate**: the edit distance between what was sent and
+  what was printed, over the length sent. A printed character that was
+  never sent costs as much as one that was missed, so a decoder cannot
+  buy accuracy by guessing. Spaces count: a missed word space runs two
+  words together, and a callsign run into the next word is a callsign lost.
+- **Callsigns right, whole**: of the calls sent, how many came back
+  exactly. One letter wrong is a different station and counts as wrong;
+  and a call printed that was never sent is counted on its own, as an
+  invented callsign, because to somebody learning it is the worst thing a
+  decoder can print.
+- **Fields right**: the report, the name, the QTH, the park reference.
+- **Text from nothing**: characters printed a minute, for trials that are
+  noise alone or a signal below anything copyable.
+- **Delay**: how long after a character's last element ended it was
+  printed, for a decoder whose output is timed.
+- **Speed lock**: how long after the first element before the decoder is
+  reading correctly - the print time of the fifth character of its first
+  run of five right.
+
+Every rate is given with the number behind it and a 95% interval: Wilson's
+for the proportions, and for the character error rate - errors over
+characters, pooled across trials, which is not a proportion because
+insertions can take it past 1 - a bootstrap over the trials, seeded. The
+comparison is quoted by one number per decoder and channel: the
+signal-to-noise ratio at which the error rate falls through 10%
+(crossing()).
+
+A decoder's output is either a string, or a list of (seconds, text) pieces
+as it printed them, which is what delay and speed lock need.
+"""
+import math
+import random
+import re
+from collections import Counter
+
+# A callsign, by the ITU's pattern: a prefix of one or two letters, a
+# letter and a figure, or a figure and one or two letters (3DA0, Eswatini);
+# then a figure; then one to four letters; then perhaps /P, /QRP, /7. 5NN,
+# 599, 100W and the like fail it, as they should.
+CALL = re.compile(r"^(?:[A-Z]{1,2}|[A-Z][0-9]|[0-9][A-Z]{1,2})[0-9][A-Z]{1,4}(?:/[A-Z0-9]{1,4})?$")
+# Words that have a callsign's shape and are not one.
+NOT_CALLS = {"P2P"}
+REPORT = re.compile(r"^[1-5][1-9N][1-9N]$")
+PARK = re.compile(r"^[A-Z0-9]{1,4}-[0-9]{4,5}$")
+
+# How a decoder writes a prosign, mapped to its letters, which is how the
+# bench's truth writes it (cwsignal.truth). ELMER's own form is the
+# bracketed one. FLDigi prints prosigns as single characters that its CW
+# configuration sets; the harness reads that configuration and passes the
+# table, rather than this guessing it.
+ELMER_PROSIGNS = {"<AR>": "AR", "<SK>": "SK", "<BT>": "BT", "<KN>": "KN", "<AS>": "AS", "<BK>": "BK",
+                  "<VE>": "VE", "<HH>": "HH", "<KA>": "KA"}
+
+RUN = 5                       # characters right in a row that count as reading it
+LEVEL = 0.10                  # the error rate the comparison is quoted at
+
+
+# --------------------------------------------------------------------------
+# reading a decoder's output
+# --------------------------------------------------------------------------
+
+def normalize(text, prosigns=None):
+    """Upper case, a prosign as its letters, single spaces, no ends."""
+    text = str(text or "").upper()
+    for written, letters in (prosigns or ELMER_PROSIGNS).items():
+        text = text.replace(written.upper(), f" {letters} ")
+    return " ".join(text.split())
+
+
+def flatten(decoded, prosigns=None):
+    """A decoder's output as one normalized string, and for each character
+    of it the time it was printed (None for an untimed decode).
+
+    A timed decode is [(seconds, text), ...]; each piece is normalized
+    alone so its characters keep their times, then the pieces are joined
+    with the spacing normalized across the joins."""
+    if isinstance(decoded, str) or decoded is None:
+        text = normalize(decoded, prosigns)
+        return text, [None] * len(text)
+    chars, times = [], []
+    for at, piece in decoded:
+        raw = str(piece or "").upper()
+        for written, letters in (prosigns or ELMER_PROSIGNS).items():
+            raw = raw.replace(written.upper(), f" {letters} ")
+        for ch in raw:
+            if ch.isspace():
+                ch = " "
+                if not chars or chars[-1] == " ":
+                    continue
+            chars.append(ch)
+            times.append(float(at))
+    while chars and chars[-1] == " ":
+        chars.pop()
+        times.pop()
+    return "".join(chars), times
+
+
+# --------------------------------------------------------------------------
+# the edit distance, and what it lines up
+# --------------------------------------------------------------------------
+
+def align(ref, hyp):
+    """The cheapest way to turn `ref` into `hyp`, one character at a time:
+    a list of (op, i, j) with op "=" (the same), "S" (substituted), "D"
+    (sent, not printed) or "I" (printed, not sent), i and j the positions in
+    each (None where there is none). Ties go to a match, then a
+    substitution, so the alignment is the natural one."""
+    n, m = len(ref), len(hyp)
+    cost = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        cost[i][0] = i
+    for j in range(1, m + 1):
+        cost[0][j] = j
+    for i in range(1, n + 1):
+        row, up, r = cost[i], cost[i - 1], ref[i - 1]
+        for j in range(1, m + 1):
+            row[j] = min(up[j - 1] + (r != hyp[j - 1]), up[j] + 1, row[j - 1] + 1)
+    ops, i, j = [], n, m
+    while i or j:
+        if i and j and cost[i][j] == cost[i - 1][j - 1] + (ref[i - 1] != hyp[j - 1]):
+            ops.append(("=" if ref[i - 1] == hyp[j - 1] else "S", i - 1, j - 1))
+            i, j = i - 1, j - 1
+        elif i and cost[i][j] == cost[i - 1][j] + 1:
+            ops.append(("D", i - 1, None))
+            i -= 1
+        else:
+            ops.append(("I", None, j - 1))
+            j -= 1
+    ops.reverse()
+    return ops
+
+
+def errors(ref, hyp):
+    """The edit distance."""
+    return sum(1 for op, _, _ in align(ref, hyp) if op != "=")
+
+
+def cer(ref, hyp):
+    """Errors over characters sent; None when nothing was sent (that is
+    text from nothing, scored by invented())."""
+    return errors(ref, hyp) / len(ref) if ref else None
+
+
+# --------------------------------------------------------------------------
+# callsigns and fields
+# --------------------------------------------------------------------------
+
+def calls(text):
+    """The callsigns in a normalized text, as a multiset."""
+    return Counter(w for w in text.split() if CALL.match(w) and w not in NOT_CALLS)
+
+
+def call_score(ref, hyp):
+    """(right, sent, invented): calls that came back exactly, calls sent, and
+    calls printed that were never sent - each counted as often as it
+    appears."""
+    sent, got = calls(ref), calls(hyp)
+    right = sum(min(n, got[c]) for c, n in sent.items())
+    invented = sum(n for c, n in got.items() if c not in sent)
+    return right, sum(sent.values()), invented
+
+
+def fields(text):
+    """The fields a contact carries, as a multiset of (kind, value): the
+    report, the name and QTH after their keywords, and park references."""
+    words, out = text.split(), Counter()
+    for k, w in enumerate(words):
+        if REPORT.match(w):
+            out[("report", w)] += 1
+        elif PARK.match(w):
+            out[("park", w)] += 1
+        if k and words[k - 1] == "NAME":
+            out[("name", w)] += 1
+        if k and words[k - 1] == "QTH":
+            out[("qth", w)] += 1
+    return out
+
+
+def field_score(ref, hyp):
+    """{kind: (right, sent)} for the fields sent."""
+    sent, got = fields(ref), fields(hyp)
+    out = {}
+    for (kind, value), n in sent.items():
+        right, total = out.get(kind, (0, 0))
+        out[kind] = (right + min(n, got[(kind, value)]), total + n)
+    return out
+
+
+# --------------------------------------------------------------------------
+# text from nothing, delay, speed lock
+# --------------------------------------------------------------------------
+
+def invented(hyp, seconds):
+    """Characters printed a minute, spaces aside - for a trial where
+    nothing copyable was sent, every one of them made up."""
+    return sum(1 for ch in hyp if not ch.isspace()) * 60.0 / seconds if seconds > 0 else 0.0
+
+
+def char_ends(trial):
+    """For each character of the trial's truth, when its last element ended,
+    in seconds - None for a space. Worked out from the text and the marks
+    the synthesizer recorded: a symbol is as many marks as its code is
+    long, and a prosign is one symbol and two or three characters."""
+    from elmer import cw
+    rate, marks = trial["rate"], trial["marks"]
+    ends, k = [], 0
+    for w, word in enumerate(cw.encode(trial["text"])):
+        if w:
+            ends.append(None)
+        for sym in word:
+            k += len(sym["code"])
+            end = marks[k - 1][1] / rate
+            ends.extend([end] * len(sym["char"]))
+    return ends
+
+
+def delays(trial, hyp, times):
+    """Seconds from each character's end to its printing, for the
+    characters printed right."""
+    ref, ends = trial["truth"], char_ends(trial)
+    out = []
+    for op, i, j in align(ref, hyp):
+        if op == "=" and ends[i] is not None and times[j] is not None:
+            out.append(times[j] - ends[i])
+    return out
+
+
+def lock(trial, hyp, times, run=RUN):
+    """Seconds from the first element to the printing of the last character
+    of the first run of `run` characters printed right - how long the
+    decoder took to be reading the signal. None if it never was."""
+    start = trial["marks"][0][0] / trial["rate"] if trial["marks"] else 0.0
+    streak = 0
+    for op, i, j in align(trial["truth"], hyp):
+        if op == "=" and not hyp[j].isspace():
+            streak += 1
+            if streak >= run:
+                return None if times[j] is None else times[j] - start
+        elif op != "=":
+            streak = 0
+    return None
+
+
+# --------------------------------------------------------------------------
+# intervals, and the number the comparison is quoted by
+# --------------------------------------------------------------------------
+
+def wilson(k, n, z=1.96):
+    """Wilson's 95% interval for k in n. (0, 1) when n is 0: nothing known."""
+    if n <= 0:
+        return 0.0, 1.0
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return max(0.0, centre - half), min(1.0, centre + half)
+
+
+def pooled_cer(pairs):
+    """Errors over characters, across trials: [(errors, sent), ...]."""
+    sent = sum(n for _, n in pairs)
+    return sum(e for e, _ in pairs) / sent if sent else None
+
+
+def bootstrap(pairs, seed=0, draws=2000):
+    """A 95% interval for the pooled error rate: the trials drawn again with
+    replacement, `draws` times, seeded so a run repeats exactly."""
+    if not pairs:
+        return None, None
+    rng = random.Random(seed)
+    rates = []
+    for _ in range(draws):
+        pick = [pairs[rng.randrange(len(pairs))] for _ in pairs]
+        rate = pooled_cer(pick)
+        if rate is not None:
+            rates.append(rate)
+    rates.sort()
+    return rates[int(0.025 * (len(rates) - 1))], rates[int(math.ceil(0.975 * (len(rates) - 1)))]
+
+
+def crossing(points, level=LEVEL):
+    """The signal-to-noise ratio at which the error rate falls through
+    `level`, from (snr, cer) points: between the last point above it and the
+    first at or below, interpolated on the logarithm of the error rate,
+    which is close to straight against decibels.
+
+    {"snr": x} when it crosses inside the points; {"below": lowest} when
+    even the weakest point tested is already under it; {"above": highest}
+    when the strongest is still over it."""
+    pts = sorted((s, c) for s, c in points if c is not None)
+    if not pts:
+        return None
+    if pts[0][1] <= level:
+        return {"below": pts[0][0]}
+    for (s0, c0), (s1, c1) in zip(pts, pts[1:]):
+        if c0 > level >= c1:
+            lo, hi = math.log10(max(c0, 1e-6)), math.log10(max(c1, 1e-6))
+            frac = (math.log10(level) - lo) / (hi - lo) if hi != lo else 0.0
+            return {"snr": round(s0 + frac * (s1 - s0), 2), "between": (s0, s1)}
+    return {"above": pts[-1][0]}
+
+
+# --------------------------------------------------------------------------
+# one trial, and many
+# --------------------------------------------------------------------------
+
+def score(trial, decoded, prosigns=None):
+    """Everything about one decode of one trial."""
+    ref = trial["truth"]
+    hyp, times = flatten(decoded, prosigns)
+    seconds = len(trial["samples"]) / trial["rate"] if "samples" in trial else trial.get("seconds", 0.0)
+    out = {"sent": ref, "printed": hyp, "chars": len(ref), "errors": errors(ref, hyp), "cer": cer(ref, hyp),
+           "seconds": seconds, "per_minute": invented(hyp, seconds)}
+    out["calls_right"], out["calls_sent"], out["calls_invented"] = call_score(ref, hyp)
+    out["fields"] = field_score(ref, hyp)
+    if any(t is not None for t in times) and ref:
+        d = sorted(delays(trial, hyp, times))
+        out["delay_median"] = d[len(d) // 2] if d else None
+        out["delay_90"] = d[int(0.9 * (len(d) - 1))] if d else None
+        out["lock"] = lock(trial, hyp, times)
+    return out
+
+
+def summarize(scores, seed=0):
+    """Many trials of one decoder under one condition, pooled, each figure
+    with the count behind it and its interval."""
+    pairs = [(s["errors"], s["chars"]) for s in scores if s["chars"]]
+    lo, hi = bootstrap(pairs, seed)
+    right = sum(s["calls_right"] for s in scores)
+    sent = sum(s["calls_sent"] for s in scores)
+    out = {"trials": len(scores), "chars": sum(n for _, n in pairs), "cer": pooled_cer(pairs), "cer_95": (lo, hi),
+           "calls": (right, sent), "calls_95": wilson(right, sent),
+           "calls_invented": sum(s["calls_invented"] for s in scores)}
+    kinds = {}
+    for s in scores:
+        for kind, (r, n) in s["fields"].items():
+            a, b = kinds.get(kind, (0, 0))
+            kinds[kind] = (a + r, b + n)
+    out["fields"] = {k: {"right": r, "sent": n, "95": wilson(r, n)} for k, (r, n) in kinds.items()}
+    seconds = sum(s["seconds"] for s in scores)
+    printed = sum(s["per_minute"] * s["seconds"] / 60.0 for s in scores)
+    out["per_minute"] = printed * 60.0 / seconds if seconds else 0.0
+    locks = sorted(s["lock"] for s in scores if s.get("lock") is not None)
+    out["lock"] = {"median": locks[len(locks) // 2] if locks else None, "locked": len(locks),
+                   "of": sum(1 for s in scores if "lock" in s)}
+    return out

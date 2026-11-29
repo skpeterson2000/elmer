@@ -283,9 +283,16 @@ test does).
    vertical one (7 ms, 1 Hz) included. As measured by the test: the SNR
    within 0.01 dB of the figure asked, each spread's 2-sigma width within
    1%, the envelope Rayleigh.
-2. **The scoring** (`tools/cwbench.py`): edit distance, callsigns,
+2. **The scoring** (`tools/cwbench.py`) - **done 2026-11-28**, `tests/test_cwbench.py`: edit distance, callsigns,
    fields, text from nothing, the intervals. Test: hand-made decodes with
    known scores.
+   Settled while writing it: spaces count in the error rate, because a word
+   space missed runs a callsign into the next word; a callsign printed that
+   was never sent is counted apart, as invented, and a call run into the
+   next word is one of those; the error rate's interval is a seeded
+   bootstrap over trials, since insertions can take it past 1 and it is not
+   a proportion; FLDigi's prosign characters are read from its own
+   configuration by the harness, not assumed.
 3. **A baseline decoder**: the simplest thing that works - one channel,
    envelope, threshold, fixed timing - so the bench has something of
    ELMER's to measure from the first day, and the proving trial (clean tone,
