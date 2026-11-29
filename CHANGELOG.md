@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-29
 
+- The splash's test reads "not before the hold" from the browser's launch and "not after" from the splash's first request, so neither a slow Chromium start nor a slow first request on a CI runner can fail a splash that left on time.
 - The splash's test times the splash from its own first request to the server, not from launching the browser, so a Chromium slow to start on a Windows runner no longer fails a splash that left on time.
 
 ## 2026-11-28

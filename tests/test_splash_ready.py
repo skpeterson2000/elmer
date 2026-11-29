@@ -84,11 +84,18 @@ appmod.app.run(host='127.0.0.1', port=%d, threaded=True, use_reloader=False)
 
 
 def splash_left_at(delay, extra="", settle=12.0):
-    """Open the splash against a server with this warm-up, and return how
-    long after the splash's own first request it asked for the dashboard, or
-    None. Timed from that request and not from launching the browser, which
-    put Chromium's start-up into every figure - about a second here, nearer
-    three on a Windows runner, which failed the backstop's bound there."""
+    """Open the splash against a server with this warm-up, and return when
+    it asked for the dashboard: (seconds after the browser was launched,
+    seconds after the splash's first request reached the server), or None.
+
+    The splash's own clock starts between the two, and neither is it. The
+    launch is before it by Chromium's start-up - about a second here, nearer
+    three on a Windows runner. The first request is after it by as long as a
+    cold Chromium takes to bring up its network process - nothing here, up
+    to a second on CI. So "not before" is read from the launch, which can
+    only make a splash look later than it was, and "not after" from the
+    first request, which can only make it look earlier: each bound holds
+    on any machine."""
     import tempfile
     port = _browser._free_port()
     mark = Path(tempfile.mkdtemp()) / "home.txt"
@@ -102,6 +109,7 @@ def splash_left_at(delay, extra="", settle=12.0):
             except OSError:
                 time.sleep(0.2)
         splash = (ROOT / "elmer" / "static" / "splash.html").as_uri() + f"?port={port}{extra}"
+        began = time.time()
         _browser.evaluate(splash, "1", width=900, height=600, settle=settle)
     finally:
         server.terminate()
@@ -114,7 +122,7 @@ def splash_left_at(delay, extra="", settle=12.0):
         opened = float(Path(str(mark) + ".first").read_text())
     except (OSError, ValueError, IndexError):
         return None
-    return first - opened
+    return first - began, first - opened
 
 
 def the_splash():
@@ -122,21 +130,22 @@ def the_splash():
     check("chromium is on this machine", bool(_browser.available()), True)
     if not _browser.available():
         return
-    # Timed from the splash's first request to the server, so a browser
-    # slow to start does not move the figures; the bounds allow for a probe
-    # every half second or second and a page to load.
+    # "Not before" from the launch, "not after" from the first request (see
+    # splash_left_at); the upper bounds allow a probe every half second or
+    # second and a page to load. The warm-up starts on the first request,
+    # so the slow case is read from that.
     slow = splash_left_at(8.0)
     check("a warm-up taking 8 s holds the splash past its 4 s hold, until it is done",
-          slow is not None and slow >= 8.0, True)
+          slow is not None and slow[1] >= 8.0, True)
     quick = splash_left_at(0.0)
     check("one done at once: the splash goes after its hold, not before",
-          quick is not None and 3.9 <= quick <= 6.0, True)
+          quick is not None and quick[0] >= 4.0 and quick[1] <= 6.0, True)
     # A backstop past the hold, so leaving at the hold would be caught.
     never = splash_left_at(None, extra="&ready_ms=6000")
     check("a server that never says ready is gone to after the backstop, not at the hold",
-          never is not None and 6.0 <= never <= 9.0, True)
-    print(f"  (the browser asked for the dashboard at {slow and round(slow, 1)} s, "
-          f"{quick and round(quick, 1)} s and {never and round(never, 1)} s)")
+          never is not None and never[0] >= 6.0 and never[1] <= 9.0, True)
+    said = lambda t: t and f"{t[0]:.1f} s after launch, {t[1]:.1f} after its first request"  # noqa: E731
+    print(f"  (the browser asked for the dashboard {said(slow)}; {said(quick)}; {said(never)})")
 
 
 if __name__ == "__main__":
