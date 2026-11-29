@@ -157,6 +157,8 @@
       if (commercialBox) body.commercial = commercialBox.checked;
       const clockBox = document.getElementById('setup-clock24');
       if (clockBox) body.clock24 = clockBox.checked;
+      const restBox = document.getElementById('setup-rest');
+      if (restBox) body.rest_minutes = +restBox.value;
       const announceBox = document.getElementById('setup-announce');
       if (announceBox) body.announce = announceBox.checked;
       const rbBox = document.getElementById('setup-rb');

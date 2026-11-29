@@ -48,6 +48,57 @@ SLOT_S = 10
 CYCLE_S = SLOT_S * len(BEACONS)          # three minutes, starting on the hour
 
 
+# --------------------------------------------------------------------------
+# coming up by itself: which pages it may cover
+# --------------------------------------------------------------------------
+#
+# On the unit's own screen the clock comes up over the page after a quiet
+# spell (REST_MINUTES, the operator's to change) and goes at a touch. It is
+# laid over the page in a frame rather than navigated to, so the page under
+# it is exactly as it was - its scroll, its half-typed box, its slider.
+#
+# It never comes up by itself over a page where stillness is the work:
+# somebody ten minutes into one question of a mock exam, a net or a party
+# table waiting on a round, a CW contact, the log at a park, a book being
+# read. A page is covered only when it is named in COVERS; one named in
+# NEVER, or in neither, is left alone. The test holds every page route to
+# being in one list or the other, so a new page has to be put somewhere.
+# Opening the clock by hand - the clocks in the top bar - works on any page:
+# the person asked.
+
+REST_MINUTES = 10
+REST_CHOICES = (0, 5, 10, 15, 30, 60)          # 0 is off
+
+COVERS = ("/", "/activations", "/bandplan", "/eme", "/lab", "/tools", "/out", "/propagation",
+          "/prints", "/prints/", "/progress/", "/browse/", "/library", "/papers/")
+NEVER = ("/exam/", "/study/", "/net", "/net/", "/board", "/party", "/party/", "/j/", "/lounge", "/cw",
+         "/logbook", "/library/read/", "/away", "/who", "/clock")
+
+
+def named(path, entries):
+    """Whether `path` is one of `entries`: an entry ending in a slash names
+    the pages under it, any other names the page itself."""
+    path = path or "/"
+    return any(path.startswith(e) if e.endswith("/") and e != "/" else path == e for e in entries)
+
+
+def may_cover(path):
+    """Whether the clock may come up by itself over the page at `path`.
+    NEVER wins over COVERS, so "/library" can be covered and a book being
+    read under "/library/read/" cannot."""
+    return named(path, COVERS) and not named(path, NEVER)
+
+
+def rest_minutes(settings):
+    """The quiet spell before the clock comes up, in minutes; 0 is never.
+    Absent means the default. A test may store a fraction, to see it happen."""
+    value = (settings or {}).get("rest_minutes", REST_MINUTES)
+    try:
+        return max(0.0, float(value))
+    except (TypeError, ValueError):
+        return float(REST_MINUTES)
+
+
 def beacons_at(when=None):
     """Which beacon is on each of the five frequencies at `when`, and how
     many seconds it has left: [{"khz", "call", "where", "left"}, ...].

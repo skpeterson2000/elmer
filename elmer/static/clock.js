@@ -370,8 +370,15 @@ setInterval(loadClock, 60 * 1000);
 setInterval(loadBands, 15 * 60 * 1000);
 window.addEventListener('resize', layout);
 
-/* A touch, a key or a click goes back to where the operator was. */
-function leave() { if (history.length > 1) history.back(); else location.href = '/'; }
+/* A touch, a key or a click goes back to where the operator was. Laid over
+   a page (elmer.js, StationClock), that is the page underneath, untouched;
+   opened as a page of its own, it is the one before it. */
+const OVER = new URLSearchParams(location.search).has('over') && window.parent !== window;
+function leave() {
+  if (OVER) window.parent.postMessage({elmer: 'clock-leave'}, location.origin);
+  else if (history.length > 1) history.back();
+  else location.href = '/';
+}
 document.addEventListener('pointerdown', leave);
 document.addEventListener('keydown', leave);
 setTimeout(() => { document.getElementById('ck-hint').hidden = true; }, 15000);

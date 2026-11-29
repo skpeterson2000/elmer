@@ -12,7 +12,7 @@
 {% else %}<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>📻</text></svg>">
 {% endif %}
 </head>
-<body{% if kiosk_token %} data-kiosk="1"{% endif %}{% if own_window %} data-window="1"{% endif %}>
+<body{% if kiosk_token %} data-kiosk="1"{% endif %}{% if own_window %} data-window="1"{% endif %}{% if rest_minutes %} data-rest="{{ rest_minutes }}"{% endif %}>
 {# The corner is wider when there is an Exit button in it, and only a kiosk
    has one - so the room the bar sets aside knows which it is. #}
 <header class="topbar{% if kiosk_token %} has-exit{% endif %}">
@@ -272,6 +272,20 @@
     </label>
     <p class="tiny muted">The Local clock in the bar, as 14:05 rather than 2:05 PM.
       Zulu is always 24-hour, as a log is kept.</p>
+
+    {% set rest = profile.settings.get('rest_minutes', 10) %}
+    <label class="setup-label" for="setup-rest">Station clock on this unit&rsquo;s own screen</label>
+    <select id="setup-rest">
+      {% for m in (0, 5, 10, 15, 30, 60) %}
+      <option value="{{ m }}" {% if rest == m %}selected{% endif %}>{{ 'Only when I open it' if m == 0 else 'After ' ~ m ~ ' quiet minutes' }}</option>
+      {% endfor %}
+    </select>
+    <p class="tiny muted">The time, the map, the bands and the sky, for a screen
+      nobody is at. It comes up over the page after the quiet spell &mdash; never
+      over an exam, a drill, a net, a party table, CW, the log or a book &mdash;
+      and goes at a touch, leaving the page as it was. Click the clocks in the
+      bar to open it any time. Only on the screen the unit runs on; a phone or
+      a laptop browsing in opens it from the clocks.</p>
 
     <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
       <input type="checkbox" id="setup-commercial" {% if profile.settings.commercial %}checked{% endif %}>

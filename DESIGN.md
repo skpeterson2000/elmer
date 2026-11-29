@@ -3186,10 +3186,39 @@ network sees instead. Under the bands, the forecast's own record: its mean
 MUF error six hours ahead with the count of readings, from the unit's
 ledger, or that there are not yet 24 readings to say.
 
-Still to come, in the plan's order: the kiosk switching to it after a
-quiet spell (and never over an exam, a net, a party table, a CW contact or
-the log), the drift against burn-in and the dimming at night, a measured
-hour on a Pi 4 and a Pi 5, and the new sources one at a time.
+**It comes up by itself, over the page rather than instead of it.** On the
+unit's own screen - the kiosk, a loopback request - a page carries the
+operator's quiet minutes (`body data-rest`, ten unless changed, and the
+setting's choices are 0, 5, 10, 15, 30 and 60, 0 meaning only when asked).
+After that long with no pointer, key, wheel or scroll, elmer.js asks
+`/api/clock/rest` whether the unit is busy with something the page cannot
+see - a game at a table, a net, a CW contact - and if not, lays `/clock` over
+the page in a full-screen frame. A touch on it posts back to the page,
+which takes the frame away. Navigating to the clock and back would have
+been simpler and would have lost the page: a reload forgets its scroll, a
+half-typed box, a slider's place. Covered, the page is exactly as it was.
+The question is fresh, not the few-second cache, because it is asked once,
+just before covering, and a game that started a moment ago should stop it;
+and it is a GET, so asking is not itself activity.
+
+**Which pages it may cover** is a list, not a guess (`shackclock.COVERS`
+and `NEVER`): never the mock exam, a study drill, the net or its boards, a
+party table or a join, the Lounge, CW, the log, a book being read. Someone
+ten minutes into one exam question, or a table waiting on a round, is still
+there. A page in neither list is left alone, and the test fails until every
+page route is in one of them, so a new page is put somewhere on purpose.
+
+**By hand, anywhere.** A click on the two clocks in the top bar opens it
+over any page, the exam included: the person asked. On a phone the bar has
+room for one clock and a tap still turns it to local time for a moment, as
+it always did; a phone or a laptop browsing in never gets the clock by
+itself, since a phone has its own idea of sleep.
+
+Still to come, in the plan's order: the drift against burn-in and the
+dimming at night, a measured hour on a Pi 4 and a Pi 5, the new sources one
+at a time, and - if the clock becomes the screen a licensed operator lives
+on, as Scott expects - starting the kiosk on it and letting the operator
+order its panels.
 
 ### Lab
 

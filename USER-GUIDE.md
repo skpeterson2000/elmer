@@ -604,7 +604,9 @@ The moon, from a clock and a place, nothing fetched. Where the moon is from your
 
 ## The station clock
 
-A screen with nobody at it, showing the shack at a glance and readable from across the room. Open it with **Station clock** on the Propagation page; a touch, a key or a click anywhere goes back to where you were.
+A screen with nobody at it, showing the shack at a glance and readable from across the room. Click the two clocks in the top bar to open it on any page, or **Station clock** on the Propagation page; a touch, a key or a click anywhere goes back to where you were, and the page underneath is exactly as you left it - it was covered, not closed.
+
+**By itself.** On the unit's own screen - the kiosk on a Pi - it comes up after ten quiet minutes. It never comes up by itself over a page where sitting still is the work: the mock exam, a study drill, net control and the boards, a party table, CW, the log or a book being read. Nor while the unit is busy with something you cannot see from that page, such as a game at a table. Change the ten minutes, or set it to come only when you open it, under **Station clock on this unit's own screen** in your station settings (the gear). A phone or laptop browsing in never gets it by itself; on a phone, the top bar has room for one clock, and a tap still shows local time for a moment.
 
 It fits whatever screen it is on - a seven-inch Pi display, a laptop, a television - and has no sizes to choose. What does not fit is left out whole, never shrunk: the bands and the sky are always there, then the sun and the moon, the parks on the air, the beacons and the log, in that order. On a wide screen the beacons and the log sit under the map; on a tall one everything is in one column.
 

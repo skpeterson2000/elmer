@@ -213,7 +213,14 @@ it, and anything that writes to the operator's records.
    always there, panels are dropped whole and in rank; every figure has an
    age; the bands panel shows the forecast's sample size; the page makes no
    request that is not to the unit itself.
-2. **The idle switch.** The kiosk goes to the page after the set time and
+2. **The idle switch** - **done 2026-11-29**, `tests/test_station_clock_rest.py`.
+   Scott chose ten minutes, or opened by hand. Settled while building it:
+   the clock is laid over the page in a frame rather than navigated to, so
+   the page is exactly as it was; the pages it may cover are a list, and the
+   test holds every page route to being in it or in the never-list; the
+   clocks in the top bar open it by hand on any page (a phone keeps its tap
+   for local time); the setting is per account, its choices 0, 5, 10, 15,
+   30 and 60 minutes. The kiosk goes to the page after the set time and
    back on a touch. Test: it comes up on an idle page, and never on a mock
    exam, a net, a party table, the CW contact or the log, at any timer;
    the page it returns to is the one it left; its polling does not make
@@ -221,9 +228,15 @@ it, and anything that writes to the operator's records.
 3. **Burn-in and night.** Test: the layout's offset changes over a
    simulated hour and stays inside the screen; the night colors come on and
    off at the set hours.
-4. **The Pi measurement.** Before the screen saver is switched on by
-   default anywhere: an hour on a Pi 4 and a Pi 5, written into DESIGN.md.
+4. **The Pi measurement.** An hour on a Pi 4 and a Pi 5, written into
+   DESIGN.md. This was to come before the screen saver was on by default
+   anywhere; Scott chose ten minutes by default at step 2, so it now checks
+   a default already in place, and the default changes if it fails.
 5. **The new sources**, one commit each, in the order Scott picks, each
    with its line under *What leaves a unit*, its switch, a test with the
    fetch stubbed, and a fetch that fails ending in the last reading and a
    line in the log.
+6. **If it becomes the main screen** (Scott, 2026-11-29: it may be the one
+   many use once licensed): a choice to start the kiosk on the clock rather
+   than the dashboard, and the operator ordering its panels. Offered, not
+   started.

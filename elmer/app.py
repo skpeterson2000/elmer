@@ -424,6 +424,36 @@ def _kiosk():
             "own_window": bool(app.config.get("WINDOW"))}
 
 
+@app.context_processor
+def _rest():
+    """How many quiet minutes before the station clock comes up over this
+    page by itself: on the unit's own screen only, over the pages it may
+    cover (shackclock.may_cover), the operator's setting; 0 everywhere else.
+    A phone browsing in never gets it - the clock is for the screen on the
+    shelf, and a phone has its own idea of sleep."""
+    if not app.config["KIOSK"] or not _is_local(request.remote_addr) \
+            or not shackclock.may_cover(request.path):
+        return {"rest_minutes": 0}
+    try:
+        settings = db.get_profile(conn())["settings"]
+    except Exception:                              # never at the page's expense
+        log.exception("station clock: the rest setting")
+        return {"rest_minutes": 0}
+    return {"rest_minutes": shackclock.rest_minutes(settings)}
+
+
+@app.route("/api/clock/rest")
+def api_clock_rest():
+    """Asked by a page just before the station clock covers it: is the unit
+    busy with something that is not this page - a game at a table, a net
+    another table is playing? Then the clock waits. A GET, so the asking is
+    not itself activity."""
+    from . import activity
+    # Fresh, not the few-second cache: it is asked once, just before a page
+    # is covered, and a game that started a moment ago should stop it.
+    return jsonify({"busy": activity.busy(fresh=True)})
+
+
 @app.route("/api/window", methods=["GET", "POST"])
 def api_window():
     """How the window of ELMER's own opens: where it was left, maximized,
@@ -10174,6 +10204,16 @@ def api_settings():
     if "clock24" in body:
         # The Local clock in the bar in 24-hour time; Zulu always is.
         settings["clock24"] = bool(body["clock24"])
+    if "rest_minutes" in body:
+        # How long the unit's own screen sits quiet before the station clock
+        # comes up over it; 0 is never. One of the choices the form offers.
+        try:
+            minutes = int(body["rest_minutes"])
+        except (TypeError, ValueError):
+            abort(400, "rest_minutes is a whole number of minutes")
+        if minutes not in shackclock.REST_CHOICES:
+            abort(400, "rest_minutes is one of " + ", ".join(str(m) for m in shackclock.REST_CHOICES))
+        settings["rest_minutes"] = minutes
     if "announce" in body:
         # Whether the unit says its own name in code when it opens. Absent
         # means yes; a station that wants quiet says so once and is quiet.

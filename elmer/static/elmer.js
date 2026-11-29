@@ -924,6 +924,63 @@ window.addEventListener('pageshow', e => {
   goingTab = null;
 });
 
+/* The station clock (shackclock.py, /clock) laid over the page in a frame,
+   rather than navigated to, so the page under it is exactly as it was -
+   its scroll, its half-typed box, its slider - when a touch takes it away.
+
+   It comes up by itself only on the unit's own screen, over a page that may
+   be covered (body data-rest, the operator's quiet minutes; the server
+   leaves it off everywhere else), and only when the unit is not busy with
+   something this page cannot see - a game at a table, a net. The clocks in
+   the bar open it by hand on any page: the person asked. */
+const StationClock = (() => {
+  let frame = null, last = Date.now();
+  const leaveOnKey = () => close();
+  function open() {
+    if (frame) return;
+    frame = document.createElement('iframe');
+    frame.id = 'station-clock';
+    frame.title = 'Station clock';
+    frame.src = '/clock?over=1';
+    frame.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;border:0;' +
+                          'z-index:2147483000;background:#06090d';
+    document.body.appendChild(frame);
+    // A key goes to this page, not the frame, until the frame is touched.
+    window.addEventListener('keydown', leaveOnKey, true);
+  }
+  function close() {
+    if (!frame) return;
+    window.removeEventListener('keydown', leaveOnKey, true);
+    frame.remove();
+    frame = null;
+    last = Date.now();
+  }
+  window.addEventListener('message', e => {
+    if (e.origin === location.origin && e.data && e.data.elmer === 'clock-leave') close();
+  });
+  const rest = parseFloat(document.body.dataset.rest || '0');
+  if (rest > 0) {
+    const quiet = rest * 60000;
+    const poke = () => { last = Date.now(); };
+    ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(ev =>
+      window.addEventListener(ev, poke, {passive: true, capture: true}));
+    setInterval(async () => {
+      if (frame || document.hidden || Date.now() - last < quiet) return;
+      try {
+        const d = await (await fetch('/api/clock/rest')).json();
+        // Busy elsewhere: wait a whole quiet spell again rather than asking
+        // every few seconds.
+        if (d.busy) { last = Date.now(); return; }
+      } catch (e) {
+        return;
+      }
+      open();
+    }, Math.min(30000, Math.max(1000, quiet / 4)));
+  }
+  return {open: open, close: close, isOpen: () => !!frame};
+})();
+window.StationClock = StationClock;
+
 /* Local and Zulu in the bar (base.html). Ticked on the second rather than
    every thousand milliseconds from whenever the page loaded, so the two
    clocks change together and on time. Zulu is 24-hour with its Z, as a log
@@ -961,20 +1018,26 @@ window.addEventListener('pageshow', e => {
   tick();
   /* A phone shows one clock (elmer.css). A tap turns it to local for
      LOCAL_GLANCE_MS and back; a second tap turns it back at once. Every page
-     starts on Zulu. */
+     starts on Zulu. On a wider screen both clocks are already there, and a
+     click on them opens the station clock instead. */
   const box = document.getElementById('clocks');
   const LOCAL_GLANCE_MS = 10000;
+  const phone = () => window.matchMedia('(max-width: 640px)').matches;
   let back = null;
   if (box) {
     box.setAttribute('role', 'button');
     box.setAttribute('tabindex', '0');
-    box.setAttribute('aria-label', 'show local time for a moment');
+    const label = () => box.setAttribute('aria-label', phone() ? 'show local time for a moment'
+                                                              : 'open the station clock');
+    label();
+    window.addEventListener('resize', label);
     const flip = () => {
       clearTimeout(back);
       const on = box.classList.toggle('show-local');
       if (on) back = setTimeout(() => box.classList.remove('show-local'), LOCAL_GLANCE_MS);
     };
-    box.addEventListener('click', flip);
-    box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+    const press = () => (phone() ? flip() : StationClock.open());
+    box.addEventListener('click', press);
+    box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } });
   }
 })();

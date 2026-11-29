@@ -111,7 +111,7 @@ p { margin: 0 0 .8rem; }
 /* Local and Zulu, labelled the way the rank is, the digits in the mono face
    so they do not shuffle as they tick. Zulu in amber: it is the one a log is
    written in. */
-.clocks { display: flex; gap: 1.75rem; margin-right: .75rem; }
+.clocks { display: flex; gap: 1.75rem; margin-right: .75rem; cursor: pointer; }
 .clock-cell { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; }
 .clock-lab {
   font: .66rem var(--mono); letter-spacing: .12em; text-transform: uppercase;
