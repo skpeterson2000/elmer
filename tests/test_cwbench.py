@@ -17,6 +17,9 @@ hand with their scores worked out first.
   with a decode printed a known time after each character.
 - Wilson's interval and the 10% crossing match figures worked by hand, and
   the bootstrap repeats exactly for a seed.
+- FLDigi hears eight seconds of the trial's own noise before it, because
+  from silence it prints junk while it settles, and what it prints in
+  those seconds is not scored.
 """
 import math
 import sys
@@ -167,6 +170,21 @@ def main():
     check("a copy on another port gets a sound card of its own, so several can run side by side",
           (cwbench.FLDigi(workdir=home / "a").SINK, cwbench.FLDigi(port=7412, workdir=home / "b").SINK),
           ("elmer-bench", "elmer-bench-7412"))
+
+    print("\n-- FLDigi hears noise before a trial, as from a radio --")
+    t = cwsignal.trial(7, snr_db=0.0, text="park")
+    padded = cwbench.settled(t["samples"], t["rate"], 8.0)
+    check("eight seconds go in front of the trial", len(padded) - len(t["samples"]), 8 * t["rate"])
+    check("  and the trial follows them unchanged", bool((padded[8 * t["rate"]:] == t["samples"]).all()), True)
+    first_mark = t["marks"][0][0]
+    check("  the noise is the trial's own, from before its first mark",
+          bool(set(padded[:8 * t["rate"]].tolist()) <= set(t["samples"][:first_mark].tolist())), True)
+    check("  and as strong",
+          round(float((padded[:8 * t["rate"]] ** 2).mean() / (t["samples"][:first_mark] ** 2).mean()), 1), 1.0)
+    check("what is printed while FLDigi settles is not scored; the rest is timed from the trial's start",
+          cwbench.after_settling([(1.2, "E"), (4.4, "E "), (9.5, "K"), (10.0, "E4I")], 8.0),
+          [(1.5, "K"), (2.0, "E4I")])
+    check("  FLDigi settles before every trial", cwbench.FLDigi.SETTLE_S, 8.0)
 
     print("\n" + ("ALL PASS" if not FAILS else f"FAILURES: {FAILS}"))
     return 1 if FAILS else 0

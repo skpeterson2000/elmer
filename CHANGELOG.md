@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-29
 
+- The CW decoder's bench plays FLDigi eight seconds of each trial's own noise before the trial, as a radio would, because from silence FLDigi prints junk while it settles and the junk had been counted against it. Contacts and park exchanges are in the plan: on a steady signal FLDigi reaches 10% errors at -4.8 dB on contacts and -2.9 dB on park exchanges, and loses the first letter of an over, usually a callsign's; the baseline's clean first letter is hindsight a live decoder does not have, and ELMER's should hold an over's first word until it knows the level and speed.
 - The CW decoder's plan has FLDigi's squelch measured at 50 Hz: at 10 it keeps nearly all the noise off the screen, 6 characters in two minutes against 145, and still reaches 10% errors at -5.4 dB; at the operator's 30 it gives up 8 dB for no less noise. 50 Hz with squelch at 10 is FLDigi at its best, the pair ELMER's decoder has to beat.
 - FLDigi at its best is in the CW decoder's plan, measured over twenty-two settings: at 50 Hz it reaches 10% errors at -5.4 dB on a channel with no fading, the figure ELMER's decoder has to beat, and on a fading channel no setting it has gets it under about 30% errors, even at +30 dB.
 - The splash's test reads "not before the hold" from the browser's launch and "not after" from the splash's first request, so neither a slow Chromium start nor a slow first request on a CI runner can fail a splash that left on time.

@@ -442,15 +442,68 @@ test does).
    - The crossing between 10 and 15 is drawn from points 4 dB apart, so
      the knee is located to a level or two, not exactly. The counts from
      noise at 10 and above are a handful of characters each, too few to
-     rank those levels against each other.
+     rank those levels against each other, and they turned out to be
+     mostly FLDigi starting up (below): on noise it has settled in, squelch
+     at 10 printed one character in two minutes.
    - On fading the squelch up to 30 changes nothing: the floor is the
      same 0.35 and 0.27 at +30. Only 45 shuts a faded signal out at +8.
    - The noise is the bench's white noise. Static crashes and other
      stations would open a squelch more often than this; the bench can
      make both, but `tools/cwbench.py` does not run them yet.
 
-   Not yet measured: contacts and park exchanges as text, hand and bug
-   fists, static crashes and a second station, and the charts. The
+   **FLDigi settles before every trial (2026-11-29).** Each trial began
+   from silence, and FLDigi, played in from silence, prints a run of E's
+   for about four and a half seconds while it settles - on a radio the
+   noise never stops, so that was the bench's doing. The junk counted
+   against it, and it pulled FLDigi's speed tracker off the over that
+   followed. Each trial now goes in after eight seconds of its own noise,
+   and what FLDigi prints in them is not scored. On groups at 50 Hz with
+   squelch at 10 the crossing barely moved (-5.5 dB against -5.4), so the
+   tables above stand; what moved is the count from noise, from 3 a
+   minute to one character in two minutes, and the short overs below.
+
+   **Contacts and park exchanges (2026-11-29).** The baseline against
+   FLDigi at its best (50 Hz, squelch at 10), on the same eight trials a
+   point, keyer at 20 WPM, and park exchanges at 26 too; the flat channel
+   -8 to +8 dB, the fading channels 0 to +30.
+
+   | Text | Baseline: under 10% at | FLDigi: under 10% at | Calls right at +8, baseline / FLDigi | Calls invented at +8 |
+   | --- | --- | --- | --- | --- |
+   | contact, 20 WPM | +0.6 dB | -4.8 dB | 16/16 / 14/16 | 0 / 1 |
+   | park, 20 WPM | +0.9 dB | -2.9 dB | 13/13 / 11/13 | 0 / 3 |
+   | park, 26 WPM | +0.8 dB | -2.2 dB | 13/13 / 12/13 | 0 / 2 |
+
+   On fading neither gets under 10% by +30 dB. FLDigi's best is 0.12
+   to 0.14 on high-latitude disturbed (contacts right 6 of 16 calls at
+   +20, park 7 of 13) and about 0.24 on mid-latitude moderate (6 of 16,
+   6 of 13). The baseline prints more junk than there was text on every
+   fading channel.
+
+   - **FLDigi loses the first letter of an over.** Settled, it copies
+     every word after the first: AC9R comes out TC9R, AE7US as TE7US,
+     P2P as G2P, CQ as ÖQ, and at 26 WPM "AD8ZW TU" as "M X". Its
+     detector learns the signal's level and speed from the over itself,
+     and the first element after a quiet spell goes by before it has.
+     The first word of an over is usually a callsign - in a park
+     exchange it is the hunter's own - so this is where FLDigi's missed
+     calls on a steady signal come from.
+   - **The baseline's clean first letter is hindsight.** It takes its
+     threshold and its dot length from the whole recording, so it knows
+     the level before the first element arrives; a decoder fed live
+     cannot. Its 16 of 16 is not a win over FLDigi. It does say what a
+     live decoder could do with a little patience: hold an over's first
+     word until the level and speed are known, then print it, a second
+     late and right. ELMER's decoder should do that.
+   - On a steady signal FLDigi is 3 to 5.4 dB better than the baseline
+     where copy is hard, and park exchanges cost it more than contacts
+     (-2.9 against -4.8): an over is short, and the first word is a
+     bigger share of it. At 26 WPM it loses 0.7 dB more.
+   - The fields - report, name, QTH, park - come one or two to a point
+     in eight trials, too few to say anything about one kind against
+     another. They need runs of their own if the decision turns on them.
+
+   Not yet measured: hand and bug fists, static crashes and a second
+   station, and the charts. The
    harness read squelch back before FLDigi had applied it and recorded
    "on" for the runs set off; it now waits for FLDigi to report what it was told, and the three
    result files were corrected by hand with a note saying so.

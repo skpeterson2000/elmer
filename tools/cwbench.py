@@ -383,6 +383,12 @@ class FLDigi:
     taken away at the end, whatever happened."""
 
     SINK = "elmer-bench"
+    # A radio's noise never starts; a trial's does. Played in from silence,
+    # FLDigi prints a run of E's for about four and a half seconds while it
+    # settles, and that junk pulls its speed tracker off the over to come.
+    # So each trial goes in after SETTLE_S seconds of its own noise, and
+    # what FLDigi prints in those seconds is not scored.
+    SETTLE_S = 8.0
 
     def __init__(self, settings=None, squelch=None, port=7399, pitch=600, workdir=None, squelch_level=None):
         import tempfile
@@ -521,7 +527,12 @@ class FLDigi:
 
     def decode(self, samples, rate, tail_s=2.0, poll_s=0.05):
         """Play a trial into FLDigi in real time and collect what it prints,
-        with the time each piece appeared (seconds from the trial's start)."""
+        with the time each piece appeared (seconds from the trial's start).
+        The trial goes in after SETTLE_S seconds of its own noise."""
+        out = self._play(settled(samples, rate, self.SETTLE_S), rate, tail_s, poll_s)
+        return after_settling(out, self.SETTLE_S)
+
+    def _play(self, samples, rate, tail_s, poll_s):
         import subprocess
         import time
         from elmer import cwsignal
@@ -543,6 +554,24 @@ class FLDigi:
             if stop is not None and time.monotonic() >= stop:
                 break
         return out
+
+
+def settled(samples, rate, settle_s, quiet_s=0.9):
+    """The trial with `settle_s` seconds of its own noise in front: its
+    first `quiet_s` seconds, which come before its first mark (a trial has
+    a second of quiet either side), repeated."""
+    import numpy as np
+    n = int(round(settle_s * rate))
+    if n <= 0:
+        return samples
+    quiet = samples[:max(1, int(quiet_s * rate))]
+    return np.concatenate([np.tile(quiet, n // len(quiet) + 1)[:n], samples])
+
+
+def after_settling(pieces, settle_s):
+    """A timed decode with the settling seconds taken away: what was printed
+    in them dropped, and the rest timed from the trial's own start."""
+    return [(at - settle_s, text) for at, text in pieces if at >= settle_s]
 
 
 # --------------------------------------------------------------------------
