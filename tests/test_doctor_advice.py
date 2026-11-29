@@ -42,8 +42,8 @@ def main():
 
     print("\n-- what is here is reported with its version --")
     here = diagnostics.package_lines()
-    check("one line for each of flask, numpy, scipy and pyserial", [l.split()[0] for l in here],
-          ["flask", "numpy", "scipy", "pyserial"])
+    check("one line for each of flask, numpy, scipy, pyserial and sounddevice", [l.split()[0] for l in here],
+          ["flask", "numpy", "scipy", "pyserial", "sounddevice"])
     check("  none of them says missing on this machine", any("NOT INSTALLED" in l for l in here), False)
 
     real = host.WINDOWS
@@ -58,6 +58,15 @@ def main():
             check("  and no line says pip", [l for l in lines if "pip" in l.lower()], [])
     finally:
         host.WINDOWS = real
+
+    print("\n-- sounddevice without PortAudio is missing, and says which part --")
+
+    def no_portaudio(name):
+        if name == "sounddevice":
+            raise OSError("PortAudio library not found")
+        return __import__(name)
+    lines = diagnostics.package_lines(importer=no_portaudio)
+    check("  the sounddevice line says PortAudio", "PortAudio" in lines[-1] and "NOT INSTALLED" in lines[-1], True)
 
     print("\n-- only an ImportError counts as missing --")
 

@@ -83,8 +83,8 @@ none is machine-generated, and where none exists the program says so.
 
 ## Requirements
 
-Python 3.11 or later with Flask, Pillow, reportlab, numpy, scipy and pyserial
-(`requirements.txt`);
+Python 3.11 or later with Flask, Pillow, reportlab, numpy, scipy, pyserial and
+sounddevice (`requirements.txt`);
 `install.sh` fetches them with apt on Raspberry Pi OS and a virtual
 environment elsewhere, `install.ps1` on Windows. Optional, and named by the
 self-check when missing: poppler-utils to rebuild the pools or read PDFs on
@@ -237,7 +237,8 @@ with each stop's leg, its sunset, the bands from there at that hour, its
 weather once packed, and a warning where it runs past 0000 UTC; it prints
 for the vehicle, opens the log ready at each stop, and draws the reach map
 from the park. An open POTA activation can spot itself, shown first and
-sent on a second press.
+sent on a second press. Hovering a park or a station on the reach map
+gives the map's own score at that spot, for the switch and the panel as set.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.
 
 **What does not work yet.**

@@ -50,7 +50,11 @@ and scipy are there for the numerical work, and scipy is imported only
 inside the functions that use it. poppler-utils is
 wanted only to rebuild the pools or read PDFs on the library shelf, and the
 self-check says when it is missing. pyserial, to talk to a NanoVNA, is a
-default since 2026-10-01.
+default since 2026-10-01, and sounddevice, to hear the radio's audio for
+ELMER's own CW decoder, since 2026-11-28. sounddevice sits on the PortAudio
+library - apt's package brings it, the Windows wheel carries it - and is
+imported only inside the function that listens, so a unit without PortAudio
+still starts and the self-check says which part is missing.
 
 **License:** [PolyForm Noncommercial 1.0.0](LICENSE) — free for personal
 study, clubs, schools and other noncommercial use; not for commercial use;
@@ -1561,6 +1565,8 @@ Q-code bingo (`qbingo.py`) is a table game, people only, and for one table rathe
 The reach map is a forecast; spots are what is happening. Two kinds go on it, both drawn on a canvas of their own laid over the map, so a refresh every minute repaints dots and not the forecast under them. Each of the map's draws - flat or great circle - leaves `bpPlace` behind, the function that turns a place into that view's pixels, and the spot layer uses it, so the spots follow every pan, zoom and projection without knowing which is showing. Both kinds are the band's own color, as everything about a band is in ELMER, ringed dark and light to stand out of the cloud of the same color; the shape says which kind: a tree for a park, a dot for a station heard.
 
 **A tree opens its park.** Pressing one shows the park's card under the map, and it is the POTA / SOTA page's own card: it moved to `parkcard.js`, which both pages load, so the two pages cannot describe one park two ways. On the Band Plan the card names the spots where people set up rather than offering them as buttons, because the buttons set the POTA page's printed sheet and there is no sheet here. A press is a pointer that went down and came up within a few pixels on a tree; the end of a drag is not one, and a press on a tree is not counted toward the map's double-tap zoom. The card links out to POTA's own pages - the park's, and from a spot the activator's profile - as buttons that open beside ELMER rather than in place of it, since on a full-screen unit there may be no way back but the window's own close; a summit gets no POTA link. Spotting to POTA is not offered from this card. It was left unbuilt at first, as ELMER's first write to POTA, which publishes no terms for it; it is built now for the activator's own spot, from the log, on two presses with every field shown first (see *Spotting, and the zone*), and nowhere else. Reading the card asks the program for the park's record, which is what picking a park has always done, so it adds nothing to *What leaves a unit*.
+
+**The map's number at a spot.** Hovering a tree or a dot says what the map holds at that point: `reachAt`, the same cubic read of the grid the drawing uses, from the zoomed window's finer grid where it covers the spot. So it is whatever the map is - one way or the round trip, the panel's watts and emission, the hour shown - and the card says which. It is named as the map's score out of 100 with the guide's words for its bands (80 and over about as good as the model gets, 60 good, 35 fair, 20 poor, under that all but shut), never as a probability: nothing measured it, and ELMER puts a sample size beside anything that is measured. The round trip runs the panel's own power both ways, so a park on 10 W is rated as if it answered on the panel's figure. The spot's mode is not used to recompute it - that would be a fetch per hover - but where it differs from the panel's, the card says so and which mode to set; CW rated as SSB is about 14 dB short (3 dB in 500 Hz against 10 dB in 2.4 kHz). Nothing on 6 m and 2 m, where there is no forecast to read.
 
 **POTA** costs nothing new. `spotlog` already samples the activator feed every twenty minutes for the park records; it now keeps the latest batch whole, in memory, with each spot's position (the park's, as the feed gives it), band and expiry. A spot past its expiry is gone, and a batch over ninety minutes old is treated as none - a unit that lost its network an hour ago is not shown an hour-old sky as now. The sampler's failures are logged once and its recovery once, instead of on every twenty-minute try.
 
@@ -6144,7 +6150,7 @@ browser. Nothing is installed: the zip
 carries its own Python (the official embeddable one from python.org, signed
 by the Python Software Foundation, which is why Windows does not put up its
 "unrecognized app" screen the way it would for a home-made `.exe`), with
-Flask, Pillow, reportlab, numpy, scipy and pyserial already inside. No administrator
+Flask, Pillow, reportlab, numpy, scipy, pyserial and sounddevice already inside. No administrator
 rights, no execution policy, nothing to answer. It cannot update itself -
 there is no git in it - and the dashboard says so; to give it that, run
 `install.ps1` in the folder once, as below, and say yes when it offers git
@@ -6173,7 +6179,7 @@ channel PDF and the manuals on the shelf, and everything else works without
 it. `-Yes` answers for you, for a machine you are setting up in one go;
 `-NoInstall` only reports, for one somebody else looks after. Then it builds
 a virtual environment in `.venv` and puts Flask, Pillow, reportlab, numpy,
-scipy and pyserial in it.
+scipy, pyserial and sounddevice in it.
 `-Shortcut` adds a Start Menu entry. `-Serial`, which used to add pyserial,
 is still accepted and does nothing: pyserial comes with every install now.
 
@@ -6343,11 +6349,11 @@ of the deck like any other.
 
 ## Requirements
 
-Python 3.11 or later with Flask, Pillow, reportlab, numpy and scipy
+Python 3.11 or later with Flask, Pillow, reportlab, numpy, scipy, pyserial
+(to talk to a NanoVNA) and sounddevice (to hear the radio's audio)
 (`requirements.txt`).
 Optional: `pdftotext`, `pdftoppm` and `pdfimages` from poppler-utils, to
-rebuild the pools and read PDFs on the library shelf; pyserial, to talk to a
-NanoVNA; TowerWitch's own packages, only if it sits beside ELMER. All present
+rebuild the pools and read PDFs on the library shelf; TowerWitch's own packages, only if it sits beside ELMER. All present
 or one apt line away on Raspberry Pi OS; on Windows `install.ps1` fetches the
 Python side and offers what is missing, and the self-check names the rest.
 Serving needs no network; what reaches out is listed under *What leaves a

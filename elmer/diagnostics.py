@@ -1353,7 +1353,7 @@ def check_server(port):
 
 
 # The Python packages the self-check reports, in the order it reports them.
-PACKAGES = ("flask", "numpy", "scipy", "serial")
+PACKAGES = ("flask", "numpy", "scipy", "serial", "sounddevice")
 # What a package is called where somebody would look for it, when its import
 # name is not that: pyserial imports as "serial".
 PACKAGE_NAMES = {"serial": "pyserial"}
@@ -1381,6 +1381,14 @@ def package_lines(importer=__import__):
         except ImportError:
             lines.append(f"  {PACKAGE_NAMES.get(name, name):<11} NOT INSTALLED - run {install_step()} "
                          f"and it puts it back")
+        except OSError as exc:
+            # sounddevice is a thin layer over the PortAudio library, and
+            # says so with an OSError when the package is here and the
+            # library under it is not.
+            if name != "sounddevice":
+                raise
+            lines.append(f"  {name:<11} NOT INSTALLED - the PortAudio library under it is missing "
+                         f"({exc}); run {install_step()} and it puts it back")
     return lines
 
 

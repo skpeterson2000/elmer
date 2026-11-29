@@ -1999,17 +1999,43 @@ function bpSpotsDraw() {
   ctx.globalAlpha = 1;
 }
 
+/* What the map says at a station's own spot: the same number the color and
+   the lines there are drawn from, in the way the switch is set (one way, or
+   the round trip), for the power and the mode on the panel. It is the
+   model's score, not a chance anybody measured, and the line says whose
+   number it is. The zoomed window's finer grid is read where it covers the
+   spot, as the drawing does. Nothing on the bands that have spots alone. */
+function bpSpotReach(s) {
+  const d = bpReachFor;
+  if (!d || d.spots_only || !d.cells || !isFinite(s.lat) || !isFinite(s.lon)) return '';
+  const fine = bpView.refined && bpView.refined.band === bpView.band ? bpView.refined : null;
+  const v = Math.round((fine && inWindow(fine, s.lat, s.lon)) ? reachAt(fine, s.lat, s.lon) : reachAt(d, s.lat, s.lon));
+  const words = v >= 80 ? 'about as good as the model gets' : v >= 60 ? 'good' : v >= 35 ? 'fair'
+    : v >= 20 ? 'poor' : 'all but shut';
+  const how = bpReachMode() === 'round' ? 'the round trip' : 'one way';
+  const emission = EMISSIONS[d.emission] || 'SSB';
+  let line = 'The map there, ' + how + ', at ' + (d.watts || 0) + ' W of ' + emission + ': <b>' + v +
+    '</b> of 100, ' + words + '.';
+  /* A CW station rated as SSB is rated about 14 dB short; say so, rather
+     than leave a park on CW looking shut because the panel says SSB. */
+  const theirs = String(s.mode || '').toLowerCase();
+  if (EMISSIONS[theirs] && theirs !== d.emission) {
+    line += ' They are on ' + EMISSIONS[theirs] + '; set the map’s mode to ' + EMISSIONS[theirs] + ' to rate them as they are.';
+  }
+  return '<br><span class="tiny">' + line + '</span>';
+}
+
 function bpSpotTipHTML(h) {
   const s = h.s, freq = s.mhz ? s.mhz.toFixed(3) + ' MHz' : '', ago = spotAgoText(h.age);
   if (h.kind === 'pota') {
     return '<b>' + escapeHTML(s.call) + '</b> is on the air from <b>' + escapeHTML(s.ref) + '</b>' +
       (s.name ? ' &mdash; ' + escapeHTML(s.name) : '') + '<br>' + escapeHTML([freq, s.mode].filter(Boolean).join(' ')) +
-      ', spotted ' + ago + '. A park on the air is a contact waiting: give them a call.' +
+      ', spotted ' + ago + '. A park on the air is a contact waiting: give them a call.' + bpSpotReach(s) +
       '<br><span class="tiny muted">Press the tree for the park’s card.</span>';
   }
   return '<b>' + escapeHTML(s.call) + '</b> (' + escapeHTML(s.grid) + ') heard here at ' +
     (s.snr > 0 ? '+' : '') + s.snr + ' dB' + (freq ? ' on ' + escapeHTML(freq) : '') + (s.mode ? ' ' + escapeHTML(s.mode) : '') +
-    ', ' + ago + '.';
+    ', ' + ago + '.' + bpSpotReach(s);
 }
 
 /* The spot nearest a point on the screen, within a fingertip of it, or null.

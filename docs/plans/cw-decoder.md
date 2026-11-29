@@ -1,0 +1,273 @@
+# ELMER's own CW decoder, and the bench that measures it: a plan
+
+A plan for review, written 2026-11-28, before any code. It is here rather
+than in DESIGN.md because DESIGN.md describes what ELMER *is*, and this
+describes what it might become. Each phase folds into DESIGN.md as it lands.
+
+The aim is a contact on the air in CW that somebody still learning can take
+part in: the other station's code decoded and shown in a way they can
+follow, as it happens. FLDigi decodes CW, and decodes everything else as
+well; ELMER can try to be better at the one mode. Whether it is better is a
+measurement, not a claim, so the first thing built is the bench that does
+the measuring.
+
+## Decisions (Scott, 2026-11-28)
+
+- **ELMER decodes CW itself.** It does not drive FLDigi and does not need
+  it. FLDigi stays the program for every other digital mode, and is one of
+  the two decoders the bench compares.
+- **sounddevice is a dependency** (added to requirements, both installers,
+  the Windows zip and the self-check on the same day), for the receiver's
+  audio. It sits on PortAudio and is imported only inside the function that
+  listens.
+- **Radio control goes through flrig**, by its XML-RPC interface, when ELMER
+  needs to read or set the frequency or to transmit. ELMER never opens the
+  radio's serial port itself: one port has one owner, and flrig is it.
+- **The bench comes first.** No decoder code is kept that the bench has not
+  measured.
+
+---
+
+## 1. The question the bench answers
+
+"Better than FLDigi" has three parts, and they are measured apart because
+they have different causes and different fixes:
+
+1. **The signal stage.** Given audio, how many characters does each decoder
+   get right, against how strong the signal is, how it fades, and what else
+   is on the frequency? This is filtering, detection and timing. Measured on
+   text with no structure to lean on (random letter groups), so that knowing
+   what is likely cannot hide a weak front end.
+2. **What ELMER knows.** On real traffic, how often is the callsign right,
+   whole? The report, the name, the park? Here ELMER can use what FLDigi
+   cannot: the FCC's callsigns, the spots on this frequency, the log, and
+   the order a contact goes in. Measured on realistic contacts.
+3. **What it invents.** How much text each decoder prints when there is no
+   signal at all, or when the signal is below anything copyable. A decoder
+   that guesses confidently is worse than useless to somebody learning,
+   because they believe it. Measured on noise alone and on signals too weak
+   to copy.
+
+The third is a requirement, not a statistic: ELMER's decoder must print
+less from nothing than FLDigi does, whatever it gains elsewhere.
+
+## 2. What the bench generates
+
+Everything is synthesized, so the right answer is known exactly. A trial is
+a text, a fist, a channel and a noise level; the bench writes the audio,
+hands it to each decoder, and scores what comes back.
+
+**The text.** Three kinds, each scored separately:
+
+- *Letter groups*: five random characters from the full alphabet, figures
+  and the common prosigns. The signal stage alone.
+- *Contacts*: whole exchanges built from the QSO module's grammar
+  (`qso.py`, `cw.QSO_TEMPLATES`): a CQ, an answer, reports, names, QTHs, 73.
+  The calls are drawn the way `cw._callsign` draws them, and also from the
+  FCC's own callsign list where a unit holds it, so a real call is a real
+  call.
+- *POTA exchanges*: "CQ POTA DE K1ABC K", "K1ABC 5NN MN", "TU 73 EE",
+  park-to-park references. The short, fast, repetitive traffic a hunter
+  actually copies.
+
+**The fist.** Element timings in ELMER's own form, `[["m", ms], ["s",
+ms], ...]`, which is what `sked.keyed()` writes and what the CW page records
+from a real key, so anything ELMER has ever timed can be played to the
+bench:
+
+- *Keyer*: machine timing from `cw.timing()`, PARIS, with Farnsworth spacing
+  where asked.
+- *Hand*: each element and gap stretched by a random factor (log-normal,
+  spread set per trial), the dash-to-dot ratio drawn between about 2.5 and
+  4, word gaps that wander, and a slow drift in speed across an over.
+- *Bug*: dots machine-even, dashes and gaps by hand - the semi-automatic
+  key's signature.
+
+Speeds from 10 to 35 WPM.
+
+**The tone.** A sine at a chosen pitch (default 600 Hz), keyed with
+raised-cosine edges of about 5 ms, as a transmitter's keying shaping does -
+a hard-edged tone has clicks that no real signal has, and a decoder can
+lean on them.
+
+**The channel.**
+
+- *Flat*: the tone as sent.
+- *Fading*: the Watterson two-path model that ITU-R F.1487 standardizes for
+  testing HF modems - two Rayleigh-faded paths with a delay between them and
+  a Doppler spread on each. The bench uses that recommendation's named
+  conditions (quiet, moderate and disturbed, at low, middle and high
+  latitudes), with the delay and spread copied from the recommendation's
+  own table, and the edition cited. Fading is where hard-decision decoders
+  lose most, so it is where the comparison matters most.
+- *Drift*: the tone's pitch walking a few hertz over a minute, as an
+  unstable rig's does.
+
+**What else is on the frequency.**
+
+- *Noise*: white Gaussian noise. The signal-to-noise ratio is stated in a
+  2500 Hz bandwidth, the convention WSJT-X uses, so ELMER's figures can be
+  read beside the numbers operators already know. Each figure also gives
+  the ratio in the decoder's own bandwidth, so nobody mistakes a
+  bandwidth's advantage for a decoder's.
+- *QRM*: one to three other CW signals at offsets of 50 to 500 Hz, at their
+  own speeds and strengths, sending their own text.
+- *QRN*: impulse noise, short bursts at random, as static crashes are.
+- *A carrier*: somebody tuning up, a steady tone near the signal.
+
+Audio is written at 8000 samples a second, the rate both decoders can take,
+mono, 16-bit.
+
+## 3. How each decoder is run
+
+**ELMER's** takes the samples directly, as a numpy array. No audio device,
+no sounddevice, no timing: the bench runs as fast as the machine allows,
+and a test can run it.
+
+**FLDigi's** is run the way an operator runs it, from audio, so it is
+measured as it is used. On Linux the bench makes a virtual audio cable (a
+PulseAudio or PipeWire null sink), points FLDigi's capture at the sink's
+monitor, plays each trial into the sink with sounddevice, and reads what
+FLDigi decoded over its XML-RPC interface (clearing the receive text before
+each trial). The bench records FLDigi's version and its CW settings with
+every result. FLDigi is measured twice, at its defaults and at the best
+settings found for each condition, so that ELMER is never compared with a
+handicapped FLDigi. If FLDigi is not installed the bench measures ELMER
+alone and says so.
+
+Before any of this, the bench measures nothing until it has proved itself:
+a clean tone at +20 dB through a flat channel, keyer fist, 20 WPM, must
+decode perfectly in both decoders. If it does not, the bench is wrong, not
+the decoder.
+
+## 4. What is scored
+
+For each trial, against the text that was sent:
+
+- **Character error rate**: edit distance between sent and decoded, over
+  the length sent. Insertions count, so printing extra text costs as much as
+  missing text.
+- **Callsigns right, whole**: of the calls sent, how many came back exactly.
+  A call with one letter wrong is a different station and counts as wrong.
+- **Fields right**: the report, the name, the QTH, the park reference.
+- **Text from nothing**: characters printed per minute on noise alone, and
+  on signals below 0 dB in the decoder's bandwidth.
+- **Delay**: how long after a character ends before it is printed. Somebody
+  copying along needs it within a word, not a sentence.
+- **Speed lock**: how long after a station starts, or changes speed, before
+  the decoder is reading it correctly.
+
+Every figure is reported with the number of trials behind it and a 95%
+interval (Wilson's, for the rates), as everything measured in ELMER is. The
+results are a table and a chart per channel: character error rate against
+signal-to-noise ratio, one line per decoder, and the ratio at which each
+crosses 10%. That crossing is the single number the comparison is quoted
+by.
+
+A run is seeded, so it can be repeated exactly, and its whole result is
+written to a file with the seed, the bench's version, the decoder versions
+and settings.
+
+## 5. The decoder, in outline
+
+Planned in detail once the bench exists and has measured FLDigi, because
+FLDigi's weak points decide what to build first. In outline:
+
+1. **Front end.** The passband split into narrow channels (a short-time
+   Fourier transform, numpy), the CW signals in it found as steady peaks,
+   each followed as its pitch drifts. Every signal in the passband decoded
+   at once, as a skimmer does, rather than the one under the cursor.
+2. **Detection.** For each signal, a filter matched to its keying speed,
+   a noise floor that tracks, and, instead of a yes-or-no for "tone on", a
+   probability that the tone is on, sample by sample.
+3. **Timing.** The marks and spaces read as dots, dashes and gaps by a
+   model that knows their usual proportions and lets them stretch, keeping
+   the alternatives open until a whole character, and then a whole word, is
+   in. The speed is estimated as it goes and allowed to wander.
+4. **What ELMER knows.** The word-level alternatives rescored against
+   what is likely: callsign structure, the FCC's callsigns, the calls
+   spotted on this frequency, the log, the abbreviations, and where in a
+   contact the exchange is. The page shows the best reading and marks every
+   character that came from context rather than from the signal, and the
+   log takes an inferred call only when the operator confirms it.
+
+Phases 1 to 3 are the signal stage, part 1 of the question; phase 4 is
+part 2. Each is measured on the bench before the next starts.
+
+## 6. What it costs on a Raspberry Pi
+
+Unknown until measured, and measured by the bench on a Pi before the
+decoder is offered on one. The decoder runs only while the on-air page has
+it running, never in the background, and while it runs the unit is busy in
+the activity.py sense, so background fetches wait. The audio comes from the
+machine the radio is plugged into; where that is not the machine ELMER runs
+on, the design for carrying it across is a later question, to be settled
+before the on-air page is built.
+
+## 7. Spin-off for the learner
+
+The bench's synthesizer is also practice material: copying through real
+fading, a second station alongside, static crashes, at the speed and with
+the fist of a real operator, with the right answer known. The CW page could
+offer "copy it as the band has it" once the synthesizer exists. Not part of
+this plan's work; noted because it falls out of it.
+
+## Scope
+
+In: the synthesizer, the channel and noise models, ELMER's decoder run
+directly, FLDigi run through a virtual audio cable on Linux, the scoring,
+the results file and its charts, a test that runs a small fixed bench and
+pins its numbers.
+
+Not in this plan: the on-air page, live capture from a radio, flrig,
+transmitting, and Windows for the FLDigi comparison (the comparison is a
+development tool; ELMER's own decoder must still run on Windows, and its
+test does).
+
+## Risks
+
+- **The synthetic band is not the real one.** A decoder tuned to the
+  bench can win there and lose on the air. Answer: real recordings, with
+  their text copied by a person, are added to the bench as they are made,
+  and scored the same way; and the fist models are checked against fists
+  the CW page has actually recorded.
+- **FLDigi measured unfairly.** Answer: its best settings as well as its
+  defaults, its version recorded, and the method written down so anybody
+  with FLDigi can repeat it.
+- **Context that invents a callsign.** Answer: part 3 of the question is a
+  requirement, every inferred character is marked, and the log never takes
+  an inferred call by itself.
+- **The Pi cannot keep up with a whole passband.** Answer: measured before
+  it is offered; one signal at a time is the fallback.
+
+## The questions
+
+1. Signal-to-noise in a 2500 Hz bandwidth as the headline convention, with
+   the decoder's own bandwidth beside it?
+2. FLDigi in the comparison through a virtual audio cable, at its defaults
+   and at its best settings?
+3. Letter groups to measure the signal stage on its own, apart from
+   contacts?
+4. What makes the decoder worth building past phase 1? A suggestion: on the
+   fading channels, ELMER's signal stage reaches 10% character error at
+   least 2 dB below FLDigi's best settings, and prints less from nothing. If
+   the bench shows FLDigi already at the limit, we stop and say so.
+
+## Order of work, with the tests for each
+
+1. **The synthesizer** (`elmer/cwsignal.py`): text to timings to keyed tone,
+   the fists, the channels, the noise, QRM and QRN. Test: a tone's measured
+   power and pitch, its keying edges, the signal-to-noise ratio measured back
+   from the samples within 0.2 dB, the fading paths' Doppler spread measured
+   from a long run, and the same seed giving the same samples.
+2. **The scoring** (`tools/cwbench.py`): edit distance, callsigns,
+   fields, text from nothing, the intervals. Test: hand-made decodes with
+   known scores.
+3. **A baseline decoder**: the simplest thing that works - one channel,
+   envelope, threshold, fixed timing - so the bench has something of
+   ELMER's to measure from the first day, and the proving trial (clean tone,
+   perfect copy) runs in a test.
+4. **FLDigi through the virtual cable**: the bench's harness, its result
+   file and charts. First run: FLDigi and the baseline across every
+   condition, written up here as the measured starting point.
+5. **The decision** on question 4, with those numbers in hand.

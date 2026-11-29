@@ -479,6 +479,9 @@ check_py reportlab python3-reportlab "reportlab>=3.6"
 check_py numpy python3-numpy "numpy>=1.24"
 check_py scipy python3-scipy "scipy>=1.10"
 check_py serial python3-serial "pyserial>=3.4"
+# The receiver's audio, for the CW decoder. apt's package brings PortAudio
+# with it; in a virtual environment PortAudio is the system's (libportaudio2).
+check_py sounddevice python3-sounddevice "sounddevice>=0.4"
 check_bin pdftotext poppler-utils "needed to build the question pools"
 check_bin pdftoppm poppler-utils "needed to build the question pools"
 check_bin pdfimages poppler-utils "needed to build the question pools"

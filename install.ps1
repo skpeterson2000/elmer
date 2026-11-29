@@ -154,6 +154,7 @@ if (Test-Path $portable) {
     $v = (& $vpy -c "import sys; print('%d.%d' % sys.version_info[:2])").Trim()
     Ok "portable copy - python $v and the packages are bundled with it"
     Ok "pyserial is bundled too - the Tools page can talk to a NanoVNA"
+    Ok "sounddevice is bundled too - ELMER can hear the radio's audio"
 } else {
 
 $py = Find-Python
@@ -193,7 +194,7 @@ if (Test-Path $vpy) {
 
 # --------------------------------------------------------------- packages
 Write-Host ""
-Write-Host "  Installing Flask, Pillow, reportlab, numpy and scipy into .venv ..."
+Write-Host "  Installing Flask, Pillow, reportlab, numpy, scipy, pyserial and sounddevice into .venv ..."
 & $vpy -m pip install --quiet --upgrade pip
 & $vpy -m pip install --quiet -r (Join-Path $root 'requirements.txt')
 if ($LASTEXITCODE -ne 0) { Bad "pip could not install the dependencies"; exit 1 }
@@ -216,6 +217,11 @@ if ($tw) {
 & $vpy -c "import serial" 2>$null
 if ($LASTEXITCODE -eq 0) { Ok "pyserial installed - the Tools page can talk to a NanoVNA" }
 else { Warn "pyserial would not install; the VNA panel will say so" }
+
+# sounddevice, for the CW decoder's audio: its Windows wheel carries PortAudio.
+& $vpy -c "import sounddevice" 2>$null
+if ($LASTEXITCODE -eq 0) { Ok "sounddevice installed - ELMER can hear the radio's audio" }
+else { Warn "sounddevice would not load; the CW decoder will say so" }
 
 }   # not portable
 

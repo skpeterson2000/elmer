@@ -74,6 +74,19 @@ JS = r"""
   const bad = card(bpSpotHits.find(h => h.s.grid === 'FN42'));
   out.injected = bad.querySelector('img') !== null;
   out.bad_text = bad.textContent.slice(0, 30);
+  // The map's own number at the spot: a world grid of 64 everywhere reads
+  // 64 at the park, in the way the switch is set, for the panel's power and mode.
+  out.bare = park.textContent.includes('The map there');
+  bpReachFor = {lat0: 87.5, lon0: -177.5, step: 5, rows: 36, cols: 72, cells: new Array(36 * 72).fill(64),
+                emission: 'ssb', watts: 100};
+  const radio = v => { document.querySelector('input[name="bp-reach-mode"][value="' + v + '"]').checked = true; };
+  const parkHit = bpSpotHits.find(h => h.kind === 'pota');
+  radio('oneway'); out.reach_oneway = card(parkHit).textContent;
+  radio('round'); out.reach_round = card(parkHit).textContent;
+  bpReachFor.emission = 'cw'; out.reach_same = card(parkHit).textContent;
+  bpReachFor.cells = new Array(36 * 72).fill(5); out.reach_shut = card(parkHit).textContent;
+  bpReachFor.spots_only = true; out.reach_spots_only = card(parkHit).textContent;
+  radio('oneway'); bpReachFor = {};
   // 6 m and 2 m: the forecast's controls put away, the reason said, and back again for HF
   const shown = id => { const el = document.getElementById(id); return el && getComputedStyle(el).display !== 'none'; };
   const title = () => document.querySelector('#bp-reach .panel-title').textContent.replace(/\s+/g, ' ').trim();
@@ -172,6 +185,15 @@ def main():
           ("K1ABC is on the air from US-1234" in got["park_card"], "give them a call" in got["park_card"]), (True, True))
     check("a callsign off the network is text, never markup", (got["injected"], got["bad_text"].startswith("<img")),
           (False, True))
+    check("no map, no number", got["bare"], False)
+    check("the map's number at the park, one way, for the panel's power and mode",
+          "The map there, one way, at 100 W of SSB: 64 of 100, good." in got["reach_oneway"], True)
+    check("  a park on CW rated as SSB says how to rate it as it is",
+          "They are on CW; set the map’s mode to CW" in got["reach_oneway"], True)
+    check("  the round trip when the switch says so", "The map there, the round trip," in got["reach_round"], True)
+    check("  the panel on the park's own mode: no note", "They are on" in got["reach_same"], False)
+    check("  a shut band said in words", "5 of 100, all but shut." in got["reach_shut"], True)
+    check("  6 m and 2 m have spots alone, and no number", "The map there" in got["reach_spots_only"], False)
 
     print("\n-- the POTA page points at the map --")
     check("before any sample, it says when the parks will show, and still points at the map",

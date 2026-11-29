@@ -48,8 +48,10 @@ jobs:
         if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
     # The library reads manuals with poppler, as --build reads the pools;
     # without it the library test skips and says so, which is not a test.
-    - name: Install poppler
-      run: sudo apt-get install -y --no-install-recommends poppler-utils
+    # PortAudio is what sounddevice loads; pip's Linux wheel does not carry
+    # it, and the self-check's test counts it missing without it.
+    - name: Install poppler and PortAudio
+      run: sudo apt-get install -y --no-install-recommends poppler-utils libportaudio2
     # Several tests load a page in a real browser, because a page's inline
     # script either runs or it does not and nothing short of a JavaScript
     # engine can say which (see tests/_browser.py). They fail - not skip -
