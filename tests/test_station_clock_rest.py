@@ -141,7 +141,11 @@ new Promise(async resolve => {
   const frame = document.getElementById('station-clock');
   let loaded = false, gone = false, barHidden = null;
   if (frame) {
-    loaded = !!(await until(() => frame.contentDocument && frame.contentDocument.getElementById('ck-utc'), 8000));
+    // Loaded means clock.js has run, not that its markup is there: the clock's
+    // element is in the HTML before the script that listens for the touch,
+    // and on a slow runner a touch in that gap went unheard. The script runs
+    // in one go, so once its first global is set its listeners are attached.
+    loaded = !!(await until(() => frame.contentWindow && frame.contentWindow.ckBeaconsAt, 8000));
     barHidden = getComputedStyle(document.documentElement).overflow === 'hidden';
     frame.contentDocument.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
     gone = !!(await until(() => !document.getElementById('station-clock'), 4000));
