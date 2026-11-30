@@ -52,9 +52,20 @@ wanted only to rebuild the pools or read PDFs on the library shelf, and the
 self-check says when it is missing. pyserial, to talk to a NanoVNA, is a
 default since 2026-10-01, and sounddevice, to hear the radio's audio for
 ELMER's own CW decoder, since 2026-11-28. sounddevice sits on the PortAudio
-library - apt's package brings it, the Windows wheel carries it - and is
-imported only inside the function that listens, so a unit without PortAudio
-still starts and the self-check says which part is missing.
+library, which the Windows wheel carries. Raspberry Pi OS and Debian stable
+have no apt package for sounddevice at all - only Debian testing and Ubuntu
+do - and refuse pip, so install.sh asked apt for a package that was not
+there, apt refused the whole list, and the install stopped. ELMER now ships
+the PyPI wheel's two files, byte for byte, in `elmer/vendor` with their MIT
+license, held to their hashes by a test; they need only python3-cffi and
+libportaudio2, which apt has. An installed sounddevice is used first
+(`audio_in.sounddevice()`), and install.sh now asks apt about each package
+before installing, so one it lacks is named and the rest still go in. On
+Linux ELMER listens through arecord first (Scott, 2026-11-29): ALSA's
+recorder, from alsa-utils, running as a process of its own, so capturing
+the audio costs the server nothing. Both are imported or started only
+inside the function that listens, so a unit with neither still starts and
+the self-check says which part is missing.
 
 **License:** [PolyForm Noncommercial 1.0.0](LICENSE) — free for personal
 study, clubs, schools and other noncommercial use; not for commercial use;

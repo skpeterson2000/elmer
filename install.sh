@@ -499,9 +499,37 @@ check_py reportlab python3-reportlab "reportlab>=3.6"
 check_py numpy python3-numpy "numpy>=1.24"
 check_py scipy python3-scipy "scipy>=1.10"
 check_py serial python3-serial "pyserial>=3.4"
-# The receiver's audio, for the CW decoder. apt's package brings PortAudio
-# with it; in a virtual environment PortAudio is the system's (libportaudio2).
-check_py sounddevice python3-sounddevice "sounddevice>=0.4"
+# The receiver's audio, for the CW decoder (elmer/audio_in.py). sounddevice is
+# shipped in elmer/vendor, because Raspberry Pi OS and Debian stable have no
+# apt package for it; what it needs from apt is cffi and the PortAudio library.
+# An installed sounddevice, where there is one, is used first.
+check_sound() {
+    if "$PY" - >/dev/null 2>&1 <<'EOF'
+import sys
+sys.path.insert(0, ".")
+try:
+    from elmer import audio_in
+    audio_in.sounddevice()
+except (ImportError, OSError):
+    raise SystemExit(1)
+except Exception as exc:
+    # PortAudio found no sound server to listen through (a Pi with no
+    # desktop): everything is installed, there is only nothing to hear yet.
+    if type(exc).__name__ != "PortAudioError":
+        raise SystemExit(1)
+EOF
+    then
+        ok "sounddevice"
+    else
+        miss "sounddevice — cffi or the PortAudio library under it"
+        MISSING_PY+=("sounddevice>=0.4")
+        MISSING_APT+=(python3-cffi libportaudio2)
+    fi
+}
+check_sound
+# arecord is how ELMER hears the radio on Linux: a process of its own, so the
+# audio is captured outside ELMER's server.
+check_bin arecord alsa-utils "how ELMER hears the radio's audio"
 check_bin pdftotext poppler-utils "needed to build the question pools"
 check_bin pdftoppm poppler-utils "needed to build the question pools"
 check_bin pdfimages poppler-utils "needed to build the question pools"
@@ -541,11 +569,24 @@ if [ "$FORCE_VENV" = 0 ] && [ ${#NEED_APT[@]} -gt 0 ]; then
         [ ${#NEED_OPT[@]} -gt 0 ] && printf '  %s(optional: %s)%s\n' \
             "$DIM" "${NEED_OPT[*]}" "$OFF"
         if ask "Install these with apt? (needs sudo)"; then
-            ALL=("${NEED_APT[@]}")
-            [ ${#NEED_OPT[@]} -gt 0 ] && ALL+=("${NEED_OPT[@]}")
+            WANT=("${NEED_APT[@]}")
+            [ ${#NEED_OPT[@]} -gt 0 ] && WANT+=("${NEED_OPT[@]}")
             sudo apt-get update -qq
-            sudo apt-get install -y "${ALL[@]}"
-            ok "system packages installed"
+            # One name apt does not know makes apt refuse the whole list, and
+            # the install stopped there with nothing installed. So each is
+            # asked about first; one apt lacks is named and the rest go in.
+            ALL=()
+            for p in "${WANT[@]}"; do
+                if apt-cache policy "$p" 2>/dev/null | grep -q 'Candidate: [^(]'; then
+                    ALL+=("$p")
+                else
+                    warn "apt has no $p here - left out; ./elmer.py --doctor will say what that means"
+                fi
+            done
+            if [ ${#ALL[@]} -gt 0 ]; then
+                sudo apt-get install -y "${ALL[@]}"
+                ok "system packages installed"
+            fi
         else
             USE_VENV=1
         fi

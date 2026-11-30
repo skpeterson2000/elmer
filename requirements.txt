@@ -2,7 +2,8 @@
 #
 # On Debian and Raspberry Pi OS these are better installed with apt, because the
 # system Python is externally managed and pip will refuse it:
-#     sudo apt install python3-flask python3-pil python3-reportlab python3-numpy python3-scipy python3-serial python3-sounddevice
+#     sudo apt install python3-flask python3-pil python3-reportlab python3-numpy python3-scipy python3-serial \
+#         python3-cffi libportaudio2 alsa-utils
 # install.sh does that for you, and falls back to a virtual environment when apt
 # is not available.
 #
@@ -19,8 +20,10 @@ scipy>=1.10
 # 2026-10-01, so a VNA works on a unit as it comes. Bookworm ships 3.5.
 pyserial>=3.4
 # sounddevice hears the radio: the receiver's audio, for ELMER's own CW
-# decoder. A default since 2026-11-28. It sits on the PortAudio library -
-# apt's python3-sounddevice brings it on Debian and Raspberry Pi OS, and the
-# Windows wheel carries its own. Imported inside the function that listens,
-# never at the top of a module, so a unit without PortAudio still starts.
+# decoder. A default since 2026-11-28. It sits on the PortAudio library; the
+# Windows wheel carries its own. Raspberry Pi OS and Debian stable have no apt
+# package for it, so ELMER ships a copy (elmer/vendor) that needs python3-cffi
+# and libportaudio2 from apt; this line is for pip, in a virtual environment.
+# On Linux, arecord (alsa-utils) is how ELMER listens first. Imported inside
+# the function that listens, never at the top of a module.
 sounddevice>=0.4

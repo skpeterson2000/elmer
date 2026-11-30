@@ -44,6 +44,7 @@ is waiting for.
 """
 import json
 import logging
+import os
 import re
 import subprocess
 import sys
@@ -68,7 +69,9 @@ KNOWN = {
     "numpy": ("numpy", "python3-numpy"),
     "scipy": ("scipy", "python3-scipy"),
     "pyserial": ("serial", "python3-serial"),
-    "sounddevice": ("sounddevice", "python3-sounddevice"),
+    # No python3-sounddevice on Raspberry Pi OS or Debian stable: ELMER ships
+    # its own copy (elmer/vendor), which needs these two from apt.
+    "sounddevice": ("sounddevice", "python3-cffi libportaudio2"),
 }
 
 STEPS = (
@@ -117,11 +120,18 @@ def requirements(path=None):
 
 
 _PROBE = """
-import importlib, json, sys
+import importlib, json, os, sys
 out = {}
 for name in sys.argv[1:]:
     try:
-        importlib.import_module(name)
+        try:
+            importlib.import_module(name)
+        except ImportError:
+            # sounddevice: the copy ELMER ships, where none is installed.
+            if name != "sounddevice" or not os.environ.get("ELMER_VENDOR"):
+                raise
+            sys.path.append(os.environ["ELMER_VENDOR"])
+            importlib.import_module(name)
     except ImportError:
         out[name] = "not installed"
     except OSError as exc:
@@ -144,8 +154,9 @@ def missing(reqs, python=None):
     if not reqs:
         return {}
     try:
+        env = dict(os.environ, ELMER_VENDOR=str(update.ROOT / "elmer" / "vendor"))
         done = subprocess.run([python or sys.executable, "-c", _PROBE] + [r["module"] for r in reqs],
-                              capture_output=True, text=True, timeout=CHECK_TIMEOUT)
+                              capture_output=True, text=True, timeout=CHECK_TIMEOUT, env=env)
         return json.loads(done.stdout.strip().splitlines()[-1])
     except (OSError, subprocess.SubprocessError, ValueError, IndexError) as exc:
         log.warning("update: could not check the packages: %s", exc)

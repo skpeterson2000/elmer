@@ -62,11 +62,16 @@ functions, so running bare `pytest` collects nothing and "fails".
   a module. pyserial, for a NanoVNA, became a default on 2026-10-01 (it was
   optional, and a unit without it could not talk to an S-A-A-2). sounddevice,
   to hear the radio's audio for ELMER's own CW decoder, was added on
-  2026-11-28. It needs the PortAudio library (apt's python3-sounddevice
-  brings it; the Windows wheel carries it); import it lazily, inside the
-  function that listens, like scipy. poppler-utils is optional, and the
-  self-check (`./elmer.py --doctor`) names it when missing, and numpy, scipy,
-  pyserial and sounddevice too.
+  2026-11-28. Raspberry Pi OS and Debian stable have no apt package for it,
+  so ELMER ships the PyPI wheel's copy, unmodified, in `elmer/vendor`
+  (2026-11-29), and that copy needs python3-cffi and libportaudio2 from apt;
+  the Windows wheel carries PortAudio itself. Get it through
+  `audio_in.sounddevice()`, which prefers an installed one, lazily, inside
+  the function that listens, like scipy. On Linux ELMER listens through
+  arecord (alsa-utils) first, a process of its own, so the audio is
+  captured outside the server. poppler-utils is optional, and the
+  self-check (`./elmer.py --doctor`) names it when missing, and numpy,
+  scipy, pyserial, sounddevice and arecord too.
 - **Raspberry Pi OS refuses `pip install`** (PEP 668). `install.sh` uses apt
   there and a virtual environment elsewhere. Never tell a user to pip install.
 - **Windows is a first-class target.** CI installs through `install.ps1` on

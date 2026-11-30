@@ -1373,10 +1373,17 @@ def package_lines(importer=__import__):
 
     A unit brought up to date with a plain git pull does not get new
     packages, and this is where the operator finds out."""
+    from . import audio_in
     lines = []
     for name in PACKAGES:
         try:
-            version = getattr(importer(name), "__version__", "present")
+            if name == "sounddevice" and importer is __import__:
+                # The installed one, or the copy ELMER ships (elmer/vendor).
+                module = audio_in.sounddevice()
+                version = getattr(module, "__version__", "present") + (
+                    " (the copy ELMER ships)" if audio_in.shipped(module) else "")
+            else:
+                version = getattr(importer(name), "__version__", "present")
             lines.append(f"  {PACKAGE_NAMES.get(name, name):<11} {version}")
         except ImportError:
             lines.append(f"  {PACKAGE_NAMES.get(name, name):<11} NOT INSTALLED - run {install_step()} "
@@ -1402,6 +1409,17 @@ def package_lines(importer=__import__):
     return lines
 
 
+def listening_line():
+    """How ELMER hears the radio on Linux - arecord, ALSA's recorder, a
+    process of its own (elmer/audio_in.py) - or None on Windows, where
+    sounddevice is the only way in."""
+    from . import audio_in, host
+    if host.WINDOWS:
+        return None
+    return f"  {'arecord':<11} " + ("present" if audio_in.arecord() else
+                                   f"NOT INSTALLED - run {install_step()} and it puts it back (alsa-utils)")
+
+
 def _dist_version(name):
     """A package's installed version without importing it."""
     try:
@@ -1417,6 +1435,8 @@ def doctor(port=5000):
     print(f"  project     {ROOT}")
     for line in package_lines():
         print(line)
+    if listening_line():
+        print(listening_line())
     print()
 
     results = [

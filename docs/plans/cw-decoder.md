@@ -19,7 +19,14 @@ the measuring.
 - **sounddevice is a dependency** (added to requirements, both installers,
   the Windows zip and the self-check on the same day), for the receiver's
   audio. It sits on PortAudio and is imported only inside the function that
-  listens.
+  listens. Raspberry Pi OS and Debian stable have no apt package for it, so
+  ELMER ships the wheel's copy in elmer/vendor (2026-11-29).
+- **On Linux, the decoder listens through arecord** (Scott, 2026-11-29):
+  ALSA's recorder, from alsa-utils, run as a process of its own and read
+  over a pipe, so capturing the audio costs ELMER's server nothing and the
+  program keeps its room for the page somebody is using. sounddevice is the
+  way in on Windows and wherever arecord is not. `elmer/audio_in.py` says
+  which is there.
 - **Radio control goes through flrig**, by its XML-RPC interface, when ELMER
   needs to read or set the frequency or to transmit. ELMER never opens the
   radio's serial port itself: one port has one owner, and flrig is it.
