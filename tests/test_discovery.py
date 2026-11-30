@@ -48,7 +48,12 @@ def hello(**over):
 
 
 def free_port():
-    probe = socket.socket()
+    # A UDP port, because that is what discovery binds. A free TCP port was
+    # asked for, and Windows keeps ranges of ports for itself separately for
+    # TCP and UDP: a number free for one can be reserved for the other, and
+    # binding it is "access forbidden" (WinError 10013) - now and then, on
+    # a CI runner.
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     probe.bind(("", 0))
     port = probe.getsockname()[1]
     probe.close()
