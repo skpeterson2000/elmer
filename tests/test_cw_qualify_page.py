@@ -89,7 +89,9 @@ JS = r"""(async () => {
 
   /* Stop it, and see that the ending leads somewhere. */
   $('cw-q-stop').click();
-  await sleep(2500);
+  // The verdict comes back from the server: waited for, not given a flat
+  // two and a half seconds, which a busy Windows runner overran.
+  for (let i = 0; i < 150 && !($('cw-q-head').textContent || '').trim(); i++) await sleep(100);
   out.result_shown = !$('cw-q-result').hidden;
   out.head = $('cw-q-head').textContent;
   out.words = $('cw-q-words').textContent;

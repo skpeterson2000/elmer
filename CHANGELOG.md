@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-30
 
+- The CW qualifying page's test waits for the verdict after Stop rather than a flat two and a half seconds, which a busy Windows runner overran.
 - The discovery test asks for a free UDP port, the kind discovery binds, rather than a TCP one, which Windows could hold reserved for UDP.
 - A test page that closes the moment it is opened, before anything has been asked of it, is tried again with a fresh browser rather than failing the test.
 - The station clock says under its bands whether the forecast's calibration still stands - current, with the run's date, or that a quarter run, a new run for a moved station, or a first run would bring it up to date - instead of "not yet enough record here (0 readings)", and gives the forecast's live score only once there is one. A calibration run now keeps the QTH it was run for, to a tenth of a degree.
