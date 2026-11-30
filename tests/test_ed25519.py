@@ -8,6 +8,7 @@ derived from a seed, the signature of a message, and a verification that
 says yes to the real thing and no to everything else. The first three
 checks are RFC 8032 section 7.1 test vectors.
 """
+# runtests: alone - it times the signature check against a budget, so it runs by itself after the rest.
 import sys
 import time
 from pathlib import Path

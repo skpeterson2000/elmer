@@ -22,6 +22,7 @@ screen:
     verdict first, redacted like the rest; the dashboard is told of a failed
     launch, on the local screen only, and offers "Report this".
 """
+# runtests: alone - it times how fast the kiosk is judged, so it runs by itself after the rest.
 import logging
 import os
 import sys

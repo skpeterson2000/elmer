@@ -12,6 +12,7 @@ a unit must never pass on a position it borrowed from a neighbour. Two units
 without receivers would otherwise echo one between themselves indefinitely,
 and it would never age out or be traceable to a real antenna.
 """
+# runtests: alone - it listens on ELMER's fixed discovery port, UDP 12346, so it runs by itself after the rest.
 import json
 import socket
 import sys

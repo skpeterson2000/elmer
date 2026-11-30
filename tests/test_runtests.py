@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""The scripts can run side by side without meeting each other.
+
+    python3 tests/test_runtests.py
+
+What is being proved, and why:
+
+- Ports. With ELMER_TEST_PORTS set, _browser._free_port() hands out ports
+  from that block only, in turn, skipping one something already holds, so
+  two scripts running at once - each with its own block - never pick the
+  same port. With it unset, a script run by itself asks the system as it
+  always did. Every block tools/runtests.py can hand out sits below the
+  ports the system gives to bind(0) on Linux and Windows, so a block port
+  is never one another script was also handed.
+- The scripts that must run alone - they time themselves, or take a fixed
+  port - are found by their line, and an ordinary one is not.
+- A script that hangs is stopped at the timeout with everything it started,
+  so a stuck server or browser cannot outlive it and hold a port or a core.
+- A script is given its worker's block of ports, and none when it runs alone
+  without one.
+"""
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _isolate  # noqa: E402,F401  - before anything from elmer
+import _browser  # noqa: E402
+import runtests  # noqa: E402
+
+FAILS = []
+
+
+def check(label, got, want):
+    ok = got == want
+    print(("  ok    " if ok else "  FAIL  ") + label + ": " + repr(got))
+    if not ok:
+        print("        wanted: " + repr(want))
+        FAILS.append(label)
+
+
+def alive(pid):
+    if os.name == "nt":
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}"], capture_output=True, text=True).stdout
+        return str(pid) in out
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def ports():
+    print("\n-- ports from the script's own block --")
+    was = os.environ.get("ELMER_TEST_PORTS")
+    # The block just past the last a worker can be given, so this test can
+    # hold one of its ports while real scripts run beside it.
+    lo = runtests.PORT_BASE + runtests.MOST_JOBS * runtests.PORT_BLOCK
+    held = socket.socket()
+    held.bind(("127.0.0.1", lo + 1))          # something already has the second one
+    try:
+        os.environ["ELMER_TEST_PORTS"] = f"{lo}-{lo + runtests.PORT_BLOCK}"
+        _browser._next_port[0] = 0
+        got = [_browser._free_port() for _ in range(3)]
+        check("three ports, all in the block", all(lo <= p < lo + runtests.PORT_BLOCK for p in got), True)
+        check("  each different, in turn", got == sorted(set(got)), True)
+        check("  stepping over the one already held", lo + 1 in got, False)
+        os.environ.pop("ELMER_TEST_PORTS")
+        check("run by itself, a port from the system", _browser._free_port() > 0, True)
+    finally:
+        held.close()
+        if was is None:
+            os.environ.pop("ELMER_TEST_PORTS", None)
+        else:
+            os.environ["ELMER_TEST_PORTS"] = was
+    top = runtests.PORT_BASE + (runtests.MOST_JOBS + 1) * runtests.PORT_BLOCK
+    check("every block, and this test's own, sits below the system's range (Linux 32768, Windows 49152)",
+          top <= 32768, True)
+
+
+def alone():
+    print("\n-- the scripts that run alone --")
+    marked = sorted(p.stem for p in runtests.scripts([]) if runtests.alone(p))
+    check("the ones that time themselves or take a fixed port are marked",
+          all(n in marked for n in ("test_sky_cache", "test_discovery", "test_report_speed")), True)
+    check("  and an ordinary one is not", "test_station_clock" in marked, False)
+
+
+HANGS = """
+import subprocess, sys, time
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(120)"])
+print("child", child.pid, flush=True)
+import os
+print("ports", os.environ.get("ELMER_TEST_PORTS"), flush=True)
+time.sleep(120)
+"""
+
+
+def hangs():
+    print("\n-- a script that hangs is stopped, with what it started --")
+    where = Path(tempfile.mkdtemp())
+    script = where / "test_hangs.py"
+    script.write_text(HANGS, encoding="utf-8")
+    t0 = time.perf_counter()
+    name, rc, took, text = runtests.run_one(script, 1, 3, where)
+    pid = int(next(line.split()[1] for line in text.splitlines() if line.startswith("child")))
+    time.sleep(0.5)
+    check("stopped at the timeout", (rc, time.perf_counter() - t0 < 20), ("timeout", True))
+    check("  and the server it started is gone too", alive(pid), False)
+    lo = runtests.PORT_BASE + runtests.PORT_BLOCK
+    check("  it was given its worker's block of ports",
+          f"ports {lo}-{lo + runtests.PORT_BLOCK}" in text, True)
+    check("  and what it printed is kept", (where / "test_hangs.log").exists(), True)
+
+
+def main():
+    ports()
+    alone()
+    hangs()
+    print("\n" + ("ALL PASS" if not FAILS else f"FAILURES: {FAILS}"))
+    return 1 if FAILS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

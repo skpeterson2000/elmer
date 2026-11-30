@@ -79,33 +79,13 @@ jobs:
         flake8 . --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
     - name: Run the tests
       run: |
-        # Every one of them, and the whole list even if an early one fails -
-        # "three of these broke" is worth more than "the first one broke".
-        # A failing test is also an annotation on the run, with the FAIL
-        # lines it printed: the annotations can be read from the API
-        # without a login, the job log cannot, and "which test, which
-        # check" is the whole of what a red build needs to say.
-        failed=""
-        for t in tests/test_*.py; do
-          echo "::group::$t"
-          rc=0
-          out=$(timeout -k 10 300 python -u "$t" 2>&1) || rc=$?
-          echo "$out"
-          if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then
-            failed="$failed $t"
-            echo "::error file=$t::$t timed out after 5 minutes and was stopped; the last it printed: $(echo "$out" | tail -3 | paste -sd '|' -)"
-          elif [ $rc -ne 0 ]; then
-            failed="$failed $t"
-            why=$(echo "$out" | grep -E "FAIL|Traceback|Error|BREACH|    (open|sqlite3|os.|shutil)" | head -8 | paste -sd '|' -)
-            echo "::error file=$t::$t failed (rc $rc): ${why:0:900}"
-          fi
-          echo "::endgroup::"
-        done
-        if [ -n "$failed" ]; then
-          echo "failed:$failed"
-          exit 1
-        fi
-        echo "all test files passed"
+        # tools/runtests.py: every script, four at a time (the runner has
+        # four cores), the ones marked "runtests: alone" by themselves after
+        # the rest. The whole list even if an early one fails, and a failing
+        # script is an annotation on the run with the FAIL lines it printed -
+        # the annotations can be read from the API without a login, the job
+        # log cannot.
+        python tools/runtests.py -j 4
 
   # The Pi is what ELMER is for, and the job above stands in for it. This one
   # exists because Windows is a second implementation in the few places that
@@ -163,28 +143,6 @@ jobs:
     - name: Run the tests
       shell: bash
       run: |
-        # The same loop as the job above, through the installer's Python, so
-        # this tests the installed program and not a separate set of packages.
-        failed=""
-        for t in tests/test_*.py; do
-          echo "::group::$t"
-          rc=0
-          # Git's coreutils timeout, by its full path: plain "timeout" can be
-          # Windows' own, which only sleeps.
-          out=$(/usr/bin/timeout -k 10 300 .venv/Scripts/python.exe -u "$t" 2>&1) || rc=$?
-          echo "$out"
-          if [ $rc -eq 124 ] || [ $rc -eq 137 ]; then
-            failed="$failed $t"
-            echo "::error file=$t::$t timed out after 5 minutes on Windows and was stopped; the last it printed: $(echo "$out" | tail -3 | paste -sd '|' -)"
-          elif [ $rc -ne 0 ]; then
-            failed="$failed $t"
-            why=$(echo "$out" | grep -E "FAIL|Traceback|Error|BREACH|    (open|sqlite3|os.|shutil)" | head -8 | paste -sd '|' -)
-            echo "::error file=$t::$t failed on Windows (rc $rc): ${why:0:900}"
-          fi
-          echo "::endgroup::"
-        done
-        if [ -n "$failed" ]; then
-          echo "failed:$failed"
-          exit 1
-        fi
-        echo "all test files passed"
+        # The same runner through the installer's Python, so this tests the
+        # installed program and not a separate set of packages.
+        .venv/Scripts/python.exe tools/runtests.py -j 4

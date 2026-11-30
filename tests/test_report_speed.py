@@ -22,6 +22,7 @@ written and then sent ran it twice. What is held here:
 Nothing here reaches the network: the feed, the receiver and the send are
 stand-ins.
 """
+# runtests: alone - it times how long a problem report takes to write, so it runs by itself after the rest.
 import sys
 import threading
 import time

@@ -21,7 +21,7 @@ ANSWER_S with a line that says so. It used to hang the CI job for six hours
 with nothing printed.
 """
 import base64, contextlib, functools, http.server, json, os, shutil, socket, struct, subprocess
-import tempfile, threading, time, urllib.request
+import re, tempfile, threading, time, urllib.request
 
 ANSWER_S = 60.0             # the longest the browser may be silent before the test fails
 
@@ -83,7 +83,30 @@ def available():
     return None
 
 
+_next_port = [0]
+
+
 def _free_port():
+    """A port nothing is listening on, for a server or a browser to take.
+
+    Asking the system for any free one and letting it go before the server
+    binds it is safe with one script running at a time. With several side
+    by side (tools/runtests.py), a script beside this one could be handed
+    the same port in that gap, and talk to the wrong ELMER. So the runner
+    gives each script running at once a block of its own (ELMER_TEST_PORTS,
+    "lo-hi"), below the range the system hands out, and ports come from it
+    in turn. A script run by itself asks the system, as before."""
+    block = os.environ.get("ELMER_TEST_PORTS", "")
+    if re.fullmatch(r"\d+-\d+", block):
+        lo, hi = (int(n) for n in block.split("-"))
+        for port in range(max(lo, _next_port[0]), hi):
+            with socket.socket() as s:
+                try:
+                    s.bind(("127.0.0.1", port))
+                except OSError:
+                    continue
+            _next_port[0] = port + 1
+            return port
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         return s.getsockname()[1]

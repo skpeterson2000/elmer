@@ -26,10 +26,16 @@ checks in order and exits non-zero if any check failed. There are no `test_*`
 functions, so running bare `pytest` collects nothing and "fails".
 
     python3 tests/test_<name>.py            # one test
-    for t in tests/test_*.py; do python3 "$t" >/dev/null 2>&1 || echo "FAIL $t"; done
+    python3 tools/runtests.py               # all of them, side by side
+    python3 tools/runtests.py cw station    # the ones whose names hold these
 
 - Run the tests for whatever you touched, then the whole suite before
-  committing. The full suite takes several minutes.
+  committing. `tools/runtests.py` runs the scripts several at a time (half
+  the cores by default), each with its own block of ports, and the ones
+  marked `# runtests: alone` - those that time themselves, or take a fixed
+  port - by themselves after the rest. A new test that asserts on how long
+  something took, or binds a fixed port, gets that line and the reason.
+  Take ports from `_browser._free_port()`, never a number of your own.
 - Some tests drive a real headless browser (`tests/_browser.py`). They fail on
   purpose, rather than skip, when no Chromium or Chrome is on PATH.
 - The library tests need poppler-utils.

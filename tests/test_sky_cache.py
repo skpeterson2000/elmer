@@ -25,6 +25,7 @@ And a source that keeps failing is admitted to: the page is told since when,
 and the next try waits five minutes, so a unit with no connection neither
 says "a new one on its way" all night nor starts a fetch every minute.
 """
+# runtests: alone - it times how long a page waits for the sky, so it runs by itself after the rest.
 import sys
 import time
 from datetime import datetime, timedelta, timezone

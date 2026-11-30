@@ -1,3 +1,6 @@
+# How long each test script took last run here, for tools/runtests.py's order.
+.test-times.json
+
 # Your progress, not the app's
 data/elmer.db
 data/elmer.db-journal

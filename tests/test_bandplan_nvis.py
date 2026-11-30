@@ -17,6 +17,7 @@ any ionosphere, because it is not a propagation question at all.
 Nothing short of a browser can check this: the whole of it is what a change
 event does to two form controls.
 """
+# runtests: alone - its browser takes the fixed debugging port 9343, so it runs by itself after the rest.
 import json
 import os
 import subprocess

@@ -13,6 +13,7 @@ reporting every few seconds put a good fix on the far side of the timeout.
 Asking gpsd what it already knows answers immediately. Both are tested here,
 including a gpsd that only answers one way.
 """
+# runtests: alone - it times how quickly a fix is answered, so it runs by itself after the rest.
 import json
 import socket
 import sys
