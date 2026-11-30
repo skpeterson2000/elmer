@@ -244,6 +244,9 @@ def main():
     ap.add_argument("--report-with-station", action="store_true",
                     help="with --report, leave the callsign, grid and network "
                          "addresses in. Only do this if you have read it")
+    ap.add_argument("--install-report", action="store_true",
+                    help="show the record of the last install that stopped, "
+                         "and send it home if you say so")
     ap.add_argument("--gps", action="store_true",
                     help="ask the GPS where the station is, and say whether "
                          "ELMER will use it")
@@ -455,6 +458,19 @@ def main():
                 print(f"        (missing) {line}")
         print("\n  Set the QTH to one of these grid squares on the propagation")
         print("  page and everything ELMER says will be about there.\n")
+        sys.exit(0)
+
+    if args.install_report:
+        from elmer import installreport
+        if not installreport.last():
+            print("\n  No install has been recorded on this unit.\n")
+            sys.exit(0)
+        installreport.main(["show"])
+        if installreport.failed() and sys.stdin.isatty():
+            reply = input("  Send this to ELMER's maintainer, so the fault can be found? [y/N] ")
+            if reply.strip().lower().startswith("y"):
+                sys.exit(installreport.main(["send"]))
+            print("  Not sent.\n")
         sys.exit(0)
 
     if args.report or args.report_with_station:

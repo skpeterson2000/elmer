@@ -78,6 +78,18 @@ function renderUpdate(d) {
         escapeHTML(d.kiosk_failed.verdict) + '. ' +
         '<button class="btn sm" data-report-kiosk="' + escapeHTML(d.kiosk_failed.verdict) + '">Report this</button></div>'
       : '') +
+    /* The last run of install.sh, when it stopped: where, and where to look,
+       with "Report this" - the problem report form, which carries the
+       install's record - and "Put away". Nothing goes until the report's
+       own send. */
+    (d.local && d.install_failed
+      ? '<div class="small warntext" style="margin-top:.5rem">The last install stopped at <b>' +
+        escapeHTML(d.install_failed.step || 'the start') + '</b>' +
+        (d.install_failed.at ? ' (' + escapeHTML(new Date(d.install_failed.at).toLocaleString()) + ')' : '') + '. ' +
+        escapeHTML(d.install_failed.hint || '') + ' ' +
+        '<button class="btn sm" data-report-install="' + escapeHTML(d.install_failed.step || 'the start') +
+        '">Report this</button> <button class="btn sm ghost" data-install-away="1">Put away</button></div>'
+      : '') +
     (d.local ? '<div class="row" style="gap:.6rem;margin-top:.6rem;align-items:center">' +
         '<button class="btn sm" data-report="1">Send feedback</button>' +
         '<span class="tiny muted">A comment, a question, a suggestion or a problem. ' +
@@ -396,6 +408,31 @@ document.addEventListener('click', e => {
   if (out) out.innerHTML = reportForm();
   const said = document.getElementById('report-said');
   if (said) said.focus();
+});
+
+/* "Report this" beside a stopped install: a problem, with where it stopped
+   already said - the report adds the install's record. "Put away" forgets
+   the line without sending anything. */
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-report-install]');
+  if (btn) {
+    const out = document.getElementById('report-out');
+    if (!out) return;
+    out.innerHTML = reportForm();
+    const said = document.getElementById('report-said');
+    if (said) {
+      said.value = 'The install stopped at ' + btn.dataset.reportInstall + '.';
+      said.focus();
+    }
+    out.scrollIntoView({block: 'nearest'});
+    return;
+  }
+  const away = e.target.closest('[data-install-away]');
+  if (!away) return;
+  await fetch('/api/install-report/dismiss', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                                              body: '{}'}).catch(() => null);
+  const line = away.closest('div');
+  if (line) line.remove();
 });
 
 /* "Report this" beside a failed kiosk start: the same form, a problem,

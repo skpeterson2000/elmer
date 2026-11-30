@@ -10695,14 +10695,20 @@ def _update_payload(status):
     local = _is_local(request.remote_addr)
     # The last --kiosk launch, when it failed: one line on the dashboard with
     # "Report this" beside it. Local screen only, like the report itself.
-    kiosk_failed = None
+    kiosk_failed = install_failed = None
     if local:
-        from . import kiosk
+        from . import installreport, kiosk
         got = kiosk.failed()
         if got:
             kiosk_failed = {"verdict": got.get("verdict"), "at": got.get("at")}
+        # The last run of install.sh, when it stopped and nobody has sent or
+        # put away its report: the step and where to look, with "Report this".
+        got = installreport.failed()
+        if got:
+            install_failed = {"step": got.get("step"), "at": got.get("at"), "hint": got.get("hint")}
     return {
         "kiosk_failed": kiosk_failed,
+        "install_failed": install_failed,
         "policy": update.policy(connection),
         "policies": list(update.POLICIES),
         "state": update.state(),
@@ -10747,6 +10753,15 @@ def api_coffee_shown():
     if kind not in ("coffee", "thanks"):
         abort(400, "which card?")
     supporter.shown(conn(), kind)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/install-report/dismiss", methods=["POST"])
+def api_install_report_dismiss():
+    """Put away the dashboard's line about a stopped install, unsent."""
+    _local_json_or_403()
+    from . import installreport
+    installreport.dismiss()
     return jsonify({"ok": True})
 
 
@@ -10802,6 +10817,12 @@ def api_report():
                    else f"{label} - build {stamp} - {time.strftime('%Y-%m-%d')}")
         ok, detail = wayhome.deliver(subject, text, kind=kind)
         out["sent"], out["detail"] = ok, detail
+        # A problem report carries a stopped install while it is unanswered
+        # (bugreport.build), so one that went has answered it.
+        if ok and kind == "problem":
+            from . import installreport
+            if installreport.failed():
+                installreport.mark_sent()
     return jsonify(out)
 
 

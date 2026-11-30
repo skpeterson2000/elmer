@@ -127,12 +127,15 @@ release ELMER does not know - and, when you press **Pack for the day** on
 a day out, each stop's record from its program and the weather at each
 stop's coordinates and hour from the National Weather Service; nothing
 about you travels with those requests beyond the thing asked. The moon, the meteor calendar and the sun come
-from a clock and arithmetic, and fetch nothing. Two things can be sent
-*from* a unit, and both are entirely voluntary: a **problem report**, when you
-press for it, and a **weekly field report**, when you switch it on — each
+from a clock and arithmetic, and fetch nothing. Three things can be sent
+*from* a unit, and all are entirely voluntary: a **problem report**, when you
+press for it; an **install report**, when `install.sh` stops and you type y
+to its question after being shown the report (the answer is no otherwise,
+`--yes` never answers it, and with no terminal it is never asked); and a
+**weekly field report**, when you switch it on — each
 written to disk and shown to you before it goes, each redacted of the
 unit's callsigns, the places it holds and addresses, each to KC9SP by the
-project's drop, with nothing of yours on it. A third is the opposite of
+project's drop, with nothing of yours on it. A fourth is the opposite of
 redacted on purpose: a **POTA spot** from the log, which is your call, the
 park, the frequency, the mode and your comment, sent to POTA's public spot
 list at api.pota.app - shown to you field by field on the first press and
@@ -6218,6 +6221,28 @@ a machine with two copies of ELMER on it still has only one entry, belonging to
 whichever copy wrote it. Removing from a copy that does not own it leaves it
 alone and says where it lives, so a clone or a test checkout cannot take the
 menu entry away from the install actually in use.
+
+**When it stops, it says so, and offers to say so home.** For days every
+Pi that ran `install.sh` stopped at the system packages, because apt there
+has no python3-sounddevice and refuses a whole list over one name it does
+not know - and nothing reached anybody who could fix it; it took an
+operator saying so in a conversation. So a run that installs (an install,
+an update, a repair) keeps everything it prints in `install-last.log` in the
+state folder, and when it stops, `elmer/installreport.py` records the step it
+was on, the command that failed, its exit code and the last forty lines, and
+prints a hint of where to look chosen by the step. Then it shows the report
+that would go, redacted as a problem report is, and asks whether to send it.
+The question defaults to no, `--yes` never answers it, and with no terminal
+it is not asked, because the rule for everything that leaves a unit is that
+the operator pressed for it; an installer is no exception for being the
+first thing to run. It goes by the same door as a problem report, as kind
+"install". A Ctrl-C is not a stop, and asks nothing. Until a later run
+finishes, the dashboard's Software panel says where the last install
+stopped, with **Report this** (the problem report form, which carries the
+record) and **Put away**, as it does for a kiosk that did not come up full
+screen; `./elmer.py --install-report` shows it from a terminal. An update
+hands over to the new installer with `exec`, and the new one writes on into
+the first one's log rather than starting a second.
 
 ## Keeping it up to date
 

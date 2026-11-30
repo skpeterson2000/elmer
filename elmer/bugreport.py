@@ -334,6 +334,21 @@ def build(conn=None, lines=400, include_station=False, said="", kind="problem"):
         log.exception("bug report: the kiosk section could not be gathered")
         add(f"could not be gathered: {exc}")
 
+    # The last run of install.sh, when it stopped: the step, the command,
+    # its last lines (elmer/installreport.py). Said only while it is
+    # unanswered; a finished install is not news.
+    try:
+        from . import installreport
+        if installreport.failed():
+            add("")
+            add("The last install")
+            add("-" * 60)
+            for line in installreport.report_lines():
+                add(line)
+    except Exception as exc:              # noqa: BLE001 - as above
+        log.exception("bug report: the install section could not be gathered")
+        add(f"the last install could not be read: {exc}")
+
     said = str(said or "").strip()[:SAID_MOST]
     if said:
         add("")

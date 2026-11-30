@@ -77,7 +77,8 @@ ok()   { printf '  [ %sok%s ]  %s\n'   "$GREEN" "$OFF" "$*"; }
 miss() { printf '  [%smiss%s]  %s\n'   "$AMBER" "$OFF" "$*"; }
 warn() { printf '  [%swarn%s]  %s\n'   "$AMBER" "$OFF" "$*"; }
 bad()  { printf '  [%sFAIL%s]  %s\n'   "$RED"   "$OFF" "$*"; }
-head2(){ printf '\n%s%s%s\n' "$BOLD" "$*" "$OFF"; }
+head2(){ STEP="$*"; printf '\n%s%s%s\n' "$BOLD" "$*" "$OFF"; }
+STEP=""                        # the step this run is on, for when it stops
 
 ask() {
     # ask "question" -> 0 for yes
@@ -436,6 +437,59 @@ if [ -z "$MODE" ] && [ -n "$SIGNS" ] && [ -t 0 ] && [ "$ASSUME_YES" = 0 ]; then
 fi
 
 [ -z "$MODE" ] && MODE=install
+
+# ------------------------------------------------------------ when it stops
+# Everything a run that installs prints is kept in the state folder, and if
+# the run stops, elmer/installreport.py records where, says where to look,
+# and offers - only offers - to send a report of it home: shown first, asked
+# with a default of no, never assumed by --yes, never asked with no terminal.
+# An update hands over to the new installer with exec, and the new one keeps
+# writing to this run's copy rather than starting another.
+LAST_CMD=""
+ask_no() {
+    # ask_no "question" -> 0 only for a typed yes
+    [ -t 0 ] || return 1
+    local reply
+    read -r -p "  $1 [y/N] " reply || return 1
+    case "$reply" in [Yy]*) return 0 ;; *) return 1 ;; esac
+}
+install_finished() {
+    local code=$1
+    set +e
+    trap - EXIT ERR
+    if [ "$code" = 0 ]; then
+        "$PY" -m elmer.installreport ok >/dev/null 2>&1
+        exit 0
+    fi
+    if [ "$code" = 130 ]; then                # stopped with Ctrl-C: nothing went wrong
+        exit "$code"
+    fi
+    "$PY" -m elmer.installreport stop "$STEP" "$LAST_CMD" "$code" 2>/dev/null \
+        || printf '\n  The install stopped at: %s\n  Everything it printed is in %s.\n' \
+                  "${STEP:-the start}" "${ELMER_INSTALL_LOG:-the terminal above}"
+    if [ -t 0 ] && "$PY" -m elmer.installreport show 2>/dev/null; then
+        if ask_no "Send this to ELMER's maintainer, so the fault can be found?"; then
+            "$PY" -m elmer.installreport send
+        else
+            printf '  %sNot sent. ./elmer.py --install-report shows it again, and sends it if you say so.%s\n' \
+                "$DIM" "$OFF"
+        fi
+    fi
+    exit "$code"
+}
+case "$MODE" in
+    update|after_update|repair|install)
+        STATE_DIR="${ELMER_STATE:-$HERE/data}"
+        if [ -z "${ELMER_INSTALL_LOG:-}" ] && mkdir -p "$STATE_DIR" 2>/dev/null; then
+            export ELMER_INSTALL_LOG="$STATE_DIR/install-last.log"
+            exec > >(tee "$ELMER_INSTALL_LOG") 2>&1
+        fi
+        set -E
+        trap 'LAST_CMD=$BASH_COMMAND' ERR
+        trap 'install_finished $?' EXIT
+        ;;
+esac
+# ------------------------------------------------------- (end: when it stops)
 
 case "$MODE" in
     remove) do_remove; exit 0 ;;
