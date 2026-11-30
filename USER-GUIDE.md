@@ -623,6 +623,8 @@ It fits whatever screen it is on - a seven-inch Pi display, a laptop, a televisi
 
 **Protect night vision.** In a dark shack, switch on **Protect night vision on the station clock** in your station settings. The whole clock - the type, the map, the bands - goes to shades of red, with no white, green or blue anywhere on it, so a glance at it does not cost your eyes their dark adaptation. With color gone, brightness says how good a band is: Excellent is the brightest red and Closed the darkest. The map is dimmed further, so the daylit side is not a lamp in the room.
 
+**When the readings stop.** If the unit cannot get a new reading of the sky - its internet connection has dropped, or hamqsl.com, where the sky comes from, is not answering - the clock says so across the top in amber: *No new readings since* the time of the last one, with since when the source has not answered and when the unit last tried. The sky panel says the same, and the bands panel says which reading its forecast is worked out from. A reading a few minutes past its time with a new one being fetched is not worth a line; one an hour old, or with the fetches failing, is. If the unit itself stops answering - a clock open in a browser on another machine, with the Pi switched off - the strip says *The unit has not answered since* instead. Once the connection is back the next reading clears it. While fetches are failing the unit tries every five minutes rather than every minute.
+
 Nothing on it is fetched for it. The sky is the reading every page shares, the spots are the sample the unit takes anyway, and the rest is a clock and arithmetic.
 
 ## The Lab

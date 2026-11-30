@@ -1223,6 +1223,7 @@ def api_clock():
     out["sky"] = {k: snap.get(k) for k in (
         "ok", "error", "sfi", "sunspots", "k_index", "a_index", "xray", "solar_wind", "aurora",
         "geomag", "noise", "verdict", "fetched", "updated", "stale", "age_minutes", "muf",
+        "refreshing", "failing_since", "tried", "try_error",
         "muf_source", "regime")}
     live = spotlog.live()
     settings = profile["settings"]

@@ -16,6 +16,11 @@ const CK = JSON.parse(document.getElementById('ck-data').textContent);
 const D2R = Math.PI / 180;
 const SUN_GROUND = -0.833;                 // the upper limb on the horizon, refraction in
 let ckClock = null, ckOutlook = null, ckLand = null, ckCoast = null, ckRelief = null;
+// When /api/clock last answered, so a clock whose unit has gone quiet - a
+// browser on another machine, a Pi that has stopped - can say so rather than
+// keep showing the last answer as if it were this minute's.
+let ckAnswered = Date.now();
+const SILENT_MS = 150 * 1000;
 
 const QUALITY = s => s >= 80 ? 'q4' : s >= 60 ? 'q3' : s >= 35 ? 'q2' : s >= 15 ? 'q1' : 'q0';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
@@ -30,6 +35,18 @@ function localTime(d, seconds) {
   return h + ':' + pad(d.getMinutes()) + (seconds ? ':' + pad(d.getSeconds()) : '') + (d.getHours() < 12 ? ' AM' : ' PM');
 }
 const at = iso => { const d = iso ? new Date(iso) : null; return d && !isNaN(d) ? localTime(d) : ''; };
+// A time with its day when it is not today's: a reading from 3:40 yesterday
+// afternoon is not "3:40 PM" to somebody reading it at breakfast.
+const when = iso => {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d)) return '';
+  const now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return localTime(d);
+  if (d.toDateString() === y.toDateString()) return 'yesterday ' + localTime(d);
+  return d.toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'}) + ' ' + localTime(d);
+};
+const ageWords = min => min < 90 ? min + ' minutes' : min < 48 * 60 ? Math.round(min / 60) + ' hours'
+                                                                      : Math.round(min / 1440) + ' days';
 
 /* ---------- the NCDXF beacons: the same arithmetic as shackclock.py ---------- */
 
@@ -216,13 +233,18 @@ function paintSky(sky) {
     return;
   }
   const num = (label, v) => v == null || v === '' ? '' : '<div class="ck-num"><b>' + esc(v) + '</b>' + label + '</div>';
-  const read = sky.fetched ? 'read ' + at(sky.fetched) : '';
+  const read = sky.fetched ? 'read ' + when(sky.fetched) : '';
+  // Old, and why: a fetch on its way, or the source not answering. "A new
+  // one on its way" was said all night by a unit with no connection.
+  const age = !sky.stale ? '' : ' · ' + ageWords(sky.age_minutes) + ' old' +
+    (sky.failing_since ? '; hamqsl.com has not answered since ' + when(sky.failing_since)
+                       : ', a new one on its way');
   body('ck-sky').innerHTML = '<div class="ck-nums">' +
     num('solar flux', sky.sfi) + num('sunspots', sky.sunspots) + num('K index', sky.k_index) +
     num('A index', sky.a_index) + num('X-ray', sky.xray) +
     num('solar wind, km/s', sky.solar_wind) + num('aurora', sky.aurora) + '</div>' +
     (sky.verdict ? '<div class="tiny" style="margin-top:.25rem">' + esc(sky.verdict) + '</div>' : '') +
-    '<div class="tiny muted">' + read + (sky.stale ? ' · ' + sky.age_minutes + ' minutes old, a new one on its way' : '') + '</div>';
+    '<div class="tiny ' + (sky.failing_since ? 'ck-old' : 'muted') + '">' + read + age + '</div>';
   show('ck-sky', true);
 }
 
@@ -324,6 +346,32 @@ function paintLog(lg) {
   show('ck-log', true);
 }
 
+/* The strip across the top when the readings have stopped: the unit not
+   answering this page, or the sky not renewed and its source not answering.
+   A reading a few minutes past its time with a fetch under way is not news;
+   one with fetches failing, or over an hour old, is. */
+function paintStale() {
+  const el = document.getElementById('ck-stale');
+  if (!el) return;
+  const sky = (ckClock && ckClock.sky) || {};
+  let big = '', small = '';
+  if (Date.now() - ckAnswered > SILENT_MS) {
+    big = 'The unit has not answered since ' + localTime(new Date(ckAnswered));
+    small = 'Everything on this screen is from then. The clock itself keeps time.';
+  } else if (sky.ok && sky.stale && (sky.failing_since || sky.age_minutes >= 60)) {
+    big = 'No new readings since ' + when(sky.fetched);
+    small = (sky.failing_since
+      ? 'hamqsl.com, where the sky comes from, has not answered since ' + when(sky.failing_since) +
+        (sky.tried ? ' (last tried ' + at(sky.tried) + ')' : '') + '. '
+      : '') + 'The sky and the bands here are from ' + when(sky.fetched) + '.';
+  }
+  el.innerHTML = big ? esc(big) + '<small>' + esc(small) + '</small>' : '';
+  const was = el.hidden;
+  el.hidden = !big;
+  if (was !== el.hidden) layout();
+}
+window.ckPaintStale = paintStale;
+
 function paintBands(o) {
   if (!o || !o.ok) {
     body('ck-bands').innerHTML = '<span class="muted">No outlook without a reading of the sky.</span>';
@@ -352,7 +400,10 @@ function paintBands(o) {
   } else {
     record = 'Not yet enough record here to say how good the forecast is (' + ((six && six.n) || 0) + ' readings).';
   }
-  body('ck-bands').innerHTML = rows + '<div class="tiny muted" style="margin-top:.2rem">Now and the next six hours. ' + record + '</div>';
+  const sky = (ckClock && ckClock.sky) || {};
+  const from = sky.stale && sky.fetched ? 'From the sky as read ' + when(sky.fetched) + '. ' : '';
+  body('ck-bands').innerHTML = rows + '<div class="tiny muted" style="margin-top:.2rem">' +
+    (from ? '<span class="ck-old">' + esc(from) + '</span>' : '') + 'Now and the next six hours. ' + record + '</div>';
   show('ck-bands', true);
 }
 
@@ -411,8 +462,12 @@ async function loadClock() {
     ckClock = await r.json();
   } catch (e) {
     console.warn('station clock: /api/clock did not answer: ' + e);
+    paintStale();
     return;
   }
+  ckAnswered = Date.now();
+  paintStale();
+  if (ckOutlook) paintBands(ckOutlook);
   paintWhere(ckClock); paintSky(ckClock.sky); paintEme(ckClock); paintSun(ckClock); paintSpots(ckClock.spots);
   paintLog(ckClock.log);
   layout();

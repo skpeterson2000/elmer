@@ -61,6 +61,12 @@ html.night #ck-canvas { filter: brightness(.45); }
 .ck-date { font-size: .85rem; color: var(--dim); margin-top: .3rem; }
 .ck-where { margin-left: auto; text-align: right; font-size: .9rem; color: var(--dim); }
 .ck-where b { color: var(--text); font-weight: 600; }
+/* When the readings have stopped coming: said across the whole width, in
+   the type a room can read, because a clock left up overnight that quietly
+   shows yesterday's sky looks exactly like one that is current. */
+.ck-stale { flex-basis: 100%; color: var(--amber); font-size: 1.15rem; font-weight: 600; line-height: 1.25; }
+.ck-old { color: var(--amber); }
+.ck-stale small { display: block; font-size: .8rem; font-weight: 400; color: var(--dim); }
 #ck-map { flex: none; display: flex; justify-content: center; }
 #ck-map canvas { display: block; border-radius: 1vmin; }
 #ck-side { min-height: 0; overflow: hidden; display: flex; flex-direction: column;
@@ -111,6 +117,7 @@ html.night #ck-canvas { filter: brightness(.45); }
       <div class="ck-loc"><div class="ck-lab">Local</div><div class="ck-time" id="ck-local">--:--</div>
         <div class="ck-date" id="ck-local-date"></div></div>
       <div class="ck-where" id="ck-where"></div>
+      <div class="ck-stale" id="ck-stale" role="status" hidden></div>
     </div>
     <div id="ck-map"><canvas id="ck-canvas" aria-label="The world by day and night, with the gray line"></canvas></div>
     <div id="ck-under">

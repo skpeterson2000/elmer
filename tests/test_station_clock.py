@@ -32,6 +32,12 @@ What is being proved, and why:
   outlook, the sked windows are its own common window, a partner must be a
   grid square, and the footprint's edge drawn on the map is where the moon
   stands on the horizon - read back from the page and held to celestial.py.
+- When the readings stop - the sky not renewed and its source not answering,
+  as on a unit that lost its connection overnight - a strip across the top
+  says since when, the sky panel says why rather than "a new one on its
+  way", and the bands say which reading they come from. A current reading
+  shows none of it. And when the unit itself stops answering the page, the
+  strip says that instead.
 """
 import json
 import os
@@ -217,7 +223,11 @@ def the_api():
 SERVE = (
     "import sys; sys.path.insert(0, %r)\n"
     "from elmer import app as appmod, places, propagation, spotlog\n"
-    "propagation.snapshot = lambda *a, **k: dict(%r)\n"
+    # The sky is SNAP unless the test has written another into CK_SKY's file:
+    # the stale-reading checks change it under a running server.
+    "import json, os\n_SNAP = %r\n"
+    "propagation.snapshot = lambda *a, **k: (json.load(open(os.environ['CK_SKY']))\n"
+    "    if os.path.exists(os.environ.get('CK_SKY', '')) else dict(_SNAP))\n"
     "spotlog.live = lambda now=None: {'as_of': '2026-11-29T21:40:00Z', 'stale': False, 'spots': %r}\n"
     "places.refresh_in_background = lambda *a, **k: None\n"
     "appmod._prefetch_regional = lambda place: None\n"
@@ -269,6 +279,35 @@ NIGHT = """
 })()
 """
 
+STALE = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 150));
+  const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
+  await until(() => window.ckFitted && document.querySelector('#ck-bands .ck-band'), 15000);
+  await nap(500);
+  const el = document.getElementById('ck-stale');
+  resolve(JSON.stringify({shown: !el.hidden, strip: el.textContent,
+    sky: (document.querySelector('#ck-sky .body') || {}).textContent || '',
+    bands: (document.querySelector('#ck-bands .body') || {}).textContent || '',
+    over: ['ck-side', 'ck-under'].map(i => { const e = document.getElementById(i); return e.scrollHeight - e.clientHeight; })}));
+})
+"""
+
+# The unit stops answering: the page's last answer put back two and a half
+# minutes, and every fetch refused, then the clock asks again.
+SILENT = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 150));
+  const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
+  await until(() => window.ckFitted, 15000);
+  ckAnswered = Date.now() - 200 * 1000;
+  window.fetch = () => Promise.reject(new Error('the unit has gone'));
+  await loadClock();
+  const el = document.getElementById('ck-stale');
+  resolve(JSON.stringify({shown: !el.hidden, strip: el.textContent}));
+})
+"""
+
 RANK = ["ck-bands", "ck-sky", "ck-sun", "ck-spots", "ck-beacons", "ck-log"]
 RANK_EME = ["ck-bands", "ck-sky", "ck-eme", "ck-sun", "ck-spots", "ck-beacons", "ck-log"]
 
@@ -280,7 +319,8 @@ def in_a_browser():
     if not _browser.available():
         return
     port = _browser._free_port()
-    server = subprocess.Popen([sys.executable, "-c", SERVE % port], env=dict(os.environ),
+    sky_file = Path(tempfile.mkdtemp()) / "sky.json"
+    server = subprocess.Popen([sys.executable, "-c", SERVE % port], env=dict(os.environ, CK_SKY=str(sky_file)),
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         base = f"http://127.0.0.1:{port}"
@@ -392,6 +432,33 @@ def in_a_browser():
                       (len(edge), max(abs(celestial.moon_altitude_azimuth(lat, lon, now)[0]) for lon, lat in edge)
                        < 0.1 if edge else None), (6, True))
         post("/api/settings", {"clock_eme": False})
+
+        # The readings stop: the sky not renewed overnight and its source not
+        # answering. A strip across the top says so; the sky panel says why
+        # it is old; the bands say which reading they are worked out from.
+        now = datetime.now(timezone.utc)
+        sky_file.write_text(json.dumps(dict(SNAP, stale=True, age_minutes=912, refreshing=False,
+                                            failing_since=(now - timedelta(hours=15)).isoformat(),
+                                            tried=(now - timedelta(minutes=3)).isoformat())), encoding="utf-8")
+        got = json.loads(_browser.evaluate(base + "/clock", STALE, width=1280, height=720, settle=1.5,
+                                           cookies={"elmer_user": "1"}) or "{}")
+        check("the readings stopped: a strip says so, from when",
+              (got.get("shown"), "No new readings since" in got.get("strip", "")), (True, True))
+        check("  and that the source has not answered, and when it last tried",
+              ("has not answered since" in got.get("strip", ""), "last tried" in got.get("strip", "")), (True, True))
+        check("  the sky panel says why it is old, not that a new one is coming",
+              ("has not answered since" in got.get("sky", ""), "on its way" in got.get("sky", "")), (True, False))
+        check("  the bands say which reading they come from", "From the sky as read" in got.get("bands", ""), True)
+        check("  and nothing overflows for it", got.get("over"), [0, 0])
+        sky_file.unlink()
+        got = json.loads(_browser.evaluate(base + "/clock", STALE, width=1280, height=720, settle=1.5,
+                                           cookies={"elmer_user": "1"}) or "{}")
+        check("a current reading: no strip, and the bands say nothing of it",
+              (got.get("shown"), "From the sky as read" in got.get("bands", "")), (False, False))
+        got = json.loads(_browser.evaluate(base + "/clock", SILENT, width=1280, height=720, settle=1.0,
+                                           cookies={"elmer_user": "1"}) or "{}")
+        check("the unit stops answering the page: the strip says since when",
+              (got.get("shown"), "The unit has not answered since" in got.get("strip", "")), (True, True))
         got = json.loads(_browser.evaluate(base + "/clock", PAGE, width=1920, height=1080, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")
         check("off again, UTC is large and local in 24-hour to the minute",

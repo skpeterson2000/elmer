@@ -3193,6 +3193,27 @@ on the screen. The filter is on the root rather than the body: a filtered
 body becomes what the page's fixed layout is measured against, and the map
 and the panels collapse. What it costs a Pi is part of the Pi measurement.
 
+**It says when its readings have stopped.** A Pi left on overnight with
+the clock up lost its connection, and in the morning showed yesterday's sky
+and yesterday's band forecast as if they were current; the only sign was
+"912 minutes old, a new one on its way" in the small grey line under the
+sky, and no new one was on its way. It was caught only by opening a second
+copy elsewhere and seeing the two disagree. So `propagation` now keeps how
+its fetches have been going (`_tries`): when the last one failed and since
+when they have been failing, cleared by one that works. A stale snapshot
+carries `failing_since` and `tried`, and the clock puts a strip across the
+top in the type a room can read - no new readings since when, the source
+not answering since when, last tried when - the sky panel says why it is
+old instead of promising a new one, and the bands say which reading they
+are worked out from. A reading a few minutes past CACHE_MINUTES with a fetch
+under way is not news; one with fetches failing, or an hour old, is. The
+page also keeps when the unit last answered it, so a clock open on another
+machine whose Pi has stopped says that rather than freezing. After a failed
+fetch the next waits RETRY_AFTER_FAIL_S, five minutes: a clock asks every
+minute, and a Pi with no route out should not start a three-request fetch
+with fifteen-second timeouts every minute all night. The source's own error
+goes to the log, not the screen.
+
 **The moon for EME** (`clock_eme`, off unless asked: few operators bounce)
 is the EME page's arithmetic on the clock, not a second copy of it. The
 panel is `celestial.eme_outlook`, word for word, and a sked partner's

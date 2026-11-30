@@ -109,6 +109,16 @@ _cache = {"at": None, "data": None, "where": None}
 # should send three requests upstream, not thirty.
 _cache_lock = threading.Lock()
 _refreshing = threading.Event()
+# How the fetches have been going, so a page showing an old reading can say
+# why it is old. `since` is when they started failing and stays put while
+# they go on failing; a fetch that works clears it. A unit that has lost its
+# connection overnight is otherwise indistinguishable, on its own screen,
+# from one that read the sky a minute ago.
+_tries = {"at": None, "ok": None, "error": None, "since": None}
+# After a fetch that failed, the next one waits this long. A station clock
+# asks every minute, and a Pi with no route out should not spend the night
+# starting a three-request fetch with fifteen-second timeouts every minute.
+RETRY_AFTER_FAIL_S = 300
 
 
 def _fetch(url, timeout=15):
@@ -447,6 +457,9 @@ def _refresh_behind(lat, lon):
     """Fetch a new reading in the background, for a page served a stale one."""
     if _refreshing.is_set():
         return
+    failed_at = _tries["at"] if _tries["ok"] is False else None
+    if failed_at is not None and (datetime.now(timezone.utc) - failed_at).total_seconds() < RETRY_AFTER_FAIL_S:
+        return
     _refreshing.set()
 
     def work():
@@ -500,8 +513,13 @@ def snapshot(lat=None, lon=None, force=False):
         # Said plainly, so a page showing an old reading can say so rather than
         # presenting it as this minute's.
         out["stale"] = True
-        out["refreshing"] = True
+        out["refreshing"] = _refreshing.is_set()
         out["age_minutes"] = int(old.total_seconds() // 60)
+        tries = dict(_tries)
+        if tries["since"] is not None:
+            out["failing_since"] = tries["since"].isoformat()
+            out["tried"] = tries["at"].isoformat()
+            out["try_error"] = tries["error"]
         return out
     return _build(lat, lon, where, now)
 
@@ -514,6 +532,8 @@ def _build(lat, lon, where, now):
         # The cache is left alone: a reading that is old beats none at all, and
         # the caller above has already handed the old one over.
         log.warning("space weather: could not reach hamqsl.com (%s)", exc)
+        _tries.update(at=now, ok=False, error=f"could not reach hamqsl.com ({exc})",
+                      since=_tries["since"] or now)
         return {"ok": False, "error": f"could not reach hamqsl.com ({exc})",
                 "fetched": now.isoformat()}
 
@@ -594,6 +614,9 @@ def _build(lat, lon, where, now):
     }
     with _cache_lock:
         _cache["at"], _cache["data"], _cache["where"] = now, data, where
+    if _tries["since"] is not None:
+        log.info("space weather: hamqsl.com answered again, after failing since %s", _tries["since"].isoformat())
+    _tries.update(at=now, ok=True, error=None, since=None)
     return data
 
 

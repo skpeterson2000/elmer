@@ -20,6 +20,10 @@ marked as old, and the new one is fetched behind the page. Pressing Refresh
 still waits, because that is somebody asking to be told something new, and a
 unit with nothing cached at all still waits, because it has nothing else to
 give. Nothing upstream is contacted by this test.
+
+And a source that keeps failing is admitted to: the page is told since when,
+and the next try waits five minutes, so a unit with no connection neither
+says "a new one on its way" all night nor starts a fetch every minute.
 """
 import sys
 import time
@@ -174,6 +178,50 @@ before = dict(CALLS)
 P.snapshot(lat=36.57, lon=-121.95)
 check("a different place is fetched, not served from the last one",
       CALLS["ham"], before["ham"] + 1)
+
+print("\na source that keeps failing is said to be failing, and not asked every minute")
+# A unit that lost its connection overnight showed yesterday's sky on its
+# station clock as "a new one on its way" until morning. Now the page is
+# told since when the source has not answered, and a Pi with no route out
+# waits five minutes between tries rather than starting one a minute.
+
+
+def settle():
+    for _ in range(60):
+        time.sleep(0.1)
+        if not P._refreshing.is_set():
+            break
+
+
+clear()
+P._tries.update(at=None, ok=None, error=None, since=None)
+timed()
+age(P.CACHE_MINUTES + 30)
+BREAK["ham"] = True
+timed()
+settle()
+took, got = timed()
+check("the page is told since when it has failed", got.get("failing_since") is not None, True)
+check("  and when it last tried", got.get("tried") is not None, True)
+check("  and that nothing is on its way meanwhile", got.get("refreshing"), False)
+since, asked = got.get("failing_since"), CALLS["ham"]
+for _ in range(5):
+    timed()
+settle()
+check("five more pages inside five minutes ask nothing upstream", CALLS["ham"], asked)
+P._tries["at"] -= timedelta(seconds=P.RETRY_AFTER_FAIL_S + 1)
+timed()
+settle()
+took, got = timed()
+check("five minutes on it tries again, and keeps the time it began failing",
+      (CALLS["ham"], got.get("failing_since")), (asked + 1, since))
+BREAK["ham"] = False
+P._tries["at"] -= timedelta(seconds=P.RETRY_AFTER_FAIL_S + 1)
+timed()
+settle()
+took, got = timed()
+check("when it answers again the reading is current, and nothing is said of failing",
+      (got.get("stale"), got.get("failing_since")), (None, None))
 
 print("\n" + ("FAILED: " + ", ".join(FAILS) if FAILS else "all ok"))
 sys.exit(1 if FAILS else 0)

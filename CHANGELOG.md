@@ -5,6 +5,10 @@ which in this repository is written as a sentence about what changed for
 the person using it. `git log` has the rest. The build a unit runs is the
 short commit id on its dashboard and in every problem report.
 
+## 2026-11-30
+
+- The station clock says when its readings have stopped: a strip across the top, no new readings since when, the source not answering since when and when it last tried, with the sky panel saying why it is old rather than "a new one on its way" and the bands saying which reading they come from. If the unit itself stops answering, the strip says that. While fetches fail the unit tries every five minutes rather than every minute.
+
 ## 2026-11-29
 
 - The station clock's idle test waits for the clock's script before touching it, so a slow machine no longer fails it: the clock's markup is there before the listener that hears the touch, and on a CI runner the test's touch landed in that gap.
