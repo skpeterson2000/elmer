@@ -6413,6 +6413,22 @@ exists, so `elmer/db.py` carries `migrate()` and `PRAGMA user_version` for the
 rest. Since an update only ever lands when somebody asks for one, a forgotten
 migration is a bad afternoon on one machine rather than every Pi at once.
 
+A new database is opened by more than one at once: the warm-up and the first
+page on a unit's first start, threads of the one server. It used to be made a
+statement at a time, each committed on its own, with its version set last,
+and a second connection arriving in between saw tables at version 0, took
+them for an old database to upgrade and renamed tables the first was still
+making - "no such table: exam", "database is locked" - which a busy Windows
+CI runner showed as test servers answering 500, once the runner kept those
+servers' errors. Now `migrate()` takes a lock within the process and a write
+transaction across processes (`BEGIN IMMEDIATE`), asks the version again
+once it holds them, and makes a new database whole in that one transaction;
+the first operator is added with `INSERT OR IGNORE`; and the switch to WAL,
+which SQLite refuses at once rather than waiting while another connection
+has the file, is tried again for a few seconds. tests/test_db_first_open.py
+opens a new database from eight threads and from four processes at once,
+many times over.
+
 ## Giving it an icon
 
 Drop an image at `elmer/static/icon.png` (or `.svg`, `.jpg`, `.webp`) and it

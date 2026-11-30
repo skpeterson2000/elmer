@@ -134,7 +134,11 @@ def the_splash():
     # splash_left_at); the upper bounds allow a probe every half second or
     # second and a page to load. The warm-up starts on the first request,
     # so the slow case is read from that.
-    slow = splash_left_at(8.0)
+    # A window long enough to see it go: the eight seconds, the probes after
+    # them and a page to load. Twelve was too few on a Windows runner busy
+    # with three other scripts, and the splash was still waiting, correctly,
+    # when the test stopped looking. It bounds nothing; the checks below do.
+    slow = splash_left_at(8.0, settle=16.0)
     check("a warm-up taking 8 s holds the splash past its 4 s hold, until it is done",
           slow is not None and slow[1] >= 8.0, True)
     quick = splash_left_at(0.0)

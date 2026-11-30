@@ -24,6 +24,7 @@ would not hand the radio to.
 import json
 import logging
 import sqlite3
+import threading
 from datetime import date, datetime, timezone
 from pathlib import Path
 from . import paths
@@ -346,20 +347,51 @@ def migrate(conn):
     The whole thing runs in one transaction: an interruption, a power cut or a
     failure part way through leaves the database exactly as it was.
     """
-    import logging
-    log = logging.getLogger("elmer")
     version = conn.execute("PRAGMA user_version").fetchone()[0]
     if version >= SCHEMA_VERSION:
         return version
+    # One at a time, and the question asked again once it is this one's turn.
+    # A new database used to be made a statement at a time, each committed on
+    # its own, with its version set last: a second connection arriving in
+    # between - the warm-up and the first page, on a unit's first start - saw
+    # tables at version 0, took them for an old database to upgrade, and
+    # renamed tables the first was still making ("no such table: exam",
+    # "database is locked"). Now a new database is made in one write
+    # transaction, which another process waits on as well, and threads of
+    # this one wait on the lock before they look.
+    with _migrating:
+        return _migrate(conn)
 
-    if not conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'profile'"
-    ).fetchone():
-        for statement in _statements():      # a new database is born current
-            conn.execute(statement)
-        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-        conn.commit()
-        return SCHEMA_VERSION
+
+_migrating = threading.Lock()
+
+
+def _migrate(conn):
+    import logging
+    log = logging.getLogger("elmer")
+    was = conn.isolation_level
+    conn.isolation_level = None
+    try:
+        conn.execute("BEGIN IMMEDIATE")      # the write lock, across processes too
+        try:
+            version = conn.execute("PRAGMA user_version").fetchone()[0]
+            if version >= SCHEMA_VERSION:    # somebody else made it while this waited
+                conn.execute("COMMIT")
+                return version
+            if not conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'profile'"
+            ).fetchone():
+                for statement in _statements():      # a new database is born current
+                    conn.execute(statement)
+                conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                conn.execute("COMMIT")
+                return SCHEMA_VERSION
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+    finally:
+        conn.isolation_level = was
 
     log.info("migrating the database from version %s to %s - "
              "existing progress becomes the first user",
@@ -590,6 +622,25 @@ def migrate(conn):
     return SCHEMA_VERSION
 
 
+def _wal(conn):
+    """Put the file in WAL mode, once - it is kept in the file after that.
+    Switching needs the file to itself for a moment, and SQLite says "locked"
+    at once rather than waiting its timeout, so on a new database opened by
+    two at once (the warm-up and the first page) the second is told so: it
+    tries again for a few seconds, by which time the first has done it."""
+    import time
+    for attempt in range(100):
+        try:
+            if str(conn.execute("PRAGMA journal_mode").fetchone()[0]).lower() == "wal":
+                return
+            conn.execute("PRAGMA journal_mode=WAL")
+            return
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc) or attempt == 99:
+                raise
+            time.sleep(0.05)
+
+
 def connect(path=None, user_id=None):
     # Read DB_PATH now rather than binding it as a default when this module is
     # imported: a default is fixed at import time, so pointing DB_PATH at
@@ -598,7 +649,7 @@ def connect(path=None, user_id=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=15, factory=Connection)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
+    _wal(conn)
     conn.execute("PRAGMA foreign_keys=ON")
     migrate(conn)
     # Every time, not only on a migration: a table added by a later release
@@ -609,7 +660,7 @@ def connect(path=None, user_id=None):
     # There is always somebody: an ELMER with no users has no dashboard to show
     # and nowhere to put the first answered question.
     if not conn.execute("SELECT 1 FROM profile LIMIT 1").fetchone():
-        conn.execute("INSERT INTO profile (id, name, created) VALUES (1, ?, ?)",
+        conn.execute("INSERT OR IGNORE INTO profile (id, name, created) VALUES (1, ?, ?)",
                      ("Operator", today()))
         conn.commit()
     # An id that names nobody - a stale cookie, a user since removed - is not
