@@ -145,11 +145,45 @@ def shows_the_server():
           (rc, "which the test only saw as a number" in text), (1, True))
 
 
+SERVER_500 = """
+import subprocess, sys, time, urllib.request
+sys.path[:0] = [%r, %r]
+import _isolate, _browser  # noqa: F401
+port = _browser._free_port()
+code = ("import sys; sys.path.insert(0, %r)\\nfrom elmer import app as A\\n"
+        "@A.app.route('/boom')\\ndef boom():\\n    raise RuntimeError('the reason behind the 500')\\n"
+        "A.app.run(host='127.0.0.1', port=%%d, use_reloader=False)" %% port)
+srv = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+for _ in range(100):
+    try:
+        urllib.request.urlopen("http://127.0.0.1:%%d/api/ping" %% port, timeout=1)
+        break
+    except OSError:
+        time.sleep(0.2)
+try:
+    urllib.request.urlopen("http://127.0.0.1:%%d/boom" %% port)
+finally:
+    srv.terminate()
+    srv.wait()
+"""
+
+
+def shows_a_spawned_server():
+    print("\n-- a server a script started, which answered 500 --")
+    where = Path(tempfile.mkdtemp())
+    script = where / "test_boom.py"
+    script.write_text(SERVER_500 % (str(ROOT / "tests"), str(ROOT), str(ROOT)), encoding="utf-8")
+    name, rc, took, text = runtests.run_one(script, 4, 90, where)
+    check("its traceback is in what the runner reports, though it never set up a log",
+          (rc, "the reason behind the 500" in text), (1, True))
+
+
 def main():
     ports()
     alone()
     hangs()
     shows_the_server()
+    shows_a_spawned_server()
     print("\n" + ("ALL PASS" if not FAILS else f"FAILURES: {FAILS}"))
     return 1 if FAILS else 0
 

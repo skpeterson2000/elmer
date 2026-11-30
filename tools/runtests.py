@@ -105,6 +105,11 @@ def run_one(path, block, timeout, logs):
     states = logs / (path.stem + "-state")
     states.mkdir(exist_ok=True)
     env["ELMER_TEST_STATE_ROOT"] = str(states)
+    site = logs / "_site"
+    if not (site / "sitecustomize.py").exists():
+        site.mkdir(exist_ok=True)
+        (site / "sitecustomize.py").write_text(SITE, encoding="utf-8")
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (str(site), env.get("PYTHONPATH", "")) if p)
     kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}
     started = time.perf_counter()
     proc = subprocess.Popen([sys.executable, "-u", str(path)], cwd=ROOT, env=env, stdout=subprocess.PIPE,
@@ -124,11 +129,28 @@ def run_one(path, block, timeout, logs):
     return path.stem, rc, took, text
 
 
+# Started in every Python the runner starts - the scripts, and the servers a
+# script starts in turn. A test's server often never sets up ELMER's own log,
+# and sends what it prints nowhere, so a 500 it answered was a number and no
+# more. In a process whose ELMER_STATE is one of the runner's (tests/_isolate
+# puts it there), warnings and errors go to a file in that state folder too,
+# which server_log() shows when the script fails. Nothing else changes.
+SITE = """import logging, os
+_state, _root = os.environ.get("ELMER_STATE"), os.environ.get("ELMER_TEST_STATE_ROOT")
+if _state and _root and os.path.abspath(_state).startswith(os.path.abspath(_root)) and os.path.isdir(_state):
+    _h = logging.FileHandler(os.path.join(_state, "process-%d.log" % os.getpid()), encoding="utf-8", delay=True)
+    _h.setLevel(logging.WARNING)
+    _h.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s: %(message)s"))
+    logging.getLogger().addHandler(_h)
+"""
+
+
 def server_log(states, lines=40):
-    """The end of every ELMER log the failed script's servers wrote: a test
-    sees a 500 as a number, and the traceback behind it is only here."""
+    """The end of every log the failed script's servers wrote - ELMER's own,
+    and the warnings and errors SITE kept: a test sees a 500 as a number,
+    and the traceback behind it is only here."""
     out = []
-    for log in sorted(states.rglob("elmer.log")):
+    for log in sorted(list(states.rglob("elmer.log")) + list(states.rglob("process-*.log"))):
         try:
             tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]
         except OSError:
