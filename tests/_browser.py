@@ -351,7 +351,16 @@ class _Browser:
         try:
             target = self.sock.call("Target.createTarget", url="about:blank", browserContextId=context,
                                     width=w, height=h)["targetId"]
-            page = _Socket(self.port, f"/devtools/page/{target}", url)
+            # A page that closes as it is opened, before anything has been
+            # asked of it, is the browser not bringing it up - under a busy
+            # machine, now and then - and is worth a fresh browser and another
+            # go, as a launch that never answered is. Nothing has happened on
+            # the page yet, so trying again cannot do anything twice.
+            try:
+                page = _Socket(self.port, f"/devtools/page/{target}", url)
+                page.call("Page.enable")
+            except (PageSilent, OSError) as exc:
+                raise _LaunchFlake(f"the page did not open: {exc}") from None
             return _drive(page, url, out, w, h, js, settle, cookies, clip)
         finally:
             if page is not None:
