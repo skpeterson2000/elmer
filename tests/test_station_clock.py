@@ -21,12 +21,17 @@ What is being proved, and why:
 - In a real browser at 800x480, 1280x720, 1920x1080 and 3840x2160, and
   on a tall 600x1024: nothing overflows; the clocks and the map are always
   there; panels are left out whole and only from the lowest rank; the sky
-  carries its age and the bands panel its sample size; and the page asks
-  nothing of anywhere but the unit.
+  carries its age; the bands say what their strip is, and the forecast's
+  score only once there is one, with its count; and the page asks nothing of
+  anywhere but the unit.
 - No panel is left out while the column beside the map has room for it: the
   log used to go missing under the map with the column beside it half empty.
 - Local time large, when the operator asks: it trades sizes and places with
   UTC, keeps the seconds, and still fits the smallest and the tall screen.
+- The line under the bands says whether the calibration still stands, by
+  the guide's rules for when to run it - never run, a month no run
+  measured, older than a third of a year, the station moved - and the
+  forecast's live score only once there is one, with its count.
 - Protect night vision: a screenshot of the page, read pixel by pixel, has
   no green or blue in it at all, and the band words still run brightest to
   darkest from Excellent to Closed, since brightness is all that is left.
@@ -183,6 +188,27 @@ def the_moon_for_eme():
           ["FN31", "FN31pr", "EN36", None, None, None, None])
 
 
+def the_standing():
+    from elmer import forecastlog as F
+    print("\n-- whether the calibration still stands --")
+    now = datetime(2026, 11, 30, tzinfo=timezone.utc)
+    table = {"made": "2026-11-28T15:00:00+00:00", "lat": 46.6, "lon": -94.3,
+             "months": {"11": {"_made": "2026-11-28T15:00:00+00:00"}, "10": {"_made": "2026-06-01T00:00:00+00:00"}}}
+    state = lambda t, lat, lon, when=now: F.standing(t, lat, lon, when)["state"]  # noqa: E731
+    check("never run: none", state(None, 46.6, -94.3), "none")
+    check("this month from a run two days ago: current", state(table, 46.6, -94.3), "current")
+    check("this month from a run four months and more ago: due",
+          state(table, 46.6, -94.3, datetime(2026, 10, 15, tzinfo=timezone.utc)), "due")
+    check("a month no run measured: month", state(table, 46.6, -94.3, datetime(2026, 12, 2, tzinfo=timezone.utc)),
+          "month")
+    check("the station 2,100 km from where it was run: moved", state(table, 27.8, -97.4), "moved")
+    from elmer import app as appmod
+    far = appmod._standing_here(table, 27.8, -97.4, {"units": "imperial"})
+    check("  how far, in the operator's units, from the server", (far["km"], far["distance"]), (2108, 1310))
+    check("  a table from before runs kept their place is never said to have moved",
+          state({k: v for k, v in table.items() if k not in ("lat", "lon")}, 27.8, -97.4), "current")
+
+
 def the_api():
     from elmer import app as appmod, game, propagation, spotlog
     print("\n-- /api/clock, with no network --")
@@ -274,6 +300,14 @@ new Promise(async resolve => {
                    if (!out) return null;
                    out.hidden = false; const need = out.offsetHeight; out.hidden = true;
                    return {left_out: out.id, fits: need + 8 < side.clientHeight - used}; })(),
+    scored: (() => { if (typeof ckOutlook === 'undefined' || !ckOutlook) return '';
+                     const o = JSON.parse(JSON.stringify(ckOutlook));
+                     o.record = {skill: {by_lead: {'6': {n: 30, mae: 1.234}}}};
+                     paintBands(o); const t = document.querySelector('#ck-bands .body').textContent;
+                     paintBands(ckOutlook); return t; })(),
+    calwords: typeof calibrationWords === 'function'
+      ? [calibrationWords({state: 'due', made: '2026-06-01T12:00:00+00:00'}), calibrationWords({state: 'moved', km: 1000, distance: 621}),
+         calibrationWords({state: 'month'}), calibrationWords({state: 'current', made: '2026-11-28T15:00:00+00:00'})] : [],
     away: performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin)),
     beacons: moments}));
 })
@@ -365,12 +399,27 @@ def in_a_browser():
             check(name + ":   the bands and the sky always shown", fitted[:2], RANK[:2])
             check(name + ":   left out whole, and only from the lowest rank", fitted, RANK[:len(fitted)])
             check(name + ":   the sky carries its age", "read " in got.get("sky", ""), True)
-            check(name + ":   the bands carry the record's sample size", "readings" in got.get("bands", ""), True)
+            check(name + ":   the bands say what the strip is, and nothing of a record not yet made",
+                  ("Now and the next six hours" in got.get("bands", ""), "Not yet enough" in got.get("bands", "")),
+                  (True, False))
             check(name + ":   nothing asked of anywhere but the unit", got.get("away"), [])
             room = got.get("room")
             check(name + ":   no panel left out while the column beside the map has room for it",
                   bool(room and room.get("fits") and w > h), False)
             if w == 1920:
+                check("a unit never calibrated says so, and where to do it",
+                      "Not calibrated for this place yet: Calibrate my forecast, on the Propagation page."
+                      in got.get("bands", ""), True)
+                words = got.get("calwords") or ["", "", "", ""]
+                check("  one due says from when, and what would bring it up to date",
+                      ("Jun 1, 2026" in words[0], "a quarter run" in words[0]), (True, True))
+                check("  one fitted elsewhere says how far, in the operator's units", "about 621 mi from here" in words[1],
+                      True)
+                check("  a month never measured says so", "This month is not calibrated yet" in words[2], True)
+                check("  and a current one says so quietly", words[3], "Calibrated for here: this month from a run on "
+                      "Nov 28, 2026.")
+                check("once there is a record, the score is said with its count",
+                      "off by 1.2 MHz on average here (30 readings)" in got.get("scored", ""), True)
                 check("the page's beacons are the server's, at the same instants", got.get("beacons"), want_beacons)
                 check("on a full HD screen, all six panels", fitted, RANK)
                 check("a General's bands are none of them dimmed", got.get("dimmed"), [])
@@ -487,6 +536,7 @@ def main():
     the_log()
     the_moon_for_eme()
     the_spots()
+    the_standing()
     the_api()
     in_a_browser()
     print("\n" + ("ALL PASS" if not FAILS else f"FAILURES: {FAILS}"))

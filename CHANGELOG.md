@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-30
 
+- The station clock says under its bands whether the forecast's calibration still stands - current, with the run's date, or that a quarter run, a new run for a moved station, or a first run would bring it up to date - instead of "not yet enough record here (0 readings)", and gives the forecast's live score only once there is one. A calibration run now keeps the QTH it was run for, to a tenth of a degree.
 - A new database opened by two at once - the warm-up and the first page, on a unit's first start - comes up whole instead of failing with "database is locked" or "no such table": it is made in one write transaction, the version asked again once it is this one's turn. Found by the Windows test runner, once it kept its test servers' errors.
 - The Library opens on the books on the table, then the search and ELMER's topics in those books, then what you have printed, then the card catalogue, with the awards and the license papers at the foot as before.
 - A test that fails because a server it started answered with an error now shows that server's own warnings and errors, though the server never set up a log: the runner has every Python it starts keep them in the test's own folder.

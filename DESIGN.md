@@ -3230,6 +3230,20 @@ minute, and a Pi with no route out should not start a three-request fetch
 with fifteen-second timeouts every minute all night. The source's own error
 goes to the log, not the screen.
 
+**The line under the bands** says whether the calibration still stands
+(`forecastlog.standing`), by the guide's own rules for when to run it: never
+run; a month no run measured; this month's from a run more than
+CAL_DUE_DAYS (120) old, where a quarter run would bring it up to date; or the
+station more than CAL_MOVED_KM (500) from where it was calibrated - a run now
+keeps its QTH, to a tenth of a degree, and a table from before that is never
+said to have moved. It used to say "not yet enough record here to say how
+good the forecast is (0 readings)", which across a room read as the unit not
+knowing where it was. It was the live score - an outlook written down and a
+sonde-measured MUF six hours later, 24 times - which a unit far from any
+sonde close enough to count as its own may never collect; the calibration
+page explains that, so the clock gives the score only once there is one,
+with its count, and otherwise rests (Scott, 2026-11-30).
+
 **The moon for EME** (`clock_eme`, off unless asked: few operators bounce)
 is the EME page's arithmetic on the clock, not a second copy of it. The
 panel is `celestial.eme_outlook`, word for word, and a sked partner's

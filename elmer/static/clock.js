@@ -85,7 +85,7 @@ function tick() {
   if (beacons) {
     beacons.innerHTML = ckBeaconsAt(now).map(b =>
       '<div class="ck-row"><span class="mono">' + (b.khz / 1000).toFixed(3) + '</span> <b>' + b.call +
-      '</b> <span class="k">' + esc(b.where) + '</span><span class="v">' + b.left + ' s</span></div>').join('') +
+      '</b> <span class="k">' + esc(b.where) + '</span><span class="v">' + b.left + '&nbsp;s</span></div>').join('') +
       '<div class="tiny muted">The schedule, not a status: NCDXF says which are on the air.</div>';
     // Said once: after that the panel is fit()'s to show or leave out, and
     // a second's tick must not put back a panel the screen had no room for.
@@ -372,6 +372,26 @@ function paintStale() {
 }
 window.ckPaintStale = paintStale;
 
+/* Whether the calibration still stands for here and now, by the guide's
+   rules for when to run it (forecastlog.standing): a quiet line when it does,
+   and what would bring it up to date when it does not. */
+function calibrationWords(st) {
+  if (!st) return '';
+  const day = iso => { const d = iso ? new Date(iso) : null;
+    return d && !isNaN(d) ? d.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric'}) : ''; };
+  const there = 'on the Propagation page';
+  switch (st.state) {
+    case 'current': return 'Calibrated for here: this month from a run on ' + day(st.made) + '.';
+    case 'due': return 'This month\'s calibration is from a run on ' + day(st.made) +
+                       '; a quarter run ' + there + ' would bring it up to date.';
+    case 'month': return 'This month is not calibrated yet; a quarter run ' + there + ' would measure it.';
+    case 'moved':
+      return 'Calibrated about ' + st.distance + ' ' + CK.unit + ' from here; run it again for this QTH, ' + there + '.';
+    case 'none': return 'Not calibrated for this place yet: Calibrate my forecast, ' + there + '.';
+  }
+  return '';
+}
+
 function paintBands(o) {
   if (!o || !o.ok) {
     body('ck-bands').innerHTML = '<span class="muted">No outlook without a reading of the sky.</span>';
@@ -390,15 +410,19 @@ function paintBands(o) {
       '</span><span class="ck-strip">' + cells + '</span></div>';
   }).join('');
   // How good the outlook has been, from this unit's own record, with the
-  // count beside it - or that there is not yet enough to know.
+  // count beside it - said only once there is a record to say. Until then
+  // the line rests: "not yet enough record here" read across a room as the
+  // unit not knowing where it was, when the calibration page already says
+  // what the record is and how it grows (Scott, 2026-11-30).
   let record = '';
   const six = o.record && o.record.skill && o.record.skill.by_lead && o.record.skill.by_lead['6'];
   if (!o.located) record = 'Now only: set a QTH for the next six hours from here.';
-  else if (six && six.n >= 24 && six.mae != null) {
-    record = 'Six hours ahead, the MUF forecast has been off by ' + six.mae.toFixed(1) +
-      ' MHz on average here (' + six.n + ' readings).';
-  } else {
-    record = 'Not yet enough record here to say how good the forecast is (' + ((six && six.n) || 0) + ' readings).';
+  else {
+    record = calibrationWords(o.record && o.record.standing);
+    if (six && six.n >= 24 && six.mae != null) {
+      record += ' Six hours ahead, the MUF forecast has been off by ' + six.mae.toFixed(1) +
+        ' MHz on average here (' + six.n + ' readings).';
+    }
   }
   const sky = (ckClock && ckClock.sky) || {};
   const from = sky.stale && sky.fetched ? 'From the sky as read ' + when(sky.fetched) + '. ' : '';

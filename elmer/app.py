@@ -5293,6 +5293,15 @@ def api_path_bands():
     return jsonify(out)
 
 
+def _standing_here(table, lat, lon, settings):
+    """forecastlog.standing, with how far a moved station is in the
+    operator's own units, as every distance on a page is."""
+    out = forecastlog.standing(table, lat, lon)
+    if out.get("km") is not None:
+        out["distance"] = round(units.from_km(out["km"], settings.get("units")))
+    return out
+
+
 def _calibration_summary(table):
     """The table as one sentence's worth of facts: when, on what, and this
     month's factors - for the strip under the band, not the whole table."""
@@ -5542,6 +5551,7 @@ def api_propagation_outlook():
             record = {"adjustment": adj, "skill": forecastlog.skill(),
                       "drift": verdict if (verdict and verdict["moved"]) else forecastlog.latest_drift(),
                       "calibration": _calibration_summary(table),
+                      "standing": _standing_here(table, lat, lon, settings),
                       "persistence": {"days": persist_days,
                                       "hours": sum(1 for p in (persist or []) if p)}}
         except Exception:                          # the ledger must never cost the page

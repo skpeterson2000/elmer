@@ -634,6 +634,40 @@ def save_calibration(table, merge=True):
 _cal_cache = {}
 
 
+# Whether the calibration still stands for here and now, by the guide's own
+# rules for when to run it: once for a QTH, again after moving the station
+# far enough to matter, and every few months as a quarter run so the current
+# season stands on recent sky. Said on the station clock in a line, so a unit
+# left up for weeks says when a run would be worth five minutes.
+CAL_DUE_DAYS = 120            # "every few months": a third of a year
+CAL_MOVED_KM = 500            # "far enough to matter": a different slab of F layer
+
+
+def standing(table, lat=None, lon=None, now=None):
+    """{"state": "none" | "moved" | "month" | "due" | "current", ...} for a
+    table and the QTH it is being used at. A table from before runs kept
+    their place has no "lat", and is never said to have moved."""
+    now = now or datetime.now(timezone.utc)
+    if not table:
+        return {"state": "none"}
+    if lat is not None and lon is not None and table.get("lat") is not None and table.get("lon") is not None:
+        from .geo import distance_km
+        km = distance_km(float(lat), float(lon), float(table["lat"]), float(table["lon"]))
+        if km > CAL_MOVED_KM:
+            return {"state": "moved", "km": round(km)}
+    entry = (table.get("months") or {}).get(now.strftime("%m"))
+    if not entry:
+        return {"state": "month", "month": now.strftime("%m")}
+    made = entry.get("_made") or table.get("made")
+    try:
+        when = datetime.fromisoformat(made)
+        when = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+        days = (now - when).days
+    except (TypeError, ValueError):
+        return {"state": "current", "made": made}
+    return {"state": "due" if days > CAL_DUE_DAYS else "current", "made": made, "days": days}
+
+
 def calibration():
     """The unit's calibration table, or None if it has never calibrated."""
     path = ledger() / CALIBRATION_FILE

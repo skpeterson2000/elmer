@@ -142,6 +142,10 @@ class Job:
                          + (f", the calibration in force {h24:.2f}" if h24 else "")
                          + f", the new table {a24:.2f}"
                          + (f"; 'same as yesterday' manages {p24:.2f}." if p24 else "."))
+            # The QTH it was run for, to a tenth of a degree as the ledger
+            # keeps it, so the clock can say when the station has moved far
+            # enough that it is worth running again.
+            table["lat"], table["lon"] = round(self.lat, 1), round(self.lon, 1)
             forecastlog.save_calibration(table)
             forecastlog._cal_cache.clear()
             self.result = {"before": _slim(bare), "after": _slim(after), "table": table,

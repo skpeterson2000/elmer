@@ -259,6 +259,12 @@ from datetime import datetime, timedelta, timezone
 now = datetime.now(timezone.utc)
 day = now.replace(hour=0, minute=0, second=0, microsecond=0)
 mins = max(10, int((now - day).total_seconds() // 60))
+# A calibration run two days ago for this QTH, so the line under the bands
+# reads as a calibrated unit's does. It holds no factors, so the forecast in
+# the figure is the model's own, not a made-up correction.
+from elmer import forecastlog
+forecastlog.save_calibration({"made": (now - timedelta(days=2)).isoformat(), "days": 365, "stations": [],
+                              "months": {now.strftime("%%m"): {}}, "lat": 46.6, "lon": -94.3}, merge=False)
 for i, (c, f, m, sent, rcvd) in enumerate([
         ("W1AW", 14062, "CW", "599", "579"), ("K5QRP", 14060, "CW", "579", "599"),
         ("N4XYZ", 14285, "SSB", "59", "57"), ("VE3AAA", 7038, "CW", "599", "589"),
