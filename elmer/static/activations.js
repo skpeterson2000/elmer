@@ -485,3 +485,47 @@ document.addEventListener('click', e => {
   acPickRef(a.dataset.ref);
 });
 
+
+
+/* State parks held whole, for finding a park by its name: the ones held,
+   each with a way to let it go, and one more to hold. The QTH's own state is
+   offered first. Holding is one request to POTA and a press, never a load. */
+async function acStates(d) {
+  if (!d) {
+    try { d = await api('/api/references/states'); } catch (e) { return; }
+  }
+  const box = document.getElementById('ac-states-held');
+  const pick = document.getElementById('ac-state-pick');
+  if (!box || !pick) return;
+  box.innerHTML = (d.held || []).length
+    ? d.held.map(s => '<span class="pill">' + escapeHTML(s.name) + ' &middot; ' + s.parks +
+        ' <button class="btn sm ghost" data-state-drop="' + escapeHTML(s.code) + '" title="let this list go">&times;</button></span>').join('')
+    : '<span class="tiny muted">none held</span>';
+  const held = new Set((d.held || []).map(s => s.code));
+  const choices = (d.regions || []).filter(([code]) => !held.has(code));
+  if (d.suggest && !held.has(d.suggest)) {
+    const i = choices.findIndex(([code]) => code === d.suggest);
+    if (i > 0) choices.unshift(choices.splice(i, 1)[0]);
+  }
+  pick.innerHTML = choices.map(([code, name]) => '<option value="' + escapeHTML(code) + '">' + escapeHTML(name) + '</option>').join('');
+}
+
+document.addEventListener('click', async e => {
+  const drop = e.target.closest('[data-state-drop]');
+  const hold = e.target.closest('#ac-state-hold');
+  if (!drop && !hold) return;
+  const say = document.getElementById('ac-state-say');
+  const code = drop ? drop.dataset.stateDrop : (document.getElementById('ac-state-pick') || {}).value;
+  if (!code) return;
+  if (hold) { hold.disabled = true; say.textContent = 'asking POTA for ' + code + '…'; }
+  try {
+    const d = await postJSON('/api/references/state', {code: code, drop: !!drop});
+    say.textContent = drop ? '' : (d.ok ? d.parks + ' parks held for ' + code + '.' : (d.error || 'could not hold that list'));
+    await acStates();
+  } catch (err) {
+    say.textContent = 'could not reach POTA just now.';
+  }
+  if (hold) hold.disabled = false;
+});
+
+acStates();

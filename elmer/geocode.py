@@ -10,6 +10,7 @@ Grid squares, decimal coordinates and place names are all accepted by
 know the name of the lake they are pointing at is the wrong way round.
 """
 import json
+import logging
 import math
 import re
 import time
@@ -17,6 +18,8 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 from . import paths
+
+log = logging.getLogger("elmer")
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = paths.STATE / "geocode"
@@ -78,7 +81,9 @@ def _cached(name, fetch):
         except ValueError:
             path.unlink(missing_ok=True)
     value = fetch()
-    if value is not None:
+    # Nothing found is not kept: OpenStreetMap answering a name with nothing
+    # once - a moment's trouble on its side - used to be remembered for good.
+    if value:
         path.write_text(json.dumps(value))
         # A place looked up is one this unit now holds, and the log must not
         # name it - see bugreport.held_names, which reads this cache.
@@ -110,6 +115,17 @@ def _place(row):
     }
 
 
+# Whether the last name lookup reached OpenStreetMap at all, so a page can
+# tell "there is no such place" from "the lookup could not be reached" - the
+# second is a unit with its connection down, and said as that.
+_last = {"failed": False}
+
+
+def lookup_failed():
+    """True when the last name lookup could not reach OpenStreetMap."""
+    return _last["failed"]
+
+
 def search(query, limit=6):
     """Places matching a name, best match first. Empty list if nothing found."""
     query = (query or "").strip()
@@ -121,11 +137,120 @@ def search(query, limit=6):
             rows = _get(SEARCH, {"q": query, "format": "jsonv2",
                                  "limit": max(1, min(10, limit)),
                                  "addressdetails": 0})
-        except Exception:
+        except Exception as exc:
+            # Said in the log, without the name asked for (bugreport keeps
+            # place names out of it). It used to be nothing at all, and a
+            # unit with no connection said only that it could not place a
+            # city everybody knows.
+            _last["failed"] = True
+            log.warning("place lookup: could not reach OpenStreetMap (%s: %s)", type(exc).__name__, exc)
             return None
+        _last["failed"] = False
         return [_place(r) for r in rows]
 
     return _cached(f"s_{query}_{limit}", fetch) or []
+
+
+# --- towns held on the unit ---------------------------------------------------
+#
+# A town ELMER already holds - the few hundred shipped with it, and the ones
+# fetched around this station - is found by name with no network at all, and
+# a name typed a little wrong is read as the nearest it holds, said so. The
+# world is full of bad spellers, and OpenStreetMap is no help to them: it
+# answers "Corpus Cristi" with nothing.
+
+STATES = {
+    "alabama": "AL", "alaska": "AK", "arizona": "AZ", "arkansas": "AR", "california": "CA",
+    "colorado": "CO", "connecticut": "CT", "delaware": "DE", "florida": "FL", "georgia": "GA",
+    "hawaii": "HI", "idaho": "ID", "illinois": "IL", "indiana": "IN", "iowa": "IA", "kansas": "KS",
+    "kentucky": "KY", "louisiana": "LA", "maine": "ME", "maryland": "MD", "massachusetts": "MA",
+    "michigan": "MI", "minnesota": "MN", "mississippi": "MS", "missouri": "MO", "montana": "MT",
+    "nebraska": "NE", "nevada": "NV", "new hampshire": "NH", "new jersey": "NJ", "new mexico": "NM",
+    "new york": "NY", "north carolina": "NC", "north dakota": "ND", "ohio": "OH", "oklahoma": "OK",
+    "oregon": "OR", "pennsylvania": "PA", "rhode island": "RI", "south carolina": "SC",
+    "south dakota": "SD", "tennessee": "TN", "texas": "TX", "utah": "UT", "vermont": "VT",
+    "virginia": "VA", "washington": "WA", "west virginia": "WV", "wisconsin": "WI", "wyoming": "WY",
+    "district of columbia": "DC", "puerto rico": "PR", "alberta": "AB", "british columbia": "BC",
+    "manitoba": "MB", "new brunswick": "NB", "newfoundland and labrador": "NL", "nova scotia": "NS",
+    "ontario": "ON", "prince edward island": "PE", "quebec": "QC", "saskatchewan": "SK",
+}
+CLOSE_ENOUGH = 0.82            # how alike a typed name must be to a held one
+
+
+def _norm(text):
+    return " ".join(re.sub(r"[^a-z0-9 ]+", " ", (text or "").lower()).split())
+
+
+def _split(text):
+    """("corpus christi", "TX") from "Corpus Christi, Tx", "corpus christi
+    texas" or "Corpus Christi TX"; the region is None when none is given."""
+    raw = (text or "").strip()
+    if "," in raw:
+        name, _, region = raw.rpartition(",")
+        region = _norm(region)
+        code = STATES.get(region) or (region.upper() if len(region) == 2 else None)
+        if code:
+            return _norm(name), code
+        return _norm(raw), None
+    words = _norm(raw).split()
+    for n in (3, 2, 1):                    # "new mexico" before "mexico"; "tx"
+        if len(words) > n:
+            tail = " ".join(words[-n:])
+            code = STATES.get(tail) or (tail.upper() if n == 1 and len(tail) == 2
+                                        and tail.upper() in STATES.values() else None)
+            if code:
+                return " ".join(words[:-n]), code
+    return " ".join(words), None
+
+
+def _held():
+    """Every town on the unit: the shipped list and those fetched around it."""
+    from . import places
+    rows = list(places._load_bundled())
+    try:
+        for path in sorted(places.CACHE.glob("*.json")):
+            try:
+                rows += json.loads(path.read_text()).get("places") or []
+            except (OSError, ValueError, AttributeError):
+                continue
+    except OSError:
+        pass
+    return [r for r in rows if r.get("name") and r.get("lat") is not None]
+
+
+def _as_place(row, read_as=None):
+    region = row.get("region") or ""
+    short = row["name"] + (", " + region if region else "")
+    out = {"name": short, "short": short, "kind": "town", "lat": float(row["lat"]),
+           "lon": float(row["lon"]), "grid": to_grid(float(row["lat"]), float(row["lon"])), "held": True}
+    if read_as:
+        out["read_as"] = read_as
+    return out
+
+
+def held(text, close=False):
+    """A town ELMER holds, by name: exactly (any case, any punctuation, the
+    state as its two letters or its name), or with `close`, the nearest
+    spelling it holds - marked with what was typed, so the page can say it
+    read one as the other. None when it holds no such town, or the name
+    alone fits more than one (Springfield) and no state was given."""
+    name, region = _split(text)
+    if not name:
+        return None
+    rows = [r for r in _held() if not region or (r.get("region") or "").upper() == region]
+    exact = [r for r in rows if _norm(r["name"]) == name]
+    if len({(r["name"], r.get("region")) for r in exact}) == 1:
+        return _as_place(exact[0])
+    if exact or not close:
+        return None
+    import difflib
+    names = {}
+    for r in rows:
+        names.setdefault(_norm(r["name"]), []).append(r)
+    near = difflib.get_close_matches(name, list(names), n=1, cutoff=CLOSE_ENOUGH)
+    if near and len({(r["name"], r.get("region")) for r in names[near[0]]}) == 1:
+        return _as_place(names[near[0]][0], read_as=text.strip())
+    return None
 
 
 def reverse(lat, lon):
@@ -176,7 +301,41 @@ def resolve(text, allow_lookup=True):
     if spot:
         return spot
 
+    # A town held on the unit, spelled as held: no network, no wait.
+    town = held(text)
+    if town:
+        return town
+    # A park held on the unit - every National Park Service unit ships with
+    # the program, and a state's whole list is held when the operator asks -
+    # by its POTA code or its name.
+    from . import references
+    # Only what plainly means a park, here: "Gettysburg" is the town before
+    # the battlefield, and the town is the network's to find.
+    park = references.by_name(text, plainly=True)
+    if park:
+        return park
+
+    # Not asked to look further: what is plain stops here, and the looser
+    # readings below wait for the network to have had its turn - Make
+    # Contact asks this way first, before it tries the text as a callsign.
     if not allow_lookup:
         return None
     found = search(text, limit=1)
-    return found[0] if found else None
+    if found:
+        return found[0]
+    # Nothing from OpenStreetMap - no such name, or no connection: a park
+    # held whose name holds what was typed ("Padre Island"), then the nearest
+    # spelling of a town, then of a park, the unit holds, said as such.
+    # Not for a name the unit holds as a town: "Springfield" is several
+    # towns, and not the Springfield Armory because it is the one park whose
+    # name holds the word.
+    if _names_a_town(text):
+        return held(text, close=True)
+    return references.by_name(text) or held(text, close=True) or references.by_name(text, close=True)
+
+
+def _names_a_town(text):
+    """Whether what was typed is the name of a town the unit holds."""
+    name, region = _split(text)
+    return any(_norm(r["name"]) == name and (not region or (r.get("region") or "").upper() == region)
+               for r in _held())

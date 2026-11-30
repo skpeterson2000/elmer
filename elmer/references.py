@@ -30,6 +30,7 @@ coordinates, which are the ones the operator would drive to.
 """
 import json
 import logging
+import re
 import time
 import urllib.error
 import urllib.request
@@ -210,19 +211,115 @@ def fetch(lat, lon, radius_km=DEFAULT_RADIUS_KM, label=None, say=None):
     }
     areas = [a for a in held() if a.get("label") != area["label"]]
     areas.append(area)
-    _write(areas)
+    _write(areas=areas)
     return area
 
 
-def _write(areas):
+def _write(areas=None, states=None):
+    """Write the held lists; whichever of the two is not given is kept."""
     STORE.parent.mkdir(parents=True, exist_ok=True)
     STORE.write_text(json.dumps({
         "note": "Parks and summits fetched while connected, held for when "
                 "there is no signal. Yours, keyed to where you go.",
-        "areas": areas}, indent=1))
+        "areas": held() if areas is None else areas,
+        "states": held_states() if states is None else states}, indent=1))
 
 
-_held = {"stamp": None, "areas": []}
+_held = {"stamp": None, "areas": [], "states": {}}
+
+
+# --------------------------------------------------------------------------
+# a state's parks, held whole, for finding a park by its name
+# --------------------------------------------------------------------------
+#
+# "Fetch what is near" holds what is within a day's drive of one place. A
+# park asked for by name - in Make Contact, in a location box - may be
+# anywhere, and fetching every state's list to be ready for it would be fifty
+# requests and tens of thousands of parks on a card for somebody who goes to
+# five or six. So a state's whole list is held when the operator presses for
+# it, on the Parks page or from Make Contact when a park's state is not held:
+# one request to POTA (api.pota.app/location/parks/US-TX), nothing else sent.
+# The National Park Service units ship with the program and need none of it.
+
+REGIONS = {
+    "US-AL": "Alabama", "US-AK": "Alaska", "US-AZ": "Arizona", "US-AR": "Arkansas",
+    "US-CA": "California", "US-CO": "Colorado", "US-CT": "Connecticut", "US-DE": "Delaware",
+    "US-DC": "District of Columbia", "US-FL": "Florida", "US-GA": "Georgia", "US-HI": "Hawaii",
+    "US-ID": "Idaho", "US-IL": "Illinois", "US-IN": "Indiana", "US-IA": "Iowa", "US-KS": "Kansas",
+    "US-KY": "Kentucky", "US-LA": "Louisiana", "US-ME": "Maine", "US-MD": "Maryland",
+    "US-MA": "Massachusetts", "US-MI": "Michigan", "US-MN": "Minnesota", "US-MS": "Mississippi",
+    "US-MO": "Missouri", "US-MT": "Montana", "US-NE": "Nebraska", "US-NV": "Nevada",
+    "US-NH": "New Hampshire", "US-NJ": "New Jersey", "US-NM": "New Mexico", "US-NY": "New York",
+    "US-NC": "North Carolina", "US-ND": "North Dakota", "US-OH": "Ohio", "US-OK": "Oklahoma",
+    "US-OR": "Oregon", "US-PA": "Pennsylvania", "US-RI": "Rhode Island", "US-SC": "South Carolina",
+    "US-SD": "South Dakota", "US-TN": "Tennessee", "US-TX": "Texas", "US-UT": "Utah",
+    "US-VT": "Vermont", "US-VA": "Virginia", "US-WA": "Washington", "US-WV": "West Virginia",
+    "US-WI": "Wisconsin", "US-WY": "Wyoming", "US-PR": "Puerto Rico",
+    "CA-AB": "Alberta", "CA-BC": "British Columbia", "CA-MB": "Manitoba", "CA-NB": "New Brunswick",
+    "CA-NL": "Newfoundland and Labrador", "CA-NS": "Nova Scotia", "CA-ON": "Ontario",
+    "CA-PE": "Prince Edward Island", "CA-QC": "Quebec", "CA-SK": "Saskatchewan",
+}
+
+
+def held_states():
+    """{code: {"fetched", "parks"}} for every state whose whole list is held."""
+    held()
+    return _held["states"]
+
+
+def state_counts():
+    """[{"code", "name", "parks", "fetched"}] for the states held, by name."""
+    return sorted(({"code": code, "name": REGIONS.get(code, code), "parks": len(row.get("parks") or []),
+                    "fetched": row.get("fetched")} for code, row in held_states().items()),
+                  key=lambda r: r["name"])
+
+
+def region_code(text):
+    """The POTA location code for a state or province named or abbreviated
+    ("TX", "Texas", "US-TX"), or None."""
+    t = " ".join((text or "").replace(".", " ").split()).strip()
+    if not t:
+        return None
+    up = t.upper()
+    if up in REGIONS:
+        return up
+    for code, name in REGIONS.items():
+        if up == code.split("-")[1] or t.lower() == name.lower():
+            return code
+    return None
+
+
+def hold_state(code):
+    """Fetch and hold one state's whole park list. Returns how many parks,
+    or None when POTA could not be reached (said in the log by _get)."""
+    code = region_code(code)
+    if not code:
+        return None
+    rows = _get(POTA_PARKS.format(code=code))
+    if rows is None:
+        return None
+    parks = [{"kind": "park", "ref": p["reference"], "name": p.get("name") or p["reference"],
+              "lat": round(p["latitude"], 4), "lon": round(p["longitude"], 4),
+              "where": p.get("locationDesc") or code, "grid": p.get("grid") or "",
+              "activations": p.get("activations") or 0}
+             for p in rows if p.get("reference") and p.get("latitude") is not None
+             and p.get("longitude") is not None]
+    states = dict(held_states())
+    states[code] = {"fetched": time.time(), "parks": parks}
+    _write(states=states)
+    log.info("references: held %d parks for %s", len(parks), code)
+    return len(parks)
+
+
+def drop_state(code):
+    """Let one state's whole list go. True if it was held."""
+    code = region_code(code)
+    states = dict(held_states())
+    if code not in states:
+        return False
+    del states[code]
+    _write(states=states)
+    return True
 
 
 def held():
@@ -240,13 +337,16 @@ def held():
         st = path.stat()
         stamp = (str(path), st.st_mtime_ns, st.st_size)
     except OSError:
+        _held["states"] = {}
         return []
     if _held["stamp"] != stamp:
         try:
-            _held["areas"] = json.loads(path.read_text()).get("areas", [])
+            whole = json.loads(path.read_text())
+            _held["areas"] = whole.get("areas", [])
+            _held["states"] = whole.get("states") or {}
         except (OSError, ValueError) as exc:
             log.warning("references: could not read %s, holding nothing: %s", path, exc)
-            _held["areas"] = []
+            _held["areas"], _held["states"] = [], {}
         _held["stamp"] = stamp
     return _held["areas"]
 
@@ -271,11 +371,19 @@ def find(ref):
     for row in national():
         if row["ref"] == ref:
             return dict(row)
-    for area in held():
-        for row in (area.get("parks") or []) + (area.get("summits") or []):
-            if row["ref"].upper() == ref:
-                return dict(row)
+    for row in _every_held():
+        if row["ref"].upper() == ref:
+            return dict(row)
     return None
+
+
+def _every_held():
+    """Every held reference that is not a shipped national one: what was
+    fetched around places, and every state's whole list."""
+    rows = [r for a in held() for r in (a.get("parks") or []) + (a.get("summits") or [])]
+    for state in held_states().values():
+        rows += state.get("parks") or []
+    return rows
 
 
 def search(text, limit=8):
@@ -284,7 +392,7 @@ def search(text, limit=8):
     if not words:
         return []
     seen, out = set(), []
-    for row in national() + [r for a in held() for r in (a.get("parks") or []) + (a.get("summits") or [])]:
+    for row in national() + _every_held():
         hay = (row["name"] + " " + row["ref"]).lower()
         if row["ref"] in seen or not all(w in hay for w in words):
             continue
@@ -292,6 +400,87 @@ def search(text, limit=8):
         out.append(dict(row))
     out.sort(key=lambda r: (not r["ref"].lower().startswith(words[0]), -(r.get("activations") or 0)))
     return out[:limit]
+
+
+PARKISH = ("park", "forest", "wildlife", "recreation", "refuge", "preserve", "seashore", "lakeshore",
+           "monument", "trail", "area", "historic", "battlefield", "memorial", "reservoir", "wilderness")
+
+
+def _norm(text):
+    return " ".join("".join(c if c.isalnum() else " " for c in (text or "").lower()).split())
+
+
+def by_name(text, close=False, plainly=False):
+    """One park ELMER holds, by what was typed: its POTA code (US-0690), or
+    its name or enough of it ("Padre Island", "Goose Island State Park, TX").
+    A state at the end narrows it to that state's parks. Several matching and
+    none plainly the one meant is no answer - "Grand" is not a park. With
+    `close`, a name typed a little wrong is read as the nearest park name
+    held, marked with what was typed. With `plainly`, only what plainly means
+    a park - its exact name, or words that say park ("Goose Island State
+    Park") - so a town that shares a park's name is still the network's to
+    answer first: "Gettysburg" is a town before it is a battlefield. Returns
+    a place, or None."""
+    raw = (text or "").strip()
+    if not raw:
+        return None
+    if re.fullmatch(r"[A-Za-z]{1,3}-\d{4,5}", raw):
+        row = find(raw)
+        return _as_place(row) if row else None
+    name, region = raw, None
+    if "," in raw:
+        head, _, tail = raw.rpartition(",")
+        region = region_code(tail)
+        if region:
+            name = head
+    words = _norm(name)
+    if not words:
+        return None
+    rows = [r for r in national() + _every_held() if r.get("kind", "park") == "park"
+            and (not region or region in (r.get("where") or ""))]
+    hits = [r for r in rows if all(w in _norm(r["name"]) for w in words.split())]
+    exact = [r for r in hits if _norm(r["name"]) == words]
+    begins = [r for r in hits if _norm(r["name"]).startswith(words)]
+    if plainly and not exact and not any(w in words.split() for w in PARKISH):
+        return None
+    for group in (exact, hits if len({r["ref"] for r in hits}) == 1 else [], begins if len({r["ref"] for r in begins}) == 1 else []):
+        if group:
+            return _as_place(group[0])
+    if hits or not close:
+        return None
+    import difflib
+    names = {}
+    for r in rows:
+        names.setdefault(_norm(r["name"]), []).append(r)
+    near = difflib.get_close_matches(words, list(names), n=1, cutoff=0.82)
+    if near and len({r["ref"] for r in names[near[0]]}) == 1:
+        return _as_place(names[near[0]][0], read_as=raw)
+    return None
+
+
+def _as_place(row, read_as=None):
+    from .geocode import to_grid
+    out = {"name": f"{row['name']} ({row['ref']})", "short": row["name"], "kind": "park", "ref": row["ref"],
+           "lat": float(row["lat"]), "lon": float(row["lon"]),
+           "grid": row.get("grid") or to_grid(float(row["lat"]), float(row["lon"])), "held": True}
+    if read_as:
+        out["read_as"] = read_as
+    return out
+
+
+def state_not_held(text):
+    """For a park asked for by name and not found: the state named at the
+    end of it, when that state's whole list is not held - {"code", "name"} -
+    so the page can offer to hold it. None otherwise, or when what was typed
+    does not look like a park."""
+    raw = (text or "").strip()
+    if "," not in raw:
+        return None
+    head, _, tail = raw.rpartition(",")
+    code = region_code(tail)
+    if not code or code in held_states() or not any(w in _norm(head).split() for w in PARKISH):
+        return None
+    return {"code": code, "name": REGIONS.get(code, code)}
 
 
 def nearby(lat, lon, kind=None, limit=12, radius_km=None):

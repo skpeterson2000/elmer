@@ -116,8 +116,9 @@ package from the Python Package Index, asked for by name), the
 local coordinator's band plan for the QTH's state (or for the state a
 single-band sheet is printed for, when a trip's place is typed), the weather at a golf
 course from the National Weather Service (the course's, not yours), the POTA
-spot feed sampled every twenty minutes while the unit is on, and a park's or
-summit's record from POTA and SOTA when one is picked — and for what you ask
+spot feed sampled every twenty minutes while the unit is on, a park's or
+summit's record from POTA and SOTA when one is picked, and a state's whole
+park list from POTA when you press to hold that state's parks — and for what you ask
 it to look up, a callsign or a place - including the ground at a spot you ask
 to have rated, which sends that spot's coordinates to the USDA soil survey,
 the USGS water survey and the elevation service, and nothing else - and, when
@@ -3667,7 +3668,30 @@ sight, and a Lab that mixes the two makes the syllabus look bigger than it is.
 - **Path and line of sight** — the tool that answers "will this link work".
   Both ends take whatever you happen to know: a grid square, a lat,lon pair, or
   a place name such as "Walker, MN" or "Swamp Lake, Cass County, MN", resolved
-  through OpenStreetMap's Nominatim (cached, rate limited, no key).
+  through OpenStreetMap's Nominatim (cached, rate limited, no key). A town the
+  unit already holds - the shipped list and the towns fetched around the QTH -
+  is found first, by name, with no network (`geocode.held`); and when
+  Nominatim has nothing, or cannot be reached, a name typed a little wrong is
+  read as the nearest town held (difflib, 0.82 alike) and marked `read_as`,
+  so the page says it read one as the other. A name that fits several held
+  towns with no state given is not guessed at. A lookup that could not reach
+  Nominatim says so in the log, without the name, and the path tool asks
+  whether the connection is up instead of saying it could not place the town.
+  An empty answer is no longer cached: once was enough to keep it for good.
+  Parks are places too: `references.by_name` finds a park the unit holds - the
+  National Park Service units shipped in data/parks/national.json, and the
+  parks fetched around places or held a whole state at a time - by its POTA
+  code, its name or enough of it, a state at the end narrowing it. Before the
+  network, only what plainly means a park (its exact name, or a word such as
+  park, forest or seashore); after it, a park whose name holds what was typed,
+  so "Gettysburg" is the town first and the battlefield when there is no
+  network; never for a name the unit holds as a town, so "Springfield" is not
+  the Springfield Armory. A state's whole list is held on a press - the Parks
+  page, or Make Contact's offer for a park in a state not held - because an
+  operator goes to five or six states and fifty lists would be tens of
+  thousands of parks on a card.
+  This came from a unit whose connection had dropped, asked for Corpus
+  Christi, which it had shipped with all along.
   Great circle distance and bearing, radio horizon on the 4/3 earth radius,
   free-space loss, a full link budget with fade margin, and first Fresnel zone
   clearance checked against a real terrain profile from OpenTopoData SRTM 30 m.

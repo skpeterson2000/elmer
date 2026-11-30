@@ -129,14 +129,18 @@ def main():
     # Everything from the box to the center of the list is still the real path.
     from elmer import geocode
 
+    # Two Harbors, because the unit does not ship with it: a town it does,
+    # Duluth, is found on the unit with no geocoder at all (geocode.held).
     def fake_search(query, limit=6):
-        if (query or "").strip().lower().startswith("duluth"):
-            return [{"name": "Duluth, Minnesota", "short": "Duluth", "kind": "city",
-                     "lat": 46.7867, "lon": -92.1005, "grid": geocode.to_grid(46.7867, -92.1005)}]
+        if (query or "").strip().lower().startswith("two harbors"):
+            return [{"name": "Two Harbors, Minnesota", "short": "Two Harbors", "kind": "city",
+                     "lat": 47.0227, "lon": -91.6707, "grid": geocode.to_grid(47.0227, -91.6707)}]
         return []
     geocode.search = fake_search
+    d3 = c.get("/api/activations?outer=50&from=Two Harbors, MN").get_json()
+    check("a place typed is the center", d3["qth"], "Two Harbors")
     d3 = c.get("/api/activations?outer=50&from=Duluth, MN").get_json()
-    check("a place typed is the center", d3["qth"], "Duluth")
+    check("  and a town the unit ships with needs no geocoder", d3["qth"], "Duluth, MN")
     d4 = c.get("/api/activations?outer=50&from=Nowhereville").get_json()
     check("  and one that cannot be found falls back to here, and says so", (d4["qth"], "could not find" in (d4["band"]["note"] or "")), ("Pequot Lakes", True))
 

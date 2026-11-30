@@ -84,6 +84,19 @@ def resolve_to(text):
     place = geocode.resolve(text)
     if place and place.get("lat") is not None:
         return place
+    from . import references
+    state = references.state_not_held(text)
+    if state:
+        # A park in a state whose list is not held: offered, not fetched -
+        # holding a state is one request to POTA, and the operator's press.
+        return {"error": f"ELMER does not hold {state['name']}'s parks yet, so it cannot find \"{text}\" "
+                         f"among them.", "hold_state": state}
+    if geocode.lookup_failed():
+        # Not "no such place": the lookup was never answered. Said as what it
+        # is, with what still works without a connection.
+        return {"error": f"ELMER could not reach the place lookup just now, and \"{text}\" is not a town it "
+                         f"holds - is this unit's internet connection up? A grid square or a callsign "
+                         f"works without it."}
     return None
 
 
@@ -336,7 +349,8 @@ def _sky_link(here, there, band, watts=100.0, mode="ssb", site="residential"):
         "one_hop_km": sky.get("one_hop_km"),
         "read_at": sky.get("read_at"),
         "bands": _band_choices(None) if False else None,   # filled by link()
-        "to": {"short": there.get("short") or there.get("name"), "grid": there.get("grid")},
+        "to": {"short": there.get("short") or there.get("name"), "grid": there.get("grid"),
+               "read_as": there.get("read_as")},
     }
 
 
@@ -504,7 +518,10 @@ def predict(here, there, gear=(), license="Technician", watts=100.0, now=None,
                  "sun": sun_here},
         "to": {"short": there.get("short") or there.get("name"), "grid": there.get("grid"),
                "kind": there.get("kind"), "sun": sun_there,
-               "license_class": there.get("license_class")},
+               "license_class": there.get("license_class"),
+               # A name typed a little wrong and read as a town the unit
+               # holds: what was typed, so the page says which it read.
+               "read_as": there.get("read_as")},
         "km": round(km), "miles": round(km * 0.621371), "bearing": round(bearing),
         "back_bearing": round(back),
         "sight": sight,

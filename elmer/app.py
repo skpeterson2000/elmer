@@ -1479,7 +1479,7 @@ def api_path_to():
         abort(400, "where to?")
     there = pathto.resolve_to(text)
     if not there or there.get("lat") is None:
-        return jsonify({"ok": False, "located": True,
+        return jsonify({"ok": False, "located": True, "hold_state": (there or {}).get("hold_state"),
                         "note": (there or {}).get("error")
                         or f"ELMER could not place \"{text}\" - try a callsign, a grid square, or a town and state"})
     gear = [g for g in (request.args.get("gear") or "").split(",") if g in reachout.GEAR]
@@ -1873,6 +1873,38 @@ def api_activations_print():
                       {"want": want, "parks": len(parks),
                        "summits": len(summits), "shown": shown, **_card_meta(spare)})
     return _print_reply(row, _wants_raw(body))
+
+
+@app.route("/api/references/states")
+def api_reference_states():
+    """The states whose whole park list is held, for finding a park by name,
+    every state and province POTA lists by, and the QTH's own, offered first."""
+    connection = conn()
+    place = qth_for(connection, db.get_profile(connection)) or {}
+    suggest = None
+    if place.get("lat") is not None:
+        near, _source = places.nearest(place["lat"], place["lon"], limit=1)
+        suggest = references.region_code(near[0]["region"]) if near and near[0].get("region") else None
+    return jsonify({"held": references.state_counts(), "suggest": suggest,
+                    "regions": sorted(references.REGIONS.items(), key=lambda kv: kv[1])})
+
+
+@app.route("/api/references/state", methods=["POST"])
+def api_reference_state():
+    """Hold one state's whole park list, or let it go. A press, and local
+    only: holding is one request to POTA, the operator's to spend."""
+    _local_json_or_403()
+    body = request.get_json(silent=True) or {}
+    code = references.region_code(str(body.get("code") or ""))
+    if not code:
+        abort(400, "a state or province, as POTA lists it - US-TX, or Texas")
+    if body.get("drop"):
+        return jsonify({"ok": references.drop_state(code), "code": code, "held": references.state_counts()})
+    got = references.hold_state(code)
+    if got is None:
+        return jsonify({"ok": False, "code": code, "error": "could not reach POTA just now - is the "
+                                                            "unit's internet connection up?"}), 502
+    return jsonify({"ok": True, "code": code, "parks": got, "held": references.state_counts()})
 
 
 @app.route("/api/activations/prepare", methods=["POST"])
@@ -5689,6 +5721,12 @@ def api_geocode():
         results += geocode.search(query, limit=int(request.args.get("limit", 6)))
     except ValueError:
         results += geocode.search(query)
+    if not results:
+        # The geocoder unreachable, or no help with a misspelling: a town or a
+        # park the unit holds, by that name or the nearest spelling of it.
+        town = geocode.held(query, close=True) or references.by_name(query, close=True)
+        if town:
+            results.append(town)
     if not results:
         log.info("geocode found nothing for %r", query[:80])
     return jsonify({"results": results})

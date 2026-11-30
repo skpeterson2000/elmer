@@ -819,6 +819,8 @@ With a QTH set, the answer is local: the repeaters within reach and the bands op
 
 **The path drawn.** Under the numbers, the ground along the path from the thirty-meter elevation model, the line between the two antennas sagging with the curve of the earth, and the first Fresnel zone as a band about that line, which is the width of clear air the signal wants. The worst of the ground is marked, red where it stands above the line and green where the path clears at its tightest, and a hover reads the ground, the line and the clearance at any point. The vertical is stretched, feet against miles, and the picture says so. The zone on 2 meters is hundreds of feet wide at a few miles, so where it is wider than the hills it runs off the top and bottom of the picture, which is the point: the ground is inside it. This is where finer detail than the reach map's lives, and it is the reason the reach map stops where it does.
 
+**A town by name, connection or not.** A town ELMER carries - a few hundred across North America, and the ones it has fetched around your QTH - is found by name with no connection at all, in any case, with the state as its two letters or spelled out: *Corpus Christi, TX*, *corpus christi texas*. A name typed a little wrong is read as the nearest town it carries, and the answer says so: *Read "Corpus Cristi, TX" as Corpus Christi, TX.* Anything else - a beach, an island, a small town - is looked up on OpenStreetMap, which needs the unit's internet connection; if it cannot be reached, the answer says that, rather than that the place does not exist, and a grid square or a callsign still works.
+
 ![Make Contact](docs/screenshots/guide/out.png)
 
 ## Parks and summits
@@ -847,6 +849,8 @@ Under each stop:
 ![A day out: two parks, each with its leg, its light, its bands and its weather](docs/screenshots/guide/outing.png)
 
 ### Within a day's drive
+
+**State parks by name.** Every National Park Service unit ships with ELMER, so a national park, seashore or monument can be typed by name anywhere ELMER takes a place - Make Contact, the location boxes - with no connection: *Padre Island*, *Acadia*, or its POTA code, *US-0690*. State parks are thousands, so ELMER holds a state's whole list only when you ask: under **Within a day's drive**, pick a state - your QTH's is offered first - and press **Hold its parks**. That is one request to POTA, kept on the unit; the states held are listed with their counts, and the &times; beside one lets it go. In Make Contact, a park in a state you do not hold, such as *Goose Island State Park, TX*, says so and offers **Hold Texas's parks** right there. A name that plainly fits several parks, or a town, is not guessed at.
 
 **Within a day's drive** fetches the parks and summits between two distances of where you are, or of somewhere you type, and **Print nearest** puts the list on a sheet for the Printouts shelf. **One park or summit** looks one up by name or reference and shows what the people who went there actually did: which bands, which hours, what they said. **What counts** quotes each program's rules, **Whose land it is** quotes the regulations, and **What you would be carrying** judges your gear against each program: a vehicle whip is a park antenna and a disqualification on a summit. Neither program can give you permission to be somewhere.
 

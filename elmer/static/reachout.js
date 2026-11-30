@@ -83,6 +83,10 @@ function roPathCard(d) {
       '<span class="tiny mono muted">' + (d.to.grid && d.to.kind !== 'grid' ? escapeHTML(d.to.grid) + ' &middot; ' : '') +
         d.miles + ' mi / ' + d.km + ' km &middot; bearing ' + d.bearing + '&deg; (back ' + d.back_bearing + '&deg;)</span>' +
     '</div>' +
+    /* A name typed a little wrong, read as the nearest town the unit holds:
+       said, so a guess is never mistaken for what was asked. */
+    (d.to.read_as ? '<div class="tiny warntext">Read &ldquo;' + escapeHTML(d.to.read_as) + '&rdquo; as ' +
+                    escapeHTML(d.to.short || '') + '.</div>' : '') +
     '<p class="small" style="margin:.4rem 0">' +
       'Here ' + (RO_SUN[d.from.sun] || d.from.sun) + ', there ' + (RO_SUN[d.to.sun] || d.to.sun) + '. ' +
       escapeHTML(sight.verdict || '') + (sight.terrain ? ' <span class="tiny muted">(terrain: ' + escapeHTML(sight.source || '') + ')</span>' : '') +
@@ -155,7 +159,12 @@ async function roPath() {
   }
   clear.hidden = false;
   if (!d.ok) {
-    box.innerHTML = '<p class="tiny" style="color:var(--amber)">' + escapeHTML(d.note || '') + '</p>';
+    box.innerHTML = '<p class="tiny" style="color:var(--amber)">' + escapeHTML(d.note || '') + '</p>' +
+      /* A park in a state whose list is not held: the press that holds it -
+         one request to POTA - and then the same question asked again. */
+      (d.hold_state ? '<button class="btn sm" data-ro-hold="' + escapeHTML(d.hold_state.code) + '">Hold ' +
+                      escapeHTML(d.hold_state.name) + '&rsquo;s parks</button> <span class="tiny muted">one request ' +
+                      'to POTA, kept on this unit</span>' : '');
     return;
   }
   box.innerHTML = roPathCard(d);
@@ -619,3 +628,20 @@ try {
   const kept = localStorage.getItem('elmer_reach_to');
   if (kept) { document.getElementById('ro-to').value = kept; roPath(); }
 } catch (e) {}
+
+
+/* "Hold Texas's parks", under a park Make Contact could not find: the state's
+   whole list from POTA, kept, and the question asked again. */
+document.addEventListener('click', async e => {
+  const btn = e.target.closest('[data-ro-hold]');
+  if (!btn) return;
+  btn.disabled = true;
+  btn.textContent = 'Asking POTA…';
+  try {
+    const d = await postJSON('/api/references/state', {code: btn.dataset.roHold});
+    if (!d.ok) throw new Error(d.error || 'not held');
+    roPath();
+  } catch (err) {
+    btn.textContent = 'Could not reach POTA just now';
+  }
+});
