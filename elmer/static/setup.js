@@ -161,6 +161,10 @@
       if (firstBox) body.clock_local_first = firstBox.checked;
       const nightBox = document.getElementById('setup-clock-night');
       if (nightBox) body.clock_night = nightBox.checked;
+      const emeBox = document.getElementById('setup-clock-eme');
+      if (emeBox) body.clock_eme = emeBox.checked;
+      const partnerBox = document.getElementById('setup-eme-partner');
+      if (partnerBox) body.clock_eme_partner = partnerBox.value.trim();
       const restBox = document.getElementById('setup-rest');
       if (restBox) body.rest_minutes = +restBox.value;
       const announceBox = document.getElementById('setup-announce');

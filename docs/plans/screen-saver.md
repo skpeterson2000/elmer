@@ -233,9 +233,10 @@ it, and anything that writes to the operator's records.
    off at the set hours.
 4. **The Pi measurement.** An hour on a Pi 4 and a Pi 5, written into
    DESIGN.md, by day and with night vision on (its red is a filter over the
-   whole page, redrawn as the seconds tick). This was to come before the screen saver was on by default
-   anywhere; Scott chose ten minutes by default at step 2, so it now checks
-   a default already in place, and the default changes if it fails.
+   whole page, redrawn as the seconds tick). This was to come before the
+   screen saver was on by default anywhere; Scott chose ten minutes by
+   default at step 2, so it now checks a default already in place, and the
+   default changes if it fails.
 5. **The new sources**, one commit each, in the order Scott picks, each
    with its line under *What leaves a unit*, its switch, a test with the
    fetch stubbed, and a fetch that fails ending in the last reading and a
@@ -244,3 +245,8 @@ it, and anything that writes to the operator's records.
    many use once licensed): a choice to start the kiosk on the clock rather
    than the dashboard, and the operator ordering its panels. Offered, not
    started.
+
+Added along the way, at Scott's asking (2026-11-29), each a switch in the
+station settings: local time as the large clock; protect night vision, the
+page in shades of red; and the moon for EME, its footprint on the map, a
+panel ranked third, and a sked partner's common window by grid square.

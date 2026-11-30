@@ -304,6 +304,18 @@
       bands from Excellent down to Closed go from bright red to dark.</p>
 
     <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
+      <input type="checkbox" id="setup-clock-eme" {% if profile.settings.clock_eme %}checked{% endif %}>
+      The moon for EME on the station clock
+    </label>
+    <label class="setup-label" for="setup-eme-partner">Sked partner&rsquo;s grid square</label>
+    <input id="setup-eme-partner" maxlength="8" spellcheck="false" autocomplete="off" placeholder="FN31pr"
+           value="{{ profile.settings.get('clock_eme_partner', '') }}">
+    <p class="tiny muted">Where on Earth the moon is up, drawn on the map, and a
+      panel of its own: where to point from here, how good a path it is and
+      why, and when it rises and sets. With a partner&rsquo;s grid, when the
+      moon is up at both ends in the next day. Leave the grid blank for none.</p>
+
+    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
       <input type="checkbox" id="setup-commercial" {% if profile.settings.commercial %}checked{% endif %}>
       Show the commercial pools
     </label>

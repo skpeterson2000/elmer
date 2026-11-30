@@ -165,6 +165,42 @@ def permitted(license_class):
                    if bandplan.privileges_for(b["name"], license_class)} | {"11m"})
 
 
+def partner_grid(text):
+    """A sked partner's grid square as the clock keeps it - FN31 or FN31pr,
+    letters in their usual cases - or None when it is not one."""
+    from . import geocode
+    g = "".join(str(text or "").split())
+    if not geocode.from_grid(g):
+        return None
+    return g[:2].upper() + g[2:4] + g[4:].lower()
+
+
+def eme_view(lat, lon, partner=None, when=None):
+    """The moon for moonbounce, from the QTH: the EME page's own outlook
+    (where it is, the verdict and why, the path loss against the average,
+    how far from the sun, its declination, rise and set), the moon's hour
+    angle and declination for the footprint on the map, and - with a sked
+    partner's grid - the moon's height there and the windows in the next
+    day when both ends see it. Nothing fetched; a clock and arithmetic."""
+    from . import celestial, geocode
+    when = when or datetime.now(timezone.utc)
+    eme = celestial.eme_outlook(lat, lon, when)
+    out = {k: eme.get(k) for k in ("altitude", "azimuth", "declination", "loss_db", "sun_separation",
+                                    "verdict", "reasons", "rise", "set", "up")}
+    moon = celestial.moon_position(when)
+    out["gha"], out["dec"] = round(moon["gha"], 3), round(moon["dec"], 3)
+    grid = partner_grid(partner) if partner else None
+    if grid:
+        plat, plon = geocode.from_grid(grid)
+        spans = celestial.common_window(lat, lon, plat, plon, start=when, hours=24)
+        out["partner"] = {
+            "grid": grid, "lat": plat, "lon": plon,
+            "altitude": round(celestial.moon_altitude_azimuth(plat, plon, when, moon)[0], 1),
+            "km": round(geo.distance_km(lat, lon, plat, plon)),
+            "windows": [[a.isoformat(timespec="minutes"), b.isoformat(timespec="minutes")] for a, b in spans]}
+    return out
+
+
 EMISSION = {"CW": "cw", "SSB": "ssb", "USB": "ssb", "LSB": "ssb", "FT8": "ft8", "FT4": "ft8",
             "AM": "am", "FM": "fm"}
 

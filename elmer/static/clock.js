@@ -160,10 +160,39 @@ function drawMap() {
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(glyph, X(lon) + 1, Y(lat) + 1);
     ctx.fillStyle = color; ctx.fillText(glyph, X(lon), Y(lat));
   };
+  if (CK.eme) {
+    // The moon's footprint: everywhere it is above the horizon now. Its edge
+    // is one latitude for each longitude, as the sun's terminator is, so it
+    // is a line across the map and the moon's side is closed off at a pole.
+    const edge = [];
+    for (let lon = -180; lon <= 180; lon += 2) edge.push([lon, ckFootprint(lon)]);
+    const pole = ckClock.moon.lat >= 0 ? 90 : -90;
+    ctx.beginPath();
+    edge.forEach(([lon, lat], n) => n ? ctx.lineTo(X(lon), Y(lat)) : ctx.moveTo(X(lon), Y(lat)));
+    ctx.lineTo(X(180), Y(pole)); ctx.lineTo(X(-180), Y(pole)); ctx.closePath();
+    ctx.fillStyle = 'rgba(190,215,255,.10)'; ctx.fill();
+    ctx.beginPath();
+    edge.forEach(([lon, lat], n) => n ? ctx.lineTo(X(lon), Y(lat)) : ctx.moveTo(X(lon), Y(lat)));
+    ctx.setLineDash([Math.max(4, w / 160), Math.max(3, w / 240)]);
+    ctx.strokeStyle = 'rgba(200,222,255,.75)'; ctx.lineWidth = Math.max(1, w / 900); ctx.stroke();
+    ctx.setLineDash([]);
+  }
   mark(ckClock.sun.lat, ckClock.sun.lon, '☀', '#ffd66b');
   mark(ckClock.moon.lat, ckClock.moon.lon, '☽', '#f3f6ff');
   if (ckClock.located) mark(ckClock.lat, ckClock.lon, '◯', '#ffffff');
+  const partner = CK.eme && ckClock.eme && ckClock.eme.partner;
+  if (partner) mark(partner.lat, partner.lon, '◆', '#dbe4f0');
 }
+
+/* Where the moon sits on the horizon, at a longitude: the latitude where
+   sin(alt) = sin(lat) sin(dec) + cos(lat) cos(dec) cos(H) is nought, with H
+   the moon's hour angle there - the line the EME page and celestial.py use. */
+function ckFootprint(lon) {
+  const D2R = Math.PI / 180, m = ckClock.moon;
+  const dec = Math.abs(m.lat) < 0.01 ? 0.01 : m.lat;
+  return Math.atan(-Math.cos((lon - m.lon) * D2R) / Math.tan(dec * D2R)) / D2R;
+}
+window.ckFootprint = ckFootprint;
 
 /* ---------- the panels ---------- */
 
@@ -223,6 +252,45 @@ function paintSun(d) {
   if (!d.located) lines.push('<div class="tiny muted">Set a QTH for the times from here.</div>');
   body('ck-sun').innerHTML = lines.join('');
   show('ck-sun', true);
+}
+
+const EME_WORD = {good: 'q4', fair: 'q2', poor: 'q1', down: 'q0'};
+
+function paintEme(d) {
+  if (!CK.eme) return;
+  const e = d.eme;
+  if (!e) {
+    body('ck-eme').innerHTML = '<span class="muted">' + (d.located ? 'The moon is not in hand this minute.'
+                                                                    : 'Set a QTH for the moon from here.') + '</span>';
+    show('ck-eme', true);
+    return;
+  }
+  const row = (k, v) => '<div class="ck-row"><span class="k">' + k + '</span><span class="v">' + v + '</span></div>';
+  const lines = [];
+  lines.push('<div><span class="ck-eme-word ' + (EME_WORD[e.verdict] || 'q0') + '">' + esc(e.verdict) + '</span> ' +
+             '<span class="tiny">' + esc((e.reasons || []).join('; ')) + '</span></div>');
+  if (e.up) {
+    lines.push(row('Point', 'az ' + Math.round(e.azimuth) + '° · el ' + Math.round(e.altitude) + '°'));
+    if (e.set) lines.push(row('Sets', at(e.set)));
+  } else if (e.rise) lines.push(row('Rises', at(e.rise)));
+  const loss = e.loss_db || 0;
+  lines.push(row('Path loss', Math.abs(loss) < 0.05 ? 'the average'
+                 : Math.abs(loss).toFixed(1) + ' dB ' + (loss > 0 ? 'over' : 'under') + ' the average'));
+  lines.push(row('From the sun', Math.round(e.sun_separation) + '°'));
+  lines.push(row('Declination', (e.declination >= 0 ? '+' : '') + Math.round(e.declination) + '°'));
+  const p = e.partner;
+  if (p) {
+    const spans = p.windows || [];
+    const now = Date.now();
+    let when = 'no window in the next day';
+    if (spans.length) {
+      const [a, b] = spans[0];
+      when = new Date(a).getTime() <= now + 60000 ? 'both see it now, until ' + at(b) : 'both see it ' + at(a) + '–' + at(b);
+    }
+    lines.push(row('Sked, ' + esc(p.grid), (p.distance != null ? p.distance + ' ' + esc(CK.unit) + ' · ' : '') + when));
+  }
+  body('ck-eme').innerHTML = lines.join('');
+  show('ck-eme', true);
 }
 
 function paintSpots(sp) {
@@ -345,7 +413,8 @@ async function loadClock() {
     console.warn('station clock: /api/clock did not answer: ' + e);
     return;
   }
-  paintWhere(ckClock); paintSky(ckClock.sky); paintSun(ckClock); paintSpots(ckClock.spots); paintLog(ckClock.log);
+  paintWhere(ckClock); paintSky(ckClock.sky); paintEme(ckClock); paintSun(ckClock); paintSpots(ckClock.spots);
+  paintLog(ckClock.log);
   layout();
 }
 

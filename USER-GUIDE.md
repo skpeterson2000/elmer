@@ -619,6 +619,8 @@ It fits whatever screen it is on - a seven-inch Pi display, a laptop, a televisi
 - **NCDXF beacons, by the schedule.** Which of the eighteen beacons is on each of the five frequencies this second, and how long it has left. This is the published schedule, not whether a beacon is on the air - NCDXF says which are off.
 - **The log.** How many contacts you have logged this UTC day, and the last one. A fact, not a target.
 
+**The moon, for EME.** Switch on **The moon for EME on the station clock** in your station settings and the map gains a dashed line around everywhere the moon is above the horizon now, and a panel of its own: where to point from here, how good a path it is and why, the path loss against the average, how far the moon is from the sun, its declination, and when it rises or sets. Put a sked partner's grid square in **Sked partner's grid square** and their end is marked with a diamond, with the distance and the next stretch when the moon is up at both ends. It is the EME page's own arithmetic, and nothing is fetched for it.
+
 **Protect night vision.** In a dark shack, switch on **Protect night vision on the station clock** in your station settings. The whole clock - the type, the map, the bands - goes to shades of red, with no white, green or blue anywhere on it, so a glance at it does not cost your eyes their dark adaptation. With color gone, brightness says how good a band is: Excellent is the brightest red and Closed the darkest. The map is dimmed further, so the daylit side is not a lamp in the room.
 
 Nothing on it is fetched for it. The sky is the reading every page shares, the spots are the sample the unit takes anyway, and the rest is a clock and arithmetic.

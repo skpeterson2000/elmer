@@ -1165,6 +1165,7 @@ def clock_page():
     return render_template("clock.html", clock24=bool(settings.get("clock24")),
                            local_first=bool(settings.get("clock_local_first")),
                            night=bool(settings.get("clock_night")),
+                           eme=bool(settings.get("clock_eme")),
                            license_class=held, permitted=shackclock.permitted(held),
                            d_layer_dip=round(propagation.D_LAYER_DIP, 3),
                            unit=units.short(settings.get("units")),
@@ -1231,6 +1232,14 @@ def api_clock():
             row["distance"] = round(units.from_km(row["km"], settings.get("units")))
     out["spots"] = {"as_of": live.get("as_of"), "stale": live.get("stale"), "rows": rated,
                     "count": len(live.get("spots") or [])}
+    if settings.get("clock_eme") and out["located"]:
+        try:
+            out["eme"] = shackclock.eme_view(lat, lon, settings.get("clock_eme_partner"), now)
+            if out["eme"].get("partner"):
+                out["eme"]["partner"]["distance"] = round(units.from_km(out["eme"]["partner"]["km"],
+                                                                        settings.get("units")))
+        except Exception:                          # never at the clock's expense
+            log.exception("station clock: the moon for EME")
     return jsonify(out)
 
 
@@ -10211,6 +10220,21 @@ def api_settings():
         # The station clock in shades of red only, to keep the eyes' dark
         # adaptation in a shack at night.
         settings["clock_night"] = bool(body["clock_night"])
+    if "clock_eme" in body:
+        # The moon for moonbounce on the station clock: its footprint on the
+        # map and a panel of its own. Off unless asked; few operators bounce.
+        settings["clock_eme"] = bool(body["clock_eme"])
+    if "clock_eme_partner" in body:
+        # A sked partner's grid square, for the windows both ends see the
+        # moon. Blank clears it; anything else must be a grid.
+        text = str(body["clock_eme_partner"] or "").strip()
+        if not text:
+            settings.pop("clock_eme_partner", None)
+        else:
+            grid = shackclock.partner_grid(text)
+            if not grid:
+                abort(400, "the sked partner is a grid square, like FN31 or FN31pr")
+            settings["clock_eme_partner"] = grid
     if "rest_minutes" in body:
         # How long the unit's own screen sits quiet before the station clock
         # comes up over it; 0 is never. One of the choices the form offers.

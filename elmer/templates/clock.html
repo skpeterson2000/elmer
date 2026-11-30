@@ -39,6 +39,7 @@ body { margin: 0; background: #06090d; color: var(--text); font-family: var(--sa
 #ck-head.local-first .ck-loc .ck-time { font-size: 11vmin; }
 #ck-head.local-first .ck-utc .ck-time { font-size: 6vmin; }
 .ck-ampm { font-size: .45em; margin-left: .15em; }
+.ck-eme-word { color: var(--q); font-weight: 600; }
 /* Protect night vision: everything on the page, the type, the panels and the
    map, goes through one filter that keeps a pixel's brightness and puts all
    of it in the red (#ck-red below) - no green or blue reaches the screen.
@@ -101,7 +102,7 @@ html.night #ck-canvas { filter: brightness(.45); }
    asking, and the station's class so the bands it may not use are dimmed. #}
 <script type="application/json" id="ck-data">{{ {"clock24": clock24, "local_first": local_first, "license_class": license_class,
   "unit": unit, "beacons": beacons, "beacon_khz": beacon_khz, "permitted": permitted,
-  "d_layer_dip": d_layer_dip}|tojson }}</script>
+  "d_layer_dip": d_layer_dip, "eme": eme}|tojson }}</script>
 <div class="ck" id="ck">
   <div id="ck-left">
     <div id="ck-head"{% if local_first %} class="local-first"{% endif %}>
@@ -113,16 +114,17 @@ html.night #ck-canvas { filter: brightness(.45); }
     </div>
     <div id="ck-map"><canvas id="ck-canvas" aria-label="The world by day and night, with the gray line"></canvas></div>
     <div id="ck-under">
-      <section class="ck-p" id="ck-beacons" data-rank="5" data-under="1" hidden><h2>NCDXF beacons, by the schedule</h2><div class="body"></div></section>
-      <section class="ck-p" id="ck-log" data-rank="6" data-under="1" hidden><h2>The log</h2><div class="body"></div></section>
+      <section class="ck-p" id="ck-beacons" data-rank="6" data-under="1" hidden><h2>NCDXF beacons, by the schedule</h2><div class="body"></div></section>
+      <section class="ck-p" id="ck-log" data-rank="7" data-under="1" hidden><h2>The log</h2><div class="body"></div></section>
     </div>
   </div>
   {# Ranked: the first panel is the last to be left out on a small screen. #}
   <div id="ck-side">
     <section class="ck-p" id="ck-bands" data-rank="1" hidden><h2>The bands from here</h2><div class="body"></div></section>
     <section class="ck-p" id="ck-sky" data-rank="2" hidden><h2>The sky</h2><div class="body"></div></section>
-    <section class="ck-p" id="ck-sun" data-rank="3" hidden><h2>The sun and the moon</h2><div class="body"></div></section>
-    <section class="ck-p" id="ck-spots" data-rank="4" hidden><h2>On the air at parks</h2><div class="body"></div></section>
+    <section class="ck-p" id="ck-eme" data-rank="3" hidden><h2>The moon, for EME</h2><div class="body"></div></section>
+    <section class="ck-p" id="ck-sun" data-rank="4" hidden><h2>The sun and the moon</h2><div class="body"></div></section>
+    <section class="ck-p" id="ck-spots" data-rank="5" hidden><h2>On the air at parks</h2><div class="body"></div></section>
   </div>
 </div>
 <div class="ck-hint" id="ck-hint">Touch anywhere to go back</div>

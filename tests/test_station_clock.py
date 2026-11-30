@@ -28,6 +28,10 @@ What is being proved, and why:
 - Protect night vision: a screenshot of the page, read pixel by pixel, has
   no green or blue in it at all, and the band words still run brightest to
   darkest from Excellent to Closed, since brightness is all that is left.
+- The moon for EME, when switched on: the panel is the EME page's own
+  outlook, the sked windows are its own common window, a partner must be a
+  grid square, and the footprint's edge drawn on the map is where the moon
+  stands on the horizon - read back from the page and held to celestial.py.
 """
 import json
 import os
@@ -148,6 +152,29 @@ def the_spots():
     check("no class on the record dims nothing", shackclock.permitted("none"), None)
 
 
+def the_moon_for_eme():
+    from elmer import celestial, geocode, shackclock
+    print("\n-- the moon for EME --")
+    when = datetime(2026, 11, 29, 21, 0, tzinfo=timezone.utc)
+    got = shackclock.eme_view(46.60, -94.31, "fn31PR", when)
+    want = celestial.eme_outlook(46.60, -94.31, when)
+    keys = ("altitude", "azimuth", "declination", "loss_db", "sun_separation", "verdict", "reasons", "rise", "set")
+    check("the panel is the EME page's own outlook", {k: got[k] for k in keys}, {k: want[k] for k in keys})
+    check("  the moon's hour angle and declination, for the footprint",
+          (got["gha"], got["dec"]), (round(celestial.moon_position(when)["gha"], 3),
+                                     round(celestial.moon_position(when)["dec"], 3)))
+    plat, plon = geocode.from_grid("FN31pr")
+    spans = celestial.common_window(46.60, -94.31, plat, plon, start=when, hours=24)
+    check("a partner's grid, kept in its usual cases", got["partner"]["grid"], "FN31pr")
+    check("  the windows are the EME page's common window", got["partner"]["windows"],
+          [[a.isoformat(timespec="minutes"), b.isoformat(timespec="minutes")] for a, b in spans])
+    check("  and there is one in a day", len(spans) >= 1, True)
+    check("not a grid square: no partner", "partner" in shackclock.eme_view(46.60, -94.31, "Boston", when), False)
+    check("grid squares as the clock keeps them",
+          [shackclock.partner_grid(g) for g in ("FN31", "fn31pr", " EN 36 ", "FN3", "ZZ99", "", None)],
+          ["FN31", "FN31pr", "EN36", None, None, None, None])
+
+
 def the_api():
     from elmer import app as appmod, game, propagation, spotlog
     print("\n-- /api/clock, with no network --")
@@ -174,6 +201,17 @@ def the_api():
     check("it awards nothing", awarded, [])
     game.award = real_award
     check("the page itself", client.get("/clock").status_code, 200)
+    check("no moon for EME unless switched on", "eme" in d, False)
+    check("the sked partner refuses a word", client.post("/api/settings", json={"clock_eme_partner": "Boston"})
+          .status_code, 400)
+    client.post("/api/settings", json={"clock_eme": True, "clock_eme_partner": "fn31pr"})
+    d = client.get("/api/clock").get_json()
+    check("switched on, the moon for EME", (d["eme"]["verdict"] in ("good", "fair", "poor", "down"),
+                                            d["eme"]["partner"]["grid"]), (True, "FN31pr"))
+    check("  the partner's distance in the operator's units", "distance" in d["eme"]["partner"], True)
+    client.post("/api/settings", json={"clock_eme_partner": ""})
+    check("  a blank grid clears the partner", "partner" in client.get("/api/clock").get_json()["eme"], False)
+    client.post("/api/settings", json={"clock_eme": False})
 
 
 SERVE = (
@@ -212,6 +250,9 @@ new Promise(async resolve => {
     bands: (document.querySelector('#ck-bands .body') || {}).textContent || '',
     dimmed: [...document.querySelectorAll('#ck-bands .ck-band.not-yours .name')].map(e => e.textContent),
     rated: [...document.querySelectorAll('#ck-spots .ck-spot .how')].length,
+    eme: (document.querySelector('#ck-eme .body') || {}).textContent || '',
+    now: ckClock && ckClock.now,
+    edge: typeof CK !== 'undefined' && CK.eme && window.ckFootprint ? [-150, -90, -30, 30, 90, 150].map(l => [l, ckFootprint(l)]) : null,
     away: performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin)),
     beacons: moments}));
 })
@@ -229,10 +270,11 @@ NIGHT = """
 """
 
 RANK = ["ck-bands", "ck-sky", "ck-sun", "ck-spots", "ck-beacons", "ck-log"]
+RANK_EME = ["ck-bands", "ck-sky", "ck-eme", "ck-sun", "ck-spots", "ck-beacons", "ck-log"]
 
 
 def in_a_browser():
-    from elmer import shackclock
+    from elmer import celestial, shackclock
     print("\n-- in a real browser, on five screens --")
     check("chromium is on this machine", bool(_browser.available()), True)
     if not _browser.available():
@@ -330,6 +372,26 @@ def in_a_browser():
         got = json.loads(_browser.evaluate(base + "/clock", NIGHT, width=1280, height=720, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")
         check("  and off, it is off", got.get("night"), False)
+
+        # The moon for EME: ranked third, under the sky; a partner in it.
+        post("/api/settings", {"clock_eme": True, "clock_eme_partner": "FN31pr"})
+        for w, h in ((800, 480), (1920, 1080), (600, 1024)):
+            got = json.loads(_browser.evaluate(base + "/clock", PAGE, width=w, height=h, settle=1.0,
+                                               cookies={"elmer_user": "1"}) or "{}")
+            name = "EME, %dx%d" % (w, h)
+            fitted = got.get("fitted") or []
+            check(name + ": left out whole, and only from the lowest rank", fitted, RANK_EME[:len(fitted)])
+            check(name + ":   nothing overflows", got.get("over"), [0, 0])
+            if w == 1920:
+                check(name + ":   the moon's panel is shown, with the sked",
+                      ("ck-eme" in fitted, "Sked, FN31pr" in got.get("eme", ""), "Path loss" in got.get("eme", "")),
+                      (True, True, True))
+                now = datetime.fromisoformat(got["now"])
+                edge = got.get("edge") or []
+                check(name + ":   the footprint's edge is where the moon is on the horizon",
+                      (len(edge), max(abs(celestial.moon_altitude_azimuth(lat, lon, now)[0]) for lon, lat in edge)
+                       < 0.1 if edge else None), (6, True))
+        post("/api/settings", {"clock_eme": False})
         got = json.loads(_browser.evaluate(base + "/clock", PAGE, width=1920, height=1080, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")
         check("off again, UTC is large and local in 24-hour to the minute",
@@ -342,6 +404,7 @@ def in_a_browser():
 def main():
     beacons()
     the_log()
+    the_moon_for_eme()
     the_spots()
     the_api()
     in_a_browser()

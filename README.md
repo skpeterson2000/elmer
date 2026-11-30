@@ -247,7 +247,8 @@ package the new version needs where ELMER may; Repair sets edits aside
 rather than throwing them away. A station clock - the time, the gray
 line, the sky, the bands from here, the parks on the air and the NCDXF
 beacons - fits whatever screen it is on, with UTC or local time as the
-large clock, and in shades of red to protect night vision; it comes up over an idle kiosk after ten quiet minutes, never
+large clock, in shades of red to protect night vision, and with the moon's
+footprint and a sked partner's window for EME; it comes up over an idle kiosk after ten quiet minutes, never
 over an exam, a net or CW, and the clocks in the top bar open it on any
 page.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.

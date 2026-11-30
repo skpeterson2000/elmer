@@ -3179,6 +3179,20 @@ on the screen. The filter is on the root rather than the body: a filtered
 body becomes what the page's fixed layout is measured against, and the map
 and the panels collapse. What it costs a Pi is part of the Pi measurement.
 
+**The moon for EME** (`clock_eme`, off unless asked: few operators bounce)
+is the EME page's arithmetic on the clock, not a second copy of it. The
+panel is `celestial.eme_outlook`, word for word, and a sked partner's
+windows are `celestial.common_window` for the next day, both through
+`shackclock.eme_view`. The footprint on the map is everywhere the moon is
+above the horizon: its edge is one latitude for each longitude, as the
+sun's terminator is, so it is drawn as a line across the map and closed off
+at the pole on the moon's side, with no grid to compute. Geocentric, as the
+EME page is; the moon's parallax moves the true edge by about a degree. The
+partner is a grid square (`clock_eme_partner`) because a sked is kept by
+grid, and anything that is not one is refused rather than guessed at. The
+panel is ranked third, under the sky: an operator who switched it on wants
+it before the sun and the parks.
+
 **The map** is the relief the reach map uses, with the night laid over it
 from a 360 by 180 grid of sun altitudes scaled up - a 4K screen does not
 need four million suns, and once a minute a Pi can afford this one. The
