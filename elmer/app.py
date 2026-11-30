@@ -1162,11 +1162,8 @@ def clock_page():
     # The amateur bands this class may transmit on, so the clock can dim the
     # rest. With no class on the record nothing is dimmed: the clock is not
     # the place to tell anybody what is not theirs.
-    permitted = ([name for name, _mhz, _group in propagation.BANDS
-                  if name == "11m" or bandplan.privileges_for(name, held)]
-                 if held != "none" else None)
     return render_template("clock.html", clock24=bool(settings.get("clock24")),
-                           license_class=held, permitted=permitted,
+                           license_class=held, permitted=shackclock.permitted(held),
                            d_layer_dip=round(propagation.D_LAYER_DIP, 3),
                            unit=units.short(settings.get("units")),
                            unit_name=settings.get("units") or units.DEFAULT,

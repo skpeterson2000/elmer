@@ -20,6 +20,9 @@ let ckClock = null, ckOutlook = null, ckLand = null, ckCoast = null, ckRelief = 
 const QUALITY = s => s >= 80 ? 'q4' : s >= 60 ? 'q3' : s >= 35 ? 'q2' : s >= 15 ? 'q1' : 'q0';
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const pad = n => String(n).padStart(2, '0');
+// "20 m" in the band plan, "20m" in the model: compared as written they never
+// matched (shackclock.band_key says the same on the server).
+const bandKey = name => String(name || '').replace(/\s+/g, '').toLowerCase();
 
 function localTime(d, seconds) {
   if (CK.clock24) return pad(d.getHours()) + ':' + pad(d.getMinutes()) + (seconds ? ':' + pad(d.getSeconds()) : '');
@@ -261,7 +264,7 @@ function paintBands(o) {
     const score = (b.now && b.now.score) || 0;
     const cells = (b.hours || []).slice(0, 7).map(h => '<i class="' + QUALITY(h.score) + '" title="' +
       at(h.at) + ' ' + h.score + '/100"></i>').join('');
-    const mine = !CK.permitted || CK.permitted.indexOf(b.band) >= 0;
+    const mine = !CK.permitted || CK.permitted.indexOf(bandKey(b.band)) >= 0;
     return '<div class="ck-band ' + QUALITY(score) + (mine ? '' : ' not-yours') + '">' +
       '<span class="name">' + esc(b.band) + '</span><span class="word">' + esc((b.now && b.now.label) || '') +
       '</span><span class="ck-strip">' + cells + '</span></div>';

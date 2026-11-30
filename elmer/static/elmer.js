@@ -934,10 +934,15 @@ window.addEventListener('pageshow', e => {
    something this page cannot see - a game at a table, a net. The clocks in
    the bar open it by hand on any page: the person asked. */
 const StationClock = (() => {
-  let frame = null, last = Date.now();
+  let frame = null, last = Date.now(), overflow = '';
   const leaveOnKey = () => close();
   function open() {
     if (frame) return;
+    // The page under the cover keeps its scroll position, but not its
+    // scrollbar: drawn over the clock's right edge, it was the one thing
+    // on the screen that belonged to the page underneath.
+    overflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
     frame = document.createElement('iframe');
     frame.id = 'station-clock';
     frame.title = 'Station clock';
@@ -953,6 +958,7 @@ const StationClock = (() => {
     window.removeEventListener('keydown', leaveOnKey, true);
     frame.remove();
     frame = null;
+    document.documentElement.style.overflow = overflow;
     last = Date.now();
   }
   window.addEventListener('message', e => {

@@ -134,17 +134,22 @@ new Promise(async resolve => {
   const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
   window.__mark = 'still here';
   const box = document.getElementById('q-place'); if (box) box.value = 'half typed';
+  window.scrollTo(0, 240);
+  const scrolled = window.scrollY;
   const rest = document.body.dataset.rest || '';
   const came = !!(await until(() => document.getElementById('station-clock'), 9000));
   const frame = document.getElementById('station-clock');
-  let loaded = false, gone = false;
+  let loaded = false, gone = false, barHidden = null;
   if (frame) {
     loaded = !!(await until(() => frame.contentDocument && frame.contentDocument.getElementById('ck-utc'), 8000));
+    barHidden = getComputedStyle(document.documentElement).overflow === 'hidden';
     frame.contentDocument.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
     gone = !!(await until(() => !document.getElementById('station-clock'), 4000));
   }
   resolve(JSON.stringify({rest: rest, came: came, loaded: loaded, gone: gone, mark: window.__mark,
-                          box: box ? box.value : null, path: location.pathname}));
+                          box: box ? box.value : null, path: location.pathname, bar_hidden: barHidden,
+                          bar_back: getComputedStyle(document.documentElement).overflow !== 'hidden',
+                          scroll_kept: scrolled > 0 && window.scrollY === scrolled}));
 })
 """
 
@@ -197,6 +202,9 @@ def in_a_browser():
         check("  a touch takes it away", got.get("gone"), True)
         check("  and the page is as it was - its state, the half-typed box, no reload",
               (got.get("mark"), got.get("box"), got.get("path")), ("still here", "half typed", "/propagation"))
+        check("  the page's scrollbar is hidden under the clock, and back after",
+              (got.get("bar_hidden"), got.get("bar_back")), (True, True))
+        check("  and it is scrolled where it was", got.get("scroll_kept"), True)
         got = run("/exam/" + POOL, STAYS)
         check("the mock exam carries no spell, and is never covered by itself",
               (got.get("rest"), got.get("came")), ("", False))

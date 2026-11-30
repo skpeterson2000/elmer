@@ -57,7 +57,11 @@ SNAP = {"ok": True, "sfi": 152, "sunspots": 121, "k_index": 2, "a_index": 7, "xr
         "muf_source": "modelled", "regime": "lit", "is_day": True, "bands": [], "vhf": {}}
 
 
-def spot(n, lat, lon, band="20m", mhz=14.062, mode="CW"):
+# The band as spotlog writes it - the band plan's own name, "20 m". The first
+# version of this test wrote "20m", the propagation model's spelling, and so
+# never saw that the two did not match: on a real unit every spot went
+# unrated and every band but 11 m was dimmed.
+def spot(n, lat, lon, band="20 m", mhz=14.062, mode="CW"):
     return {"call": "K%dABC" % n, "ref": "US-%04d" % (100 + n), "name": "Park %d" % n, "lat": lat, "lon": lon,
             "mhz": mhz, "band": band, "mode": mode, "spotted": "2026-11-29T21:%02d:00Z" % n,
             "expires": None, "comment": ""}
@@ -108,8 +112,10 @@ def the_log():
 
 
 def the_spots():
-    from elmer import shackclock
+    from elmer import shackclock, spotlog
     print("\n-- the spots, rated from here --")
+    check("a spot's band is the band plan's name, as the feed gives it", spotlog._band(14062), "20 m")
+    check("  and matches the model's either way", shackclock.band_key("20 m") == shackclock.band_key("20m"), True)
     near = spot(1, 46.0, -93.0)                       # a few dozen miles: inside 20 m's skip
     far = spot(2, 35.0, -80.0)                        # about 1,700 km: one hop
     got = shackclock.spots_from_here([near, far], 46.60, -94.31, SNAP)
@@ -122,6 +128,18 @@ def the_spots():
     check("with no QTH nothing is rated, and the freshest come first",
           ([r["rated"] for r in plain], plain[0]["call"]), ([False, False], far["call"]))
     check("a limit keeps the best", len(shackclock.spots_from_here(SPOTS, 46.6, -94.3, SNAP, limit=4)), 4)
+    six = shackclock.spots_from_here([spot(3, 40.0, -90.0, band="6 m", mhz=50.313, mode="FT8")], 46.6, -94.3, SNAP)
+    check("6 m is rated too", six[0]["rated"], True)
+
+    print("\n-- the bands a class may use --")
+    general = shackclock.permitted("General")
+    check("a General may use every HF band", [b for b in ("160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m",
+                                                           "12m", "10m") if b not in general], [])
+    tech = shackclock.permitted("Technician")
+    check("a Technician has 10 m and 80 m, not 20 m or 160 m",
+          ("10m" in tech, "80m" in tech, "20m" in tech, "160m" in tech), (True, True, False, False))
+    check("11 m, CB, is never dimmed", ("11m" in tech, "11m" in general), (True, True))
+    check("no class on the record dims nothing", shackclock.permitted("none"), None)
 
 
 def the_api():
@@ -180,6 +198,8 @@ new Promise(async resolve => {
     map: document.getElementById('ck-canvas').getBoundingClientRect().width,
     sky: (document.querySelector('#ck-sky .body') || {}).textContent || '',
     bands: (document.querySelector('#ck-bands .body') || {}).textContent || '',
+    dimmed: [...document.querySelectorAll('#ck-bands .ck-band.not-yours .name')].map(e => e.textContent),
+    rated: [...document.querySelectorAll('#ck-spots .ck-spot .how')].length,
     away: performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin)),
     beacons: moments}));
 })
@@ -214,6 +234,7 @@ def in_a_browser():
         post("/api/settings", {"location": {"lat": 46.60, "lon": -94.31, "short": "Pequot Lakes", "grid": "EN36"},
                                "units": "imperial"})
         post("/api/logbook/qso", {"call": "W1AW", "band": "20m", "mode": "CW"})
+        post("/api/settings", {"license_class": "General"})
         want_beacons = [[b["call"] for b in shackclock.beacons_at(datetime(2026, 11, 29, h, m, s, tzinfo=timezone.utc))]
                         for h, m, s in ((0, 0, 0), (0, 0, 30), (0, 2, 50), (13, 7, 41))]
         for w, h in ((800, 480), (1280, 720), (1920, 1080), (3840, 2160), (600, 1024)):
@@ -233,6 +254,14 @@ def in_a_browser():
             if w == 1920:
                 check("the page's beacons are the server's, at the same instants", got.get("beacons"), want_beacons)
                 check("on a full HD screen, all six panels", fitted, RANK)
+                check("a General's bands are none of them dimmed", got.get("dimmed"), [])
+                check("the parks on show are rated, each with its word", (got.get("rated") or 0) >= 3, True)
+        post("/api/settings", {"license_class": "Technician"})
+        got = json.loads(_browser.evaluate(base + "/clock", PAGE, width=1920, height=1080, settle=1.0,
+                                           cookies={"elmer_user": "1"}) or "{}")
+        dimmed = got.get("dimmed") or []
+        check("a Technician's: 20 m and 160 m dimmed, 10 m and 80 m not",
+              ("20m" in dimmed, "160m" in dimmed, "10m" in dimmed, "80m" in dimmed), (True, True, False, False))
     finally:
         server.terminate()
         server.wait(timeout=10)

@@ -146,6 +146,25 @@ def spots_from_here(spots, lat, lon, snap, limit=None):
     return rows[:limit] if limit else rows
 
 
+def band_key(name):
+    """A band's name as both halves of ELMER can agree on it. The band plan
+    writes "20 m" and the propagation model "20m"; the clock asks one about
+    the other, and compared as written they never matched - every spot went
+    unrated and every band looked like somebody else's."""
+    return "".join(str(name or "").split()).lower()
+
+
+def permitted(license_class):
+    """The bands, as band_key()s, that this class may transmit on - 11 m, CB,
+    always, being nobody's to withhold. None for no class on the record, so
+    the clock dims nothing for somebody it knows nothing about."""
+    from . import bandplan
+    if not license_class or license_class == "none":
+        return None
+    return sorted({band_key(b["name"]) for b in bandplan.BANDS
+                   if bandplan.privileges_for(b["name"], license_class)} | {"11m"})
+
+
 EMISSION = {"CW": "cw", "SSB": "ssb", "USB": "ssb", "LSB": "ssb", "FT8": "ft8", "FT4": "ft8",
             "AM": "am", "FM": "fm"}
 
@@ -158,7 +177,7 @@ def _rate(km, spot, snap):
         k_index=snap.get("k_index") or 2.0, muf=snap.get("muf"),
         watts=100.0, emission=EMISSION.get((spot.get("mode") or "").upper(), "ssb"))
     for row in got["bands"]:
-        if row["band"] == spot["band"]:
+        if band_key(row["band"]) == band_key(spot["band"]):
             return {"rated": True, "works": bool(row["works"]),
                     "score": row.get("score"), "label": row.get("label") or ""}
     return {}
