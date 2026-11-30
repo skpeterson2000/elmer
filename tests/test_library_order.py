@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Library leads with what you made, then how to find things, then things.
+"""The Library leads with the books on the table, then the ways into them, then the rest.
 
     python3 tests/test_library_order.py
 
@@ -7,11 +7,13 @@ The page used to open with the operator's own license papers and their
 certificate wall, and put the search, the index and the books underneath
 them. A library whose own function is below the fold is the wrong way round.
 
-The order now runs: what this unit has printed for you, when there is any;
-the search and the index beside each other, which are the two ways of
-finding something; the books; awards, ELMER's own and anybody else's
-together because they hang on the same wall; and the license papers at the
-foot, which are private and are not library.
+The order now runs (Scott, 2026-11-30): the books on the table, which are
+what the Library is for; the search and the index of ELMER's topics in
+those books, the two ways into them; what this unit has printed for you,
+when there is any; the card catalogue, every book, the shelf's included;
+awards, ELMER's own and anybody else's together because they hang on the
+same wall; and the license papers at the foot, which are private and are
+not library. It used to lead with what had been printed.
 
 And the thing that was missing rather than misplaced: an award arrives as a
 PDF at least as often as a picture - that is what a contest organizer emails
@@ -46,6 +48,7 @@ def order_of(page):
         ("find", "Find the page"),
         ("index", "ELMER&rsquo;s topics" if "ELMER&rsquo;s topics" in page else "ELMER's topics"),
         ("shelf", "On the table"),
+        ("catalogue", "The card catalogue"),
         ("awards", "Awards and certificates"),
         ("elsewhere", "From elsewhere"),
         ("licenses", "Your licenses"),
@@ -63,9 +66,9 @@ def main():
 
     print("\n-- with nothing printed yet --")
     page = client.get("/library", environ_base=LOCAL).data.decode("utf-8")
-    check("the page opens on the search, not on somebody's papers",
+    check("the page opens on the table, then the search and the index, not on somebody's papers",
           order_of(page),
-          ["find", "index", "shelf", "awards", "elsewhere", "licenses"])
+          ["shelf", "find", "index", "catalogue", "awards", "elsewhere", "licenses"])
     # An empty shelf at the top of a library is furniture.
     check("  and an empty print shelf is not shown at all",
           "What you have printed" in page, False)
@@ -75,9 +78,9 @@ def main():
                     environ_base=LOCAL)
     check("a band card is built and kept", r.status_code, 200)
     page = client.get("/library", environ_base=LOCAL).data.decode("utf-8")
-    check("what you made leads the page",
+    check("what you made comes after the ways into the books, before the catalogue",
           order_of(page),
-          ["printed", "find", "index", "shelf", "awards", "elsewhere", "licenses"])
+          ["shelf", "find", "index", "printed", "catalogue", "awards", "elsewhere", "licenses"])
     check("  and it is reachable from there",
           bool(re.search(r'href="/prints/[0-9a-f]+"', page)), True)
 

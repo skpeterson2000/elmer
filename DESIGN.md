@@ -1448,6 +1448,15 @@ nothing inside itself. The words are a library's rather than a program's -
 the page is meant to feel like a reading room with a librarian who knows
 where everything is, not a file manager.
 
+**The page's order** (Scott, 2026-11-30) runs from the books in use outward:
+*On the table* first, because the books open for use are what the Library is
+for; then the two ways into them, *Find the page* and ELMER's topics in the
+books on the table; then *What you have printed*, when there is anything on
+it; then *the card catalogue*, the whole collection; then the awards wall
+and, at the foot, the license papers, which are private and are not library.
+It used to lead with what had been printed, then the search and the topics,
+with the table under them. tests/test_library_order.py holds it.
+
 **Free to take, and for reading here.** Some books in a library go home and
 some are read in the building. Here the line is the one copyright draws: a
 publication released to the public - a shipped book, this guide - is *free

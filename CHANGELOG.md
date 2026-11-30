@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-30
 
+- The Library opens on the books on the table, then the search and ELMER's topics in those books, then what you have printed, then the card catalogue, with the awards and the license papers at the foot as before.
 - A test that fails because a server it started answered with an error now shows that server's own warnings and errors, though the server never set up a log: the runner has every Python it starts keep them in the test's own folder.
 - The User's Guide shows the station clock - as it comes, its settings, with local time large and the moon for EME, in night vision, and with its readings stopped - a misspelled town and a park's state offered in Make Contact, the state parks held, and the dashboard after a stopped install, each taken from the program on an example unit with a log in it, and the How do I list has a line for each. The station clock puts a panel left out under the map into the room beside it where it fits, so the log no longer goes missing beside empty space, and a long value wraps rather than running over its label.
 - The test scripts wait for what they are waiting on rather than for a clock - the golf table's practice players read at test speed, the kiosk's grace is half a second, the Set QTH presses wait for their word - and those three went from 189 s to 32; a failed script shows the end of its server's own log; no test can stop an OP25 decoder really running on the machine; and the shipped sounddevice files keep their bytes on a Windows checkout.

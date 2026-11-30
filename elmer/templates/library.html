@@ -21,11 +21,54 @@
   </div>
 </div>
 
+{# The books open for use, first: what the Library is for. #}
+<div class="panel mt" id="lib-books">
+  <div class="panel-title">On the table</div>
+  <p class="small muted" style="margin:.35rem 0 .6rem;max-width:80ch">
+    The books open for use. One you are not reading can go back on the shelf:
+    it stays in the Library, in the card catalogue below, and is still
+    searched. Where every book is, the table or the shelf, is kept for this
+    unit and everyone on it, through updates. Bring your own by copying a PDF
+    into <span class="mono">{{ shelf_path }}</span> &mdash; a radio's manual,
+    the Antenna Book, anything you own &mdash; or hand one over from a phone
+    with <i>Add a book</i>; it goes on the table. Page numbers are the file's
+    own, which is not always what the publisher printed in the corner.
+    <i>mine</i> marks whose radio a manual is for, and Make Contact starts
+    from that.
+  </p>
+  <div id="lib-shelf"><span class="small muted">Looking&hellip;</span></div>
+</div>
+
+<div class="panel mt">
+  <div class="panel-title">Find the page</div>
+  <input id="lib-q" placeholder="cw pitch &middot; &quot;menu 062&quot; &middot; tuner range &middot; radial" autocomplete="off">
+  <div class="tiny muted" style="margin:.35rem 0 0">Every word must be on the page. Quote a phrase to keep it whole. Nothing is stemmed: <i>tuner</i> does not find <i>tuning</i>, so that this can never be found to have invented a match. The books on the table answer first; the shelf is searched too, and its pages follow, then ELMER&rsquo;s own cards.</div>
+  <div id="lib-results" class="mt"></div>
+</div>
+
+
+{# The door: ELMER's own topics, each pointing into the operator's books.
+   Under the table and the search: the books open for use first, then the
+   two ways into them, a word or a topic. #}
+<div class="panel mt">
+  <div class="panel-title">ELMER's topics, in the books on the table</div>
+  <p class="small muted" style="margin:.35rem 0 .6rem;max-width:80ch">
+    Matched from the bookmarks the publisher put in each file &mdash; a
+    chapter is an antenna chapter because its title says so. A file with no
+    bookmarks gives up its printed chapter headings where they are numbered
+    in order, or the chapters you list yourself in a text file beside it
+    (<span class="mono">Book.pdf.toc.txt</span>: a page number, a space, the
+    title, one to a line). A book with none of the three is placed by its
+    own title or file name, whole. Nothing is inferred beyond that; search
+    reaches into every page regardless, the shelf's included.
+  </p>
+  <div id="lib-topics" class="lib-topics"></div>
+</div>
+
 {# What this operator has made: band charts, the RF exposure record, an
-   antenna sheet. User-generated and the most likely thing to be wanted
-   again, so it leads the page when there is anything on it - and is not
-   there at all when there is not, because an empty shelf at the top of a
-   library is furniture. #}
+   antenna sheet. Under the books and the ways into them, and above the card
+   catalogue - and not there at all when there is nothing on it, because an
+   empty shelf is furniture. #}
 {% if prints %}
 <div class="panel mt">
   <div class="spread">
@@ -56,50 +99,6 @@
   {% endif %}
 </div>
 {% endif %}
-
-<div class="panel mt">
-  <div class="panel-title">Find the page</div>
-  <input id="lib-q" placeholder="cw pitch &middot; &quot;menu 062&quot; &middot; tuner range &middot; radial" autocomplete="off">
-  <div class="tiny muted" style="margin:.35rem 0 0">Every word must be on the page. Quote a phrase to keep it whole. Nothing is stemmed: <i>tuner</i> does not find <i>tuning</i>, so that this can never be found to have invented a match. The books on the table answer first; the shelf is searched too, and its pages follow, then ELMER&rsquo;s own cards.</div>
-  <div id="lib-results" class="mt"></div>
-</div>
-
-
-{# The door: ELMER's own topics, each pointing into the operator's books.
-   Above the shelf on purpose - a question arrives as a topic, not as a file
-   name, and the shelf itself is the deeper look, further down. #}
-<div class="panel mt">
-  <div class="panel-title">ELMER's topics, in the books on the table</div>
-  <p class="small muted" style="margin:.35rem 0 .6rem;max-width:80ch">
-    Matched from the bookmarks the publisher put in each file &mdash; a
-    chapter is an antenna chapter because its title says so. A file with no
-    bookmarks gives up its printed chapter headings where they are numbered
-    in order, or the chapters you list yourself in a text file beside it
-    (<span class="mono">Book.pdf.toc.txt</span>: a page number, a space, the
-    title, one to a line). A book with none of the three is placed by its
-    own title or file name, whole. Nothing is inferred beyond that; search
-    reaches into every page regardless, the shelf's included.
-  </p>
-  <div id="lib-topics" class="lib-topics"></div>
-</div>
-
-
-<div class="panel mt" id="lib-books">
-  <div class="panel-title">On the table</div>
-  <p class="small muted" style="margin:.35rem 0 .6rem;max-width:80ch">
-    The books open for use. One you are not reading can go back on the shelf:
-    it stays in the Library, in the card catalogue below, and is still
-    searched. Where every book is, the table or the shelf, is kept for this
-    unit and everyone on it, through updates. Bring your own by copying a PDF
-    into <span class="mono">{{ shelf_path }}</span> &mdash; a radio's manual,
-    the Antenna Book, anything you own &mdash; or hand one over from a phone
-    with <i>Add a book</i>; it goes on the table. Page numbers are the file's
-    own, which is not always what the publisher printed in the corner.
-    <i>mine</i> marks whose radio a manual is for, and Make Contact starts
-    from that.
-  </p>
-  <div id="lib-shelf"><span class="small muted">Looking&hellip;</span></div>
-</div>
 
 {# The card catalogue: every book in the Library, always, one card each -
    the way into the shelf. A book put away is looked up here by what it is

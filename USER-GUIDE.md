@@ -937,9 +937,9 @@ Everything this unit has built as a PDF, kept here so it can be read and printed
 
 ## The Library
 
-**The page, top to bottom.** What this unit has printed for you, when there is any. Then the two ways of finding something, the search and the index. Then the books. Then awards, ELMER's own and anybody else's together. Then your license papers, which are private and are not library.
+**The page, top to bottom.** The books **On the table**, the ones open for use. Then the two ways into them: **Find the page**, the search, and **ELMER's topics** in those books. Then what this unit has printed for you, when there is any. Then **the card catalogue**, every book, the shelf's included. Then awards, ELMER's own and anybody else's together. Then your license papers, which are private and are not library.
 
-**What you have printed** leads the page whenever there is anything on it, and is not there at all when there is not. Band charts, the RF exposure record, an antenna evaluation: the sheets this unit built for you, with **Open** to read one and **Save** to take the file. The newest thirty stand, and the whole shelf is the Printouts page.
+**What you have printed** sits under the search and the topics whenever there is anything on it, and is not there at all when there is not. Band charts, the RF exposure record, an antenna evaluation: the sheets this unit built for you, with **Open** to read one and **Save** to take the file. The newest thirty stand, and the whole shelf is the Printouts page.
 
 The books that came with ELMER and the manuals you bring, each read once and indexed to the page. Then **Find the page** answers a question at a campsite from the copy on this machine: the book, the page, and the lines around it. Nothing is summarised or guessed. Every word must be on the page, a quoted phrase is kept whole, and nothing is stemmed, so that the search can never be found to have invented a match.
 
