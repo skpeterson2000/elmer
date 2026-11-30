@@ -443,6 +443,19 @@ function fit() {
   }
   const area = tall() ? side : under;
   for (let list = ranked(area); over(area) && list.length; list = ranked(area)) list.pop().hidden = true;
+  // Room left beside the map. Panels move under it while the column beside
+  // it overflows, and the lowest of them may then be left out for want of
+  // room there - while the column it left has room to spare, empty under
+  // the sun and the moon. So a panel left out is tried beside the map, in
+  // rank order, and kept where it fits; the first that does not stays out,
+  // and so does everything ranked below it.
+  if (!tall()) {
+    for (const p of all.filter(p => p.hidden && p.dataset.has)) {
+      side.appendChild(p);
+      p.hidden = false;
+      if (over(side)) { p.hidden = true; break; }
+    }
+  }
   const foot = document.getElementById('ck-spots-foot');
   if (foot) {
     const total = +body('ck-spots').dataset.total || trims.length;

@@ -44,7 +44,11 @@ USER = int(os.environ.get("GUIDESHOT_USER") or 1)
 REACH_USER = int(os.environ.get("GUIDESHOT_REACH_USER") or 2)
 
 
-# Each figure: where it goes, which page, what to crop to, and what to do to
+# The station clock has drawn its map and fitted its panels.
+CLOCK_READY = ("for (let i = 0; i < 60 && !(window.ckFitted && document.querySelector('#ck-bands .ck-band'));"
+               " i++) await new Promise(r => setTimeout(r, 250)); await new Promise(r => setTimeout(r, 1500))")
+
+# Each figure: where it goes, which page, what to do to
 # the page first. `setup` is JavaScript run before the shot, for the state a
 # picture needs - a lesson opened, a panel unfolded, an answer typed.
 FIGURES = [
@@ -143,6 +147,57 @@ FIGURES = [
     {"name": "library", "chapter": "library", "url": "/library",
      "where": "#lib-catalogue", "settle": 4.0,
      "why": "The card catalogue: every book, where it is, and whether it may be taken away."},
+    # -- The station clock, each from a throwaway unit of its own (seed_clock
+    # below), because each is a different setting: as it comes, with local
+    # time large and the moon for EME, in night vision, and with its readings
+    # stopped. The sky and the parks are the real ones, read as it is taken.
+    {"name": "clock", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0, "seed": "clock",
+     "setup": CLOCK_READY,
+     "why": "The station clock as it comes: UTC large, the gray line, the bands, the sky and the rest."},
+    # The settings are a dialog that scrolls inside itself, and a shot cropped
+    # to part of one lands somewhere else; so the clock's part is copied out
+    # onto the page, in the dialog's own styling, and photographed there.
+    {"name": "clock-settings", "chapter": "clock", "url": "/", "where": "#gs-clock", "settle": 2.0,
+     "seed": "clock",
+     "setup": "const gsSrc = document.getElementById('setup-clock').cloneNode(true); gsSrc.removeAttribute('id');"
+              " const gsBox = document.createElement('div'); gsBox.id = 'gs-clock'; gsBox.className = 'setup';"
+              " gsBox.style.cssText = 'display:block;position:relative;max-width:760px;margin:1rem;padding:1rem;"
+              "border:1px solid var(--line);border-radius:8px;background:var(--panel, #11161d)';"
+              " gsBox.appendChild(gsSrc); document.body.prepend(gsBox); scrollTo(0, 0)",
+     "why": "Its settings, in the station settings: when it comes up, local time, night vision, EME."},
+    {"name": "clock-eme", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0,
+     "seed": "clock-eme", "setup": CLOCK_READY,
+     "why": "Local time large, and the moon for EME: its footprint, its panel and a sked partner."},
+    {"name": "clock-night", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0,
+     "seed": "clock-night", "setup": CLOCK_READY,
+     "why": "Night vision: the whole clock in shades of red."},
+    {"name": "clock-stale", "chapter": "clock", "url": "/clock", "region": ["#ck-head", "#ck-map"], "settle": 6.0,
+     "seed": "clock-stale", "setup": CLOCK_READY,
+     "why": "The strip that says the readings have stopped, and since when."},
+    # -- Places by name, from a unit whose connection is off (seed_offline):
+    # a town spelled wrong, read and said so; a park in a state not held.
+    {"name": "out-readas", "chapter": "out", "url": "/out", "settle": 2.0, "seed": "offline",
+     "region": ["#ro-path .panel > .spread", "#ro-path .panel > .warntext", "#ro-path .panel > p.small"],
+     "setup": "document.getElementById('ro-to').value = 'Corpus Cristi, TX'; roPath();"
+              " for (let i = 0; i < 60 && !document.querySelector('#ro-path .warntext'); i++)"
+              " await new Promise(r => setTimeout(r, 250))",
+     "why": "A town spelled wrong, read as the one ELMER holds, and said so."},
+    {"name": "out-hold", "chapter": "out", "url": "/out", "where": "#ro-path", "settle": 2.0, "seed": "offline",
+     "setup": "document.getElementById('ro-to').value = 'Goose Island State Park, TX'; roPath();"
+              " for (let i = 0; i < 60 && !document.querySelector('[data-ro-hold]'); i++)"
+              " await new Promise(r => setTimeout(r, 250))",
+     "why": "A park in a state whose parks are not held: the offer to hold them."},
+    {"name": "parks-states", "chapter": "activations", "url": "/activations", "region": ["#ac-states", "#ac-states + p"],
+     "settle": 2.0, "seed": "parks",
+     "setup": "for (let i = 0; i < 40 && !document.querySelector('[data-state-drop]'); i++)"
+              " await new Promise(r => setTimeout(r, 250))",
+     "why": "The states whose parks are held for finding by name, and one more to hold."},
+    # -- Keeping ELMER healthy: the dashboard after an install that stopped.
+    {"name": "install-stopped", "chapter": "health", "url": "/", "where": "#install-stopped", "settle": 2.0,
+     "seed": "install",
+     "setup": "for (let i = 0; i < 40 && !document.getElementById('install-stopped'); i++)"
+              " await new Promise(r => setTimeout(r, 250))",
+     "why": "Where the last install stopped, with Report this and Put away."},
 ]
 
 
@@ -183,12 +238,87 @@ db.kv_set(conn, outing.KEY, p)
     subprocess.run([sys.executable, "-c", code], env=dict(os.environ, ELMER_STATE=str(state)), check=True)
 
 
-SEEDS = {"field": seed_field}
+def _unit(state, settings=None, python=""):
+    """A throwaway unit: an example station with a QTH and a contact today,
+    these settings, and `python` run after - never the operator's own state."""
+    code = r"""
+import sys
+sys.path.insert(0, %r)
+from elmer import db, logbook
+conn = db.connect()
+conn.execute("UPDATE profile SET callsign = 'K0DEMO', name = 'Demo' WHERE id = 1")
+conn.commit()
+s = db.get_profile(conn)["settings"]
+s["location"] = {"lat": 46.6, "lon": -94.3, "grid": "EN26", "short": "Example QTH"}
+s["license_class"] = "General"
+s.update(%r)
+db.save_settings(conn, s)
+# A morning's contacts in this UTC day, so a figure with the log in it shows
+# a log rather than the empty space where one would be. Example calls.
+from datetime import datetime, timedelta, timezone
+now = datetime.now(timezone.utc)
+day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+mins = max(10, int((now - day).total_seconds() // 60))
+for i, (c, f, m, sent, rcvd) in enumerate([
+        ("W1AW", 14062, "CW", "599", "579"), ("K5QRP", 14060, "CW", "579", "599"),
+        ("N4XYZ", 14285, "SSB", "59", "57"), ("VE3AAA", 7038, "CW", "599", "589"),
+        ("KB9ZZZ", 14285, "SSB", "57", "59"), ("W7FTE", 14074, "FT8", "-08", "-12"),
+        ("AA4BC", 21300, "SSB", "59", "55"), ("N0ACT", 10116, "CW", "559", "599")]):
+    logbook.add(conn, {"call": c, "freq_khz": f, "mode": m, "rst_sent": sent, "rst_rcvd": rcvd,
+                       "utc": day + timedelta(minutes=int(mins * (i + 1) / 9))})
+%s
+""" % (str(ROOT), settings or {}, python)
+    subprocess.run([sys.executable, "-c", code], env=dict(os.environ, ELMER_STATE=str(state)), check=True)
 
 
-def serve(port, state=None):
+# The readings stopped fifteen hours ago, the source not answering since:
+# the sky is the real one, read now, and only its age is put back.
+STALE = """
+from datetime import datetime, timedelta, timezone
+from elmer import propagation
+_real = propagation.snapshot
+def _stale(*a, **k):
+    got = dict(_real(*a, **k))
+    now = datetime.now(timezone.utc)
+    got.update(stale=True, age_minutes=912, refreshing=False, fetched=(now - timedelta(minutes=912)).isoformat(),
+               failing_since=(now - timedelta(minutes=900)).isoformat(), tried=(now - timedelta(minutes=3)).isoformat())
+    return got
+propagation.snapshot = _stale
+"""
+# No connection to OpenStreetMap: what a unit holds is all it has.
+OFFLINE = """
+from elmer import geocode
+def _gone(*a, **k):
+    raise OSError("no connection, for the figure")
+geocode._get = _gone
+"""
+# The last install stopped at the system packages, as Raspberry Pi OS's
+# apt did over python3-sounddevice.
+INSTALL = r'''
+from elmer import installreport
+installreport.LOG.write_text("Reading package lists...\nE: Unable to locate package python3-sounddevice\n")
+installreport.record(False, "System packages needed", "sudo apt-get install -y python3-sounddevice", 100)
+'''
+
+SEEDS = {
+    "field": seed_field,
+    "clock": lambda state: _unit(state),
+    "clock-eme": lambda state: _unit(state, {"clock_eme": True, "clock_eme_partner": "JO62qm",
+                                             "clock_local_first": True}),
+    "clock-night": lambda state: _unit(state, {"clock_night": True}),
+    "clock-stale": lambda state: (_unit(state), STALE)[1],
+    "offline": lambda state: (_unit(state), OFFLINE)[1],
+    # Two states' parks, held from POTA as a person would hold them.
+    "parks": lambda state: _unit(state, python="from elmer import references\n"
+                                               "references.hold_state('US-MN'); references.hold_state('US-TX')"),
+    "install": lambda state: _unit(state, python=INSTALL),
+}
+
+
+def serve(port, state=None, extra=""):
     """ELMER, on a port of its own, with the operator's own state - or, for
-    a seeded figure, a throwaway one."""
+    a seeded figure, a throwaway one, with `extra` run in the server first
+    (a seed that needs the unit offline, or its readings stopped)."""
     env = dict(os.environ)
     if state is not None:
         env.update(ELMER_STATE=str(state), ELMER_ULS="off", ELMER_REGIONAL="off", ELMER_DROP_URL="",
@@ -201,8 +331,9 @@ def serve(port, state=None):
          # the running unit takes it every twenty minutes - never made up.
          "from elmer import spotlog\n"
          "spotlog.sample()\n"
+         "%s\n"
          "app.run(host='127.0.0.1', port=%d, threaded=True, use_reloader=False)"
-         % (str(ROOT), port)],
+         % (str(ROOT), extra, port)],
         env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     for _ in range(150):
         try:
@@ -303,11 +434,12 @@ def main():
     import tempfile
     for seed, figures in batches:
         state = None
+        extra = ""
         if seed:
             state = Path(tempfile.mkdtemp(prefix="elmer-guide-%s-" % seed))
-            SEEDS[seed](state)
+            extra = SEEDS[seed](state) or ""
         port = _browser._free_port()
-        server = serve(port, state)
+        server = serve(port, state, extra)
         try:
             for figure in figures:
                 print(take(figure, port, _browser), flush=True)

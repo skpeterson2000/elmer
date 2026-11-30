@@ -71,6 +71,11 @@ This guide is long because ELMER does a lot, and a long guide is no use to someb
 - Spot myself from a park - *The log: Spotting yourself*
 - Decide whether tonight is worth it for moonbounce - *EME*
 - Leave the time, the sky and the bands up on a screen nobody is at - *The station clock*
+- Make the station clock show local time large, or red for night vision - *The station clock: Its settings*
+- See the moon's window for a sked on the station clock - *The station clock: The moon, for EME*
+- Find out why the station clock says *No new readings* - *The station clock: When the readings stop*
+- Find a town or a park by name with no connection, or with the spelling wrong - *Make Contact: A town by name*
+- Hold a state's parks so they can be found by name - *Parks and summits: State parks by name*
 
 **Everything else**
 
@@ -78,6 +83,7 @@ This guide is long because ELMER does a lot, and a long guide is no use to someb
 - Run a club night on one unit - *A club night*
 - Put my own books and manuals in the Library - *The Library*
 - Check the unit is healthy, and update it - *Keeping ELMER healthy*
+- Find out why an install or an update stopped - *Keeping ELMER healthy: When an install stops*
 - Find out what this thing sends over the network - *What leaves this unit*
 - Work out why something is not behaving - *When something goes wrong*
 
@@ -606,9 +612,15 @@ The moon, from a clock and a place, nothing fetched. Where the moon is from your
 
 A screen with nobody at it, showing the shack at a glance and readable from across the room. Click the two clocks in the top bar to open it on any page, or **Station clock** on the Propagation page; a touch, a key or a click anywhere goes back to where you were, and the page underneath is exactly as you left it - it was covered, not closed.
 
+![The station clock as it comes, on a laptop screen: UTC large and local beside it, the world by day and night with the gray line in amber, the bands from here now and for the next six hours, the sky, the sun and the moon, the parks on the air rated from here, the NCDXF beacons, and the log for this UTC day.](docs/screenshots/guide/clock.png)
+
 **By itself.** On the unit's own screen - the kiosk on a Pi - it comes up after ten quiet minutes. It never comes up by itself over a page where sitting still is the work: the mock exam, a study drill, net control and the boards, a party table, CW, the log or a book being read. Nor while the unit is busy with something you cannot see from that page, such as a game at a table. Change the ten minutes, or set it to come only when you open it, under **Station clock on this unit's own screen** in your station settings (the gear). A phone or laptop browsing in never gets it by itself; on a phone, the top bar has room for one clock, and a tap still shows local time for a moment.
 
-It fits whatever screen it is on - a seven-inch Pi display, a laptop, a television - and has no sizes to choose. What does not fit is left out whole, never shrunk: the bands and the sky are always there, then the sun and the moon, the parks on the air, the beacons and the log, in that order. On a wide screen the beacons and the log sit under the map; on a tall one everything is in one column.
+**Its settings** are all in one place, under the gear, in your station settings: when it comes up by itself, whether local time is the large clock, night vision, and the moon for EME with a sked partner's grid square. Each takes effect the next time the clock opens.
+
+![The station clock's settings: when it comes up on the unit's own screen, local time large, protect night vision, and the moon for EME with a sked partner's grid square.](docs/screenshots/guide/clock-settings.png)
+
+It fits whatever screen it is on - a seven-inch Pi display, a laptop, a television - and has no sizes to choose. What does not fit is left out whole, never shrunk: the bands and the sky are always there, then the sun and the moon, the parks on the air, the beacons and the log, in that order. On a wide screen the beacons and the log sit under the map, or beside it where the column there has room; on a tall one everything is in one column.
 
 - **The clocks.** UTC, large, and local, with the date in both and when the UTC day ends in your own time - which is when an activation's day ends. To have local time as the large one, with UTC smaller beside it, switch on **Local time large on the station clock** in your station settings (the gear).
 - **The map.** The world by day and night, with the gray line in amber: the stretch where the sun has set on the ground but not yet eighty kilometers up, which is ELMER's gray line on every page. Your QTH is the circle, and the sun and moon glyphs mark where each is overhead. It moves once a minute.
@@ -621,9 +633,15 @@ It fits whatever screen it is on - a seven-inch Pi display, a laptop, a televisi
 
 **The moon, for EME.** Switch on **The moon for EME on the station clock** in your station settings and the map gains a dashed line around everywhere the moon is above the horizon now, and a panel of its own: where to point from here, how good a path it is and why, the path loss against the average, how far the moon is from the sun, its declination, and when it rises or sets. Put a sked partner's grid square in **Sked partner's grid square** and their end is marked with a diamond, with the distance and the next stretch when the moon is up at both ends. It is the EME page's own arithmetic, and nothing is fetched for it.
 
+![Local time large, and the moon for EME: the dashed line around everywhere the moon is up, a sked partner's end marked with a diamond, and the moon's own panel - the verdict, where to point, the path loss, the sun and the declination, and when both ends see the moon.](docs/screenshots/guide/clock-eme.png)
+
 **Protect night vision.** In a dark shack, switch on **Protect night vision on the station clock** in your station settings. The whole clock - the type, the map, the bands - goes to shades of red, with no white, green or blue anywhere on it, so a glance at it does not cost your eyes their dark adaptation. With color gone, brightness says how good a band is: Excellent is the brightest red and Closed the darkest. The map is dimmed further, so the daylit side is not a lamp in the room.
 
+![Night vision: the whole clock in shades of red, the bands from brightest for Excellent to darkest for Closed, and the map dimmed.](docs/screenshots/guide/clock-night.png)
+
 **When the readings stop.** If the unit cannot get a new reading of the sky - its internet connection has dropped, or hamqsl.com, where the sky comes from, is not answering - the clock says so across the top in amber: *No new readings since* the time of the last one, with since when the source has not answered and when the unit last tried. The sky panel says the same, and the bands panel says which reading its forecast is worked out from. A reading a few minutes past its time with a new one being fetched is not worth a line; one an hour old, or with the fetches failing, is. If the unit itself stops answering - a clock open in a browser on another machine, with the Pi switched off - the strip says *The unit has not answered since* instead. Once the connection is back the next reading clears it. While fetches are failing the unit tries every five minutes rather than every minute.
+
+![The readings have stopped: the strip across the top says since when, that the source has not answered since when, and when the unit last tried.](docs/screenshots/guide/clock-stale.png)
 
 Nothing on it is fetched for it. The sky is the reading every page shares, the spots are the sample the unit takes anyway, and the rest is a clock and arithmetic.
 
@@ -821,6 +839,10 @@ With a QTH set, the answer is local: the repeaters within reach and the bands op
 
 **A town by name, connection or not.** A town ELMER carries - a few hundred across North America, and the ones it has fetched around your QTH - is found by name with no connection at all, in any case, with the state as its two letters or spelled out: *Corpus Christi, TX*, *corpus christi texas*. A name typed a little wrong is read as the nearest town it carries, and the answer says so: *Read "Corpus Cristi, TX" as Corpus Christi, TX.* Anything else - a beach, an island, a small town - is looked up on OpenStreetMap, which needs the unit's internet connection; if it cannot be reached, the answer says that, rather than that the place does not exist, and a grid square or a callsign still works.
 
+![A town typed a little wrong, with no connection: read as the one ELMER carries, and said so above the answer.](docs/screenshots/guide/out-readas.png)
+
+![A state park in a state whose parks are not held: Make Contact says so and offers to hold them, one request to POTA.](docs/screenshots/guide/out-hold.png)
+
 ![Make Contact](docs/screenshots/guide/out.png)
 
 ## Parks and summits
@@ -851,6 +873,8 @@ Under each stop:
 ### Within a day's drive
 
 **State parks by name.** Every National Park Service unit ships with ELMER, so a national park, seashore or monument can be typed by name anywhere ELMER takes a place - Make Contact, the location boxes - with no connection: *Padre Island*, *Acadia*, or its POTA code, *US-0690*. State parks are thousands, so ELMER holds a state's whole list only when you ask: under **Within a day's drive**, pick a state - your QTH's is offered first - and press **Hold its parks**. That is one request to POTA, kept on the unit; the states held are listed with their counts, and the &times; beside one lets it go. In Make Contact, a park in a state you do not hold, such as *Goose Island State Park, TX*, says so and offers **Hold Texas's parks** right there. A name that plainly fits several parks, or a town, is not guessed at.
+
+![The states whose parks are held, each with its count and a way to let it go, and the next one to hold.](docs/screenshots/guide/parks-states.png)
 
 **Within a day's drive** fetches the parks and summits between two distances of where you are, or of somewhere you type, and **Print nearest** puts the list on a sheet for the Printouts shelf. **One park or summit** looks one up by name or reference and shows what the people who went there actually did: which bands, which hours, what they said. **What counts** quotes each program's rules, **Whose land it is** quotes the regulations, and **What you would be carrying** judges your gear against each program: a vehicle whip is a park antenna and a disqualification on a summit. Neither program can give you permission to be somewhere.
 
@@ -1151,6 +1175,8 @@ Pressing it shows the update as five steps with a bar over them: fetching the ne
 **When a version needs something new.** Some versions need a package this unit has never had - sounddevice, for the CW decoder, was the first. If ELMER runs from its own virtual environment, as on Windows and most Linux installs, the update installs it itself. On a Raspberry Pi the packages come from the system, and installing one needs the password of an account that may use sudo, which a web page must not hold; there the update says exactly what to run - `./install.sh --update` in ELMER's folder - and the dashboard keeps saying it until the package is in. ELMER starts and runs without it meanwhile; only the part that needs it says it is waiting. `./install.sh --update` from a terminal does the whole thing at once: it updates, then installs whatever the new version needs, asking for sudo only if a system package is wanted.
 
 **When an install stops.** If `./install.sh` stops partway - an install, an update or a repair - it says which step it was on, the command that failed, and where to look, in plain words, and keeps everything it printed in `data/install-last.log`. Then it shows you a short report of the stop - the step, the command, the last lines it printed, the system and ELMER's version, with the station's callsign, places and network addresses taken out, as a problem report is - and asks whether to send it to ELMER's maintainer. The answer is no unless you type y, and it is never asked when nobody is at the terminal. `./elmer.py --install-report` shows it again later. Until the next install finishes, the Software panel on the dashboard says where the last one stopped, with **Report this**, which opens a problem report that carries the record, and **Put away**.
+
+![The dashboard after an install that stopped: the step, where to look, Report this and Put away.](docs/screenshots/guide/install-stopped.png)
 
 **Repair** (`./install.sh --repair`, or choice 2 when `./install.sh` asks) is for an install whose files have drifted from the repository - edited by hand, usually, which stops updates. It lists the files, and if you agree, sets the edits aside and puts the files back. Setting aside is `git stash`: nothing is thrown away, and `git stash pop` in ELMER's folder brings the edits back. Repair fetches nothing; the list it shows is of changes made on this machine, not of updates waiting.
 

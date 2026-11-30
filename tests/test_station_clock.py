@@ -23,6 +23,8 @@ What is being proved, and why:
   there; panels are left out whole and only from the lowest rank; the sky
   carries its age and the bands panel its sample size; and the page asks
   nothing of anywhere but the unit.
+- No panel is left out while the column beside the map has room for it: the
+  log used to go missing under the map with the column beside it half empty.
 - Local time large, when the operator asks: it trades sizes and places with
   UTC, keeps the seconds, and still fits the smallest and the tall screen.
 - Protect night vision: a screenshot of the page, read pixel by pixel, has
@@ -263,6 +265,15 @@ new Promise(async resolve => {
     eme: (document.querySelector('#ck-eme .body') || {}).textContent || '',
     now: ckClock && ckClock.now,
     edge: typeof CK !== 'undefined' && CK.eme && window.ckFootprint ? [-150, -90, -30, 30, 90, 150].map(l => [l, ckFootprint(l)]) : null,
+    // The first panel left out, and whether it would have fitted in the room
+    // left in the column beside the map: it must not have.
+    room: (() => { const side = document.getElementById('ck-side');
+                   const used = [...side.children].filter(c => !c.hidden).reduce((h, c) => h + c.offsetHeight, 0);
+                   const out = [...document.querySelectorAll('.ck-p')].filter(p => p.hidden && p.dataset.has)
+                                 .sort((a, b) => a.dataset.rank - b.dataset.rank)[0];
+                   if (!out) return null;
+                   out.hidden = false; const need = out.offsetHeight; out.hidden = true;
+                   return {left_out: out.id, fits: need + 8 < side.clientHeight - used}; })(),
     away: performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin)),
     beacons: moments}));
 })
@@ -356,6 +367,9 @@ def in_a_browser():
             check(name + ":   the sky carries its age", "read " in got.get("sky", ""), True)
             check(name + ":   the bands carry the record's sample size", "readings" in got.get("bands", ""), True)
             check(name + ":   nothing asked of anywhere but the unit", got.get("away"), [])
+            room = got.get("room")
+            check(name + ":   no panel left out while the column beside the map has room for it",
+                  bool(room and room.get("fits") and w > h), False)
             if w == 1920:
                 check("the page's beacons are the server's, at the same instants", got.get("beacons"), want_beacons)
                 check("on a full HD screen, all six panels", fitted, RANK)

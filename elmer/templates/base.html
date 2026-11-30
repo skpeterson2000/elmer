@@ -273,6 +273,7 @@
     <p class="tiny muted">The Local clock in the bar, as 14:05 rather than 2:05 PM.
       Zulu is always 24-hour, as a log is kept.</p>
 
+    <div id="setup-clock">
     {% set rest = profile.settings.get('rest_minutes', 10) %}
     <label class="setup-label" for="setup-rest">Station clock on this unit&rsquo;s own screen</label>
     <select id="setup-rest">
@@ -314,6 +315,7 @@
       panel of its own: where to point from here, how good a path it is and
       why, and when it rises and sets. With a partner&rsquo;s grid, when the
       moon is up at both ends in the next day. Leave the grid blank for none.</p>
+    </div>
 
     <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
       <input type="checkbox" id="setup-commercial" {% if profile.settings.commercial %}checked{% endif %}>

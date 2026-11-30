@@ -83,7 +83,7 @@ function renderUpdate(d) {
        install's record - and "Put away". Nothing goes until the report's
        own send. */
     (d.local && d.install_failed
-      ? '<div class="small warntext" style="margin-top:.5rem">The last install stopped at <b>' +
+      ? '<div class="small warntext" id="install-stopped" style="margin-top:.5rem">The last install stopped at <b>' +
         escapeHTML(d.install_failed.step || 'the start') + '</b>' +
         (d.install_failed.at ? ' (' + escapeHTML(new Date(d.install_failed.at).toLocaleString()) + ')' : '') + '. ' +
         escapeHTML(d.install_failed.hint || '') + ' ' +

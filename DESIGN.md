@@ -3168,7 +3168,13 @@ first four sit beside the map and the last two under it; while the column
 beside the map overflows, the spot list gives up rows from its foot, down
 to three, and then its lowest panel moves under the map, where the lowest
 is the one left out. So a panel is only ever missing when every panel
-ranked below it is missing too. On a tall screen there is one column.
+ranked below it is missing too. On a tall screen there is one column. A
+panel left out for want of room under the map is then tried in the column
+beside it, in rank order, and kept where it fits: on a 1280 by 720 screen the
+log went missing while the column it would have fitted in stood half empty
+under the sun and the moon, and the guide's figure showed the gap. A row's
+label keeps its width and a long value wraps under itself, right-aligned; in
+a narrow panel a sked's window ran over its label.
 
 **UTC is the large clock unless the operator says otherwise.** A log is
 kept in UTC, and an activation's day is UTC's. But once a station clock is
