@@ -154,7 +154,7 @@ code = ("import sys; sys.path.insert(0, %r)\\nfrom elmer import app as A\\n"
         "@A.app.route('/boom')\\ndef boom():\\n    raise RuntimeError('the reason behind the 500')\\n"
         "A.app.run(host='127.0.0.1', port=%%d, use_reloader=False)" %% port)
 srv = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-for _ in range(100):
+for _ in range(300):              # a minute: under a full run, importing ELMER is slow
     try:
         urllib.request.urlopen("http://127.0.0.1:%%d/api/ping" %% port, timeout=1)
         break
@@ -173,9 +173,11 @@ def shows_a_spawned_server():
     where = Path(tempfile.mkdtemp())
     script = where / "test_boom.py"
     script.write_text(SERVER_500 % (str(ROOT / "tests"), str(ROOT), str(ROOT)), encoding="utf-8")
-    name, rc, took, text = runtests.run_one(script, 4, 90, where)
+    name, rc, took, text = runtests.run_one(script, 4, 120, where)
     check("its traceback is in what the runner reports, though it never set up a log",
           (rc, "the reason behind the 500" in text), (1, True))
+    if "the reason behind the 500" not in text:
+        print("        what it printed: " + " | ".join(text.strip().splitlines()[-6:]))
 
 
 def main():

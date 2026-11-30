@@ -15,6 +15,7 @@ it. What is held here:
   - a server that answers but never says ready is still gone to, after the
     backstop - a working program is not held behind a picture.
 """
+# runtests: alone - it measures when the splash leaves against its hold and backstop, so it runs by itself after the rest.
 import os
 import subprocess
 import sys

@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-30
 
+- The splash test runs by itself after the rest, because it times when the splash leaves and a machine busy with other scripts made it six seconds and a tenth where six was allowed.
 - The CW qualifying page's test waits for the verdict after Stop rather than a flat two and a half seconds, which a busy Windows runner overran.
 - The discovery test asks for a free UDP port, the kind discovery binds, rather than a TCP one, which Windows could hold reserved for UDP.
 - A test page that closes the moment it is opened, before anything has been asked of it, is tried again with a fresh browser rather than failing the test.
