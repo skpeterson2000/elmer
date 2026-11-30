@@ -7,3 +7,8 @@
 *.mp3 binary
 *.wav binary
 *.ico binary
+
+# Somebody else's code, shipped unmodified (elmer/vendor/README.md). Its tests
+# hold the files to the hashes of the wheel they came from, so a Windows
+# checkout must not turn their line endings into CRLF.
+elmer/vendor/* -text

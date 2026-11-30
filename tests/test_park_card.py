@@ -65,7 +65,12 @@ POTA = STUB + r"""
 BANDPLAN = STUB + r"""
 (async () => {
   const wait = ms => new Promise(r => setTimeout(r, ms));
-  for (let i = 0; i < 40 && !bpData; i++) await wait(150);
+  const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await wait(50); return f(); };
+  // The band plan's data, then the card's own answer, are waited for rather
+  // than given a fixed time: on a Windows runner busy with other scripts six
+  // seconds and three hundred milliseconds were not enough, and every check
+  // after the first came back empty.
+  await until(() => bpData, 20000);
   document.getElementById('bp-reach').hidden = false;
   bpReachBind();
   const canvas = document.getElementById('bp-reach-map');
@@ -83,8 +88,8 @@ BANDPLAN = STUB + r"""
   const afterDrag = !box.hidden;
   await wait(400);                               // past the double-tap window
   press(cx, cy, cx, cy);                         // a press on it
-  await wait(300);
   const card = document.getElementById('bp-park-card');
+  await until(() => !box.hidden && card.querySelector('b'), 8000);
   const opened = {set: box.classList.contains('park-box') && box.classList.contains('arrive'), shown: !box.hidden, name: (card.querySelector('b') || {}).textContent || '',
                   spotButtons: card.querySelectorAll('.ac-spot').length,
                   spotsNamed: card.textContent.includes('Boat launch'), asked: window.__asked.slice(),

@@ -100,6 +100,11 @@ def run_one(path, block, timeout, logs):
         env["ELMER_TEST_PORTS"] = f"{lo}-{lo + PORT_BLOCK}"
     else:
         env.pop("ELMER_TEST_PORTS", None)
+    # Where the script's state folders go (tests/_isolate.py), so that a
+    # failure can be shown with the end of the server's own log.
+    states = logs / (path.stem + "-state")
+    states.mkdir(exist_ok=True)
+    env["ELMER_TEST_STATE_ROOT"] = str(states)
     kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}
     started = time.perf_counter()
     proc = subprocess.Popen([sys.executable, "-u", str(path)], cwd=ROOT, env=env, stdout=subprocess.PIPE,
@@ -113,8 +118,24 @@ def run_one(path, block, timeout, logs):
         rc = "timeout"
     took = time.perf_counter() - started
     text = out.decode("utf-8", "replace")
+    if rc != 0:
+        text += server_log(states)
     (logs / (path.stem + ".log")).write_text(text, encoding="utf-8")
     return path.stem, rc, took, text
+
+
+def server_log(states, lines=40):
+    """The end of every ELMER log the failed script's servers wrote: a test
+    sees a 500 as a number, and the traceback behind it is only here."""
+    out = []
+    for log in sorted(states.rglob("elmer.log")):
+        try:
+            tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:]
+        except OSError:
+            continue
+        if tail:
+            out.append(f"\n--- the end of {log.relative_to(states)} ---\n" + "\n".join(tail))
+    return "".join(out)
 
 
 def why(text):

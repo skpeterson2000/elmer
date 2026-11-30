@@ -18,6 +18,8 @@ What is being proved, and why:
   so a stuck server or browser cannot outlive it and hold a port or a core.
 - A script is given its worker's block of ports, and none when it runs alone
   without one.
+- A script that fails is reported with the end of its servers' own log, so a
+  500 the test saw only as a number comes with the traceback behind it.
 """
 import os
 import socket
@@ -120,10 +122,34 @@ def hangs():
     check("  and what it printed is kept", (where / "test_hangs.log").exists(), True)
 
 
+BREAKS = """
+import logging, sys
+sys.path[:0] = [%r, %r]
+import _isolate  # noqa: F401
+from elmer import logs  # noqa: F401  - the server's log, in the state folder
+logs.setup() if hasattr(logs, "setup") else None
+logging.getLogger("elmer").error("the traceback behind a 500, which the test only saw as a number")
+for h in logging.getLogger("elmer").handlers:
+    h.flush()
+sys.exit(1)
+"""
+
+
+def shows_the_server():
+    print("\n-- a failed script shows its server's own log --")
+    where = Path(tempfile.mkdtemp())
+    script = where / "test_breaks.py"
+    script.write_text(BREAKS % (str(ROOT / "tests"), str(ROOT)), encoding="utf-8")
+    name, rc, took, text = runtests.run_one(script, 2, 60, where)
+    check("the end of the server's log is in what the runner reports",
+          (rc, "which the test only saw as a number" in text), (1, True))
+
+
 def main():
     ports()
     alone()
     hangs()
+    shows_the_server()
     print("\n" + ("ALL PASS" if not FAILS else f"FAILURES: {FAILS}"))
     return 1 if FAILS else 0
 

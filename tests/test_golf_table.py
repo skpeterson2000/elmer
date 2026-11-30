@@ -404,10 +404,14 @@ def run():
     driver = autoplay.director()
     check("the round is under way with a director", bool(driver and driver.as_dict()["running"]), True)
     saved = (party.PERSON_REVEAL, party.BOT_REVEAL, party.GOLF_PRELUDE, party.TEE_PRELUDE, party.BOT_READ_LEAST,
-             party.BOT_READ_BASE, party.HOLE_DONE_REVEAL, autoplay.BETWEEN_MIN)
-    # Fast beats for the test - but a person's address still waits.
+             party.BOT_READ_BASE, party.HOLE_DONE_REVEAL, autoplay.BETWEEN_MIN, party.BOT_READ_WPM)
+    # Fast beats for the test - but a person's address still waits. The
+    # reading pace too: left at 150 words a minute, every practice stroke
+    # still took ten or twenty seconds of a question's words, and the
+    # practice players playing through took ninety of this test's ninety-two.
     party.PERSON_REVEAL, party.BOT_REVEAL, party.GOLF_PRELUDE, party.TEE_PRELUDE = 0.2, 0.2, 0.2, 0.2
     party.BOT_READ_LEAST, party.BOT_READ_BASE, party.HOLE_DONE_REVEAL, autoplay.BETWEEN_MIN = 0.3, 0.1, 0.2, 0.1
+    party.BOT_READ_WPM = 60000.0
     driver.reveal = 0.2
     try:
         deadline = time.monotonic() + 20
@@ -445,7 +449,7 @@ def run():
         check("  Hit, and the question is theirs", (room.round is not None and not room.round.closed, room.round.to), (True, ann))
     finally:
         (party.PERSON_REVEAL, party.BOT_REVEAL, party.GOLF_PRELUDE, party.TEE_PRELUDE, party.BOT_READ_LEAST,
-         party.BOT_READ_BASE, party.HOLE_DONE_REVEAL, autoplay.BETWEEN_MIN) = saved
+         party.BOT_READ_BASE, party.HOLE_DONE_REVEAL, autoplay.BETWEEN_MIN, party.BOT_READ_WPM) = saved
         autoplay.stop()
         if room.round is not None and not room.round.closed:
             room.close_round()            # the next section asks for a tournament, which an open question refuses

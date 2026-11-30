@@ -72,8 +72,12 @@ def main():
     saved_env = {name: os.environ.get(name) for name in SCREEN_VARS}
     real = {name: getattr(K, name) for name in
             ("find_browser", "_command", "_which", "_run_tool", "_processes",
-             "EARLY_S", "WINDOW_WAIT_S", "SAMPLE_S", "FORCE_SETTLE_S")}
-    K.EARLY_S, K.WINDOW_WAIT_S, K.SAMPLE_S, K.FORCE_SETTLE_S = 2.0, 0.0, 0.3, 0.0
+             "EARLY_S", "WINDOW_WAIT_S", "SAMPLE_S", "FORCE_SETTLE_S", "GRACE_S")}
+    # The watch's clocks, short. GRACE_S too: left at two seconds, every one
+    # of the scenarios below sat out two seconds of real time with nothing
+    # to look at - forty-odd of this test's fifty. The stand-in windows are
+    # there at once, so half a second is all their flags need.
+    K.EARLY_S, K.WINDOW_WAIT_S, K.SAMPLE_S, K.FORCE_SETTLE_S, K.GRACE_S = 2.0, 0.0, 0.1, 0.0, 0.5
     python = sys.executable
     running = []
 

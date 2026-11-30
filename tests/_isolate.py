@@ -30,7 +30,11 @@ ROOT = Path(__file__).resolve().parents[1]
 # stand-in without a test ever touching the real one to do it.
 REAL = Path(os.environ.get("ELMER_ISOLATE_WATCH") or (ROOT / "data"))
 
-STATE = Path(tempfile.mkdtemp(prefix="elmer-test-"))
+# Inside the folder tools/runtests.py names, when it runs this script, so that
+# when the script fails the runner can show the end of the server's own log
+# from here - the traceback behind a 500 that the test only saw as a number.
+_SHOW = os.environ.get("ELMER_TEST_STATE_ROOT")
+STATE = Path(tempfile.mkdtemp(prefix="elmer-test-", dir=_SHOW if _SHOW and os.path.isdir(_SHOW) else None))
 os.environ["ELMER_STATE"] = str(STATE)
 # And no way home. The program carries the project's drop, and a test that
 # sends a report must not send it there - a field report from a runner in
@@ -42,6 +46,12 @@ os.environ["ELMER_ULS"] = "off"
 # Nor a coordinator's band plan. Setting a QTH fetches the plan ahead, and a
 # runner in CI fetched Minnesota's and wrote it into the real data/.
 os.environ["ELMER_REGIONAL"] = "off"
+# Nor stops OP25. Opening a net or starting a game stops every multi_rx.py on
+# the machine, and a test is not the operator: it would stop a decoder really
+# running there - or, with the scripts run side by side, the stand-in decoder
+# test_op25 had just started, before it could stop it itself. test_op25 takes
+# this back for its own run.
+os.environ["ELMER_OP25_MATCH"] = "elmer-test-no-such-decoder"
 # Nor finds the operator's TowerWitch. It lives beside ELMER on a real unit,
 # and a test that found it read that machine's position and repeaters as if
 # they were the test's. A test that wants one points this at a stand-in.

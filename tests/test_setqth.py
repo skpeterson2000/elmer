@@ -85,6 +85,9 @@ server = subprocess.Popen(
 # Each press is watched through fetch, because "did it save" is a question
 # about what went to the server and not about what the screen said.
 JS = r"""(async () => {
+  const nap = ms => new Promise(r => setTimeout(r, ms));
+  const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(50); return f(); };
+  await until(() => document.getElementById('q-save'), 8000);
   const out = {};
   const calls = [];
   const realFetch = window.fetch;
@@ -104,9 +107,13 @@ JS = r"""(async () => {
     input.value = text;
     input._place = null;
     btn.click();
-    await new Promise(r => setTimeout(r, 1200));
+    // Every press ends in a word on the toaster: wait for it, not a clock.
+    // Then a quiet stretch, for the second save this test is here to catch
+    // - onPick and the caller both saving - which comes on the heels of the
+    // first. Two fixed waits of 1.2 and 2.6 s were most of this test.
+    await until(() => toasts(), 6000);
     const said = toasts();
-    await new Promise(r => setTimeout(r, 2600));
+    await nap(800);
     out[label] = {saves: calls.filter(u => u.indexOf('/api/settings') === 0).length,
                   said: said || toasts(), picklist: listShown()};
   }
@@ -131,7 +138,7 @@ try:
 
     for page in ("propagation", "eme"):
         print(f"\n-- /{page} --")
-        got = _browser.evaluate(f"http://127.0.0.1:{PORT}/{page}", JS, settle=4.0)
+        got = _browser.evaluate(f"http://127.0.0.1:{PORT}/{page}", JS, settle=0.3)
         if isinstance(got, str):
             got = json.loads(got)
         check("the page has a Set QTH button and a box", (got["has_button"], got["has_box"]), (True, True))

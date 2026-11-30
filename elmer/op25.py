@@ -36,7 +36,11 @@ DEFAULT_MATCH = "multi_rx.py"
 def _settings(conn):
     from . import db
     enabled = db.unit_get(conn, ENABLED_SETTING, "on") != "off" if conn else True
-    match = (db.unit_get(conn, MATCH_SETTING, "") if conn else "") or DEFAULT_MATCH
+    # ELMER_OP25_MATCH stands in for the default where it is set: the tests
+    # set it to a name no process has, so a test that starts a game cannot
+    # stop a decoder that is really running on the machine it runs on.
+    match = (db.unit_get(conn, MATCH_SETTING, "") if conn else "") or \
+        os.environ.get("ELMER_OP25_MATCH") or DEFAULT_MATCH
     return enabled, match
 
 

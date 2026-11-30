@@ -20,6 +20,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import _isolate  # noqa: E402,F401  - before anything from elmer
+# The one script that wants the real pattern: _isolate sets one nothing
+# matches, so that no other test can stop a running decoder (or this one's
+# stand-in, beside it).
+os.environ.pop("ELMER_OP25_MATCH", None)
 from elmer import op25, db  # noqa: E402
 
 FAILS = []
