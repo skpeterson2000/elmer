@@ -23,10 +23,16 @@ What is being proved, and why:
   there; panels are left out whole and only from the lowest rank; the sky
   carries its age and the bands panel its sample size; and the page asks
   nothing of anywhere but the unit.
+- Local time large, when the operator asks: it trades sizes and places with
+  UTC, keeps the seconds, and still fits the smallest and the tall screen.
+- Protect night vision: a screenshot of the page, read pixel by pixel, has
+  no green or blue in it at all, and the band words still run brightest to
+  darkest from Excellent to Closed, since brightness is all that is left.
 """
 import json
 import os
 import subprocess
+import tempfile
 import sys
 import time
 import urllib.request
@@ -195,6 +201,12 @@ new Promise(async resolve => {
     fitted: window.ckFitted, over: over,
     all_inside: panels.every(inside) && inside(document.getElementById('ck-canvas')),
     utc: document.getElementById('ck-utc').textContent,
+    local: document.getElementById('ck-local').textContent,
+    sizes: ['ck-utc', 'ck-local'].map(i => parseFloat(getComputedStyle(document.getElementById(i)).fontSize)),
+    local_left: (() => { const l = document.getElementById('ck-local').getBoundingClientRect(),
+                               u = document.getElementById('ck-utc').getBoundingClientRect();
+                         return l.right <= u.left || l.bottom <= u.top; })(),   // before it: to its left, or above
+    head_inside: inside(document.getElementById('ck-head')),
     map: document.getElementById('ck-canvas').getBoundingClientRect().width,
     sky: (document.querySelector('#ck-sky .body') || {}).textContent || '',
     bands: (document.querySelector('#ck-bands .body') || {}).textContent || '',
@@ -203,6 +215,17 @@ new Promise(async resolve => {
     away: performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin)),
     beacons: moments}));
 })
+"""
+
+NIGHT = """
+(() => {
+  const lum = c => { const m = c.match(/\\d+(\\.\\d+)?/g).map(Number); return .2126 * m[0] + .7152 * m[1] + .0722 * m[2]; };
+  const probe = q => { const e = document.createElement('span'); e.className = 'ck-band ' + q;
+                       const w = document.createElement('span'); w.className = 'word'; w.textContent = 'x'; e.appendChild(w);
+                       document.body.appendChild(e); const c = getComputedStyle(w).color; e.remove(); return lum(c); };
+  return JSON.stringify({night: document.documentElement.classList.contains('night'),
+                         ramp: ['q4', 'q3', 'q2', 'q1', 'q0'].map(probe)});
+})()
 """
 
 RANK = ["ck-bands", "ck-sky", "ck-sun", "ck-spots", "ck-beacons", "ck-log"]
@@ -262,6 +285,55 @@ def in_a_browser():
         dimmed = got.get("dimmed") or []
         check("a Technician's: 20 m and 160 m dimmed, 10 m and 80 m not",
               ("20m" in dimmed, "160m" in dimmed, "10m" in dimmed, "80m" in dimmed), (True, True, False, False))
+        sizes = got.get("sizes") or [0, 0]
+        check("UTC is the large clock, with its seconds, unless asked", (sizes[0] > sizes[1], got.get("local_left")),
+              (True, False))
+
+        # Local time large: the two trade sizes and places, the large one
+        # keeps the seconds, and a 12-hour time still fits the smallest screen.
+        post("/api/settings", {"clock_local_first": True})
+        for w, h in ((800, 480), (1920, 1080), (600, 1024)):
+            got = json.loads(_browser.evaluate(base + "/clock", PAGE, width=w, height=h, settle=1.0,
+                                               cookies={"elmer_user": "1"}) or "{}")
+            name = "local time large, %dx%d" % (w, h)
+            sizes = got.get("sizes") or [0, 0]
+            check(name + ": local is the large clock, and first", (sizes[1] > sizes[0], got.get("local_left")),
+                  (True, True))
+            check(name + ":   with its seconds, and UTC to the minute",
+                  (got.get("local", "").count(":"), len(got.get("utc", ""))), (2, 5))
+            check(name + ":   the clocks inside the screen", got.get("head_inside"), True)
+            check(name + ":   nothing overflows", got.get("over"), [0, 0])
+        # Protect night vision: the screen itself, read back pixel by pixel,
+        # has no green or blue anywhere in it - the type, the panels, the map
+        # and its glyphs alike - and the bands' brightness runs in their order.
+        from PIL import Image
+        day_fitted = json.loads(_browser.evaluate(base + "/clock", PAGE, width=1280, height=720, settle=1.0,
+                                                  cookies={"elmer_user": "1"}) or "{}").get("fitted")
+        post("/api/settings", {"clock_night": True})
+        shot = Path(tempfile.mkdtemp()) / "night.png"
+        got = json.loads(_browser.evaluate(base + "/clock", NIGHT, width=1280, height=720, settle=2.0,
+                                           cookies={"elmer_user": "1"}, out=str(shot)) or "{}")
+        img = Image.open(shot).convert("RGB")
+        laid = json.loads(_browser.evaluate(base + "/clock", PAGE, width=1280, height=720, settle=1.0,
+                                            cookies={"elmer_user": "1"}) or "{}")
+        check("night vision: laid out as by day - the map, the same panels, nothing overflowing",
+              ((laid.get("map") or 0) > 200, laid.get("fitted"), laid.get("over")), (True, day_fitted, [0, 0]))
+        reds = [px for px in img.getdata()]
+        check("  not a trace of green or blue on the screen",
+              max(max(g, b) for _, g, b in reds), 0)
+        check("  and it is not blank: the type and the map are there in red",
+              (max(r for r, _, _ in reds) > 200, len({r for r, _, _ in reds}) > 50), (True, True))
+        check("  the band words run brightest to darkest, Excellent to Closed", got.get("ramp"),
+              sorted(got.get("ramp") or [], reverse=True))
+        check("  the switch is the operator's", got.get("night"), True)
+        post("/api/settings", {"clock_night": False, "clock_local_first": False, "clock24": True})
+        got = json.loads(_browser.evaluate(base + "/clock", NIGHT, width=1280, height=720, settle=1.0,
+                                           cookies={"elmer_user": "1"}) or "{}")
+        check("  and off, it is off", got.get("night"), False)
+        got = json.loads(_browser.evaluate(base + "/clock", PAGE, width=1920, height=1080, settle=1.0,
+                                           cookies={"elmer_user": "1"}) or "{}")
+        check("off again, UTC is large and local in 24-hour to the minute",
+              (len(got.get("utc", "")), len(got.get("local", "")), "M" in got.get("local", "")), (8, 5, False))
     finally:
         server.terminate()
         server.wait(timeout=10)

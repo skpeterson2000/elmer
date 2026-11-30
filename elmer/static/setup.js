@@ -157,6 +157,10 @@
       if (commercialBox) body.commercial = commercialBox.checked;
       const clockBox = document.getElementById('setup-clock24');
       if (clockBox) body.clock24 = clockBox.checked;
+      const firstBox = document.getElementById('setup-local-first');
+      if (firstBox) body.clock_local_first = firstBox.checked;
+      const nightBox = document.getElementById('setup-clock-night');
+      if (nightBox) body.clock_night = nightBox.checked;
       const restBox = document.getElementById('setup-rest');
       if (restBox) body.rest_minutes = +restBox.value;
       const announceBox = document.getElementById('setup-announce');

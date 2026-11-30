@@ -3155,6 +3155,30 @@ to three, and then its lowest panel moves under the map, where the lowest
 is the one left out. So a panel is only ever missing when every panel
 ranked below it is missing too. On a tall screen there is one column.
 
+**UTC is the large clock unless the operator says otherwise.** A log is
+kept in UTC, and an activation's day is UTC's. But once a station clock is
+the screen a licensed operator leaves up all day, it is also the clock on
+the wall, and a household lives by local time. So the station settings have
+a switch (`clock_local_first`) that trades the two: local large and first,
+with its seconds, UTC smaller beside it to the minute and still in amber, so
+it still reads as the log's time. AM and PM are set small, so a large
+12-hour time fits where a 24-hour one does, on a seven-inch screen too.
+
+**Protect night vision** (`clock_night`) turns the whole clock to shades of
+red: the eye's rods, which see in the dark, are nearly blind to red, so red
+light at night costs the least dark adaptation. It is one SVG color matrix
+over the root of the page that keeps each pixel's brightness and puts all
+of it in the red channel, so nothing on the page - the type, a band's color,
+the map and its glyphs, a panel added later - can let green or blue through;
+the test reads a screenshot pixel by pixel to hold it to that. Brightness is
+then all a color can say, so the band words and the six-hour strip are set
+to a ramp of grays first, Excellent the brightest and Closed the darkest; as
+colors, Good's green and Fair's amber come out the wrong way round. The map
+is taken down to under half, because a lit ocean is the largest bright area
+on the screen. The filter is on the root rather than the body: a filtered
+body becomes what the page's fixed layout is measured against, and the map
+and the panels collapse. What it costs a Pi is part of the Pi measurement.
+
 **The map** is the relief the reach map uses, with the night laid over it
 from a 360 by 180 grid of sun altitudes scaled up - a 4K screen does not
 need four million suns, and once a minute a Pi can afford this one. The

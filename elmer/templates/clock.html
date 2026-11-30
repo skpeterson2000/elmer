@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en"{% if night %} class="night"{% endif %}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -33,6 +33,29 @@ body { margin: 0; background: #06090d; color: var(--text); font-family: var(--sa
 .ck-time { font-family: var(--mono); font-variant-numeric: tabular-nums; line-height: .95; }
 .ck-utc .ck-time { font-size: 11vmin; color: var(--amber); }
 .ck-loc .ck-time { font-size: 6vmin; color: var(--text); }
+/* Local time large, the operator's choice: the two trade sizes and places,
+   and UTC keeps its amber so it still reads as the log's time. */
+#ck-head.local-first .ck-loc { order: -1; }
+#ck-head.local-first .ck-loc .ck-time { font-size: 11vmin; }
+#ck-head.local-first .ck-utc .ck-time { font-size: 6vmin; }
+.ck-ampm { font-size: .45em; margin-left: .15em; }
+/* Protect night vision: everything on the page, the type, the panels and the
+   map, goes through one filter that keeps a pixel's brightness and puts all
+   of it in the red (#ck-red below) - no green or blue reaches the screen.
+   Brightness is then the only thing a color says, so the band words and the
+   six-hour strip are set to a ramp of grays first: Excellent the brightest,
+   Closed the darkest. As colors, green Good and amber Fair would come out
+   in the wrong order. The filter is on the root, not the body: a filtered
+   body becomes what the page's fixed layout is measured against, and the
+   map and the panels collapse to nothing. */
+html.night { background: #000; filter: url(#ck-red); }
+html.night body { background: #000; }
+html.night .q4 { --q: #ffffff; } html.night .q3 { --q: #d2d2d2; } html.night .q2 { --q: #a5a5a5; }
+html.night .q1 { --q: #7d7d7d; } html.night .q0 { --q: #5a5a5a; }
+/* A lit ocean is the largest bright area on the screen, and a large bright
+   area is what spoils dark adaptation, so the map is taken down further
+   than the type: the night side still reads, the day side is no lamp. */
+html.night #ck-canvas { filter: brightness(.45); }
 .ck-lab { font-size: .8rem; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; }
 .ck-date { font-size: .85rem; color: var(--dim); margin-top: .3rem; }
 .ck-where { margin-left: auto; text-align: right; font-size: .9rem; color: var(--dim); }
@@ -71,15 +94,17 @@ body { margin: 0; background: #06090d; color: var(--text); font-family: var(--sa
 </style>
 </head>
 <body>
+{% if night %}<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="ck-red" color-interpolation-filters="sRGB">
+  <feColorMatrix type="matrix" values=".2126 .7152 .0722 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter></svg>{% endif %}
 {# Everything the page needs from the server at load, as data: the beacons'
    table so the clock can say which is on the air each second without
    asking, and the station's class so the bands it may not use are dimmed. #}
-<script type="application/json" id="ck-data">{{ {"clock24": clock24, "license_class": license_class,
+<script type="application/json" id="ck-data">{{ {"clock24": clock24, "local_first": local_first, "license_class": license_class,
   "unit": unit, "beacons": beacons, "beacon_khz": beacon_khz, "permitted": permitted,
   "d_layer_dip": d_layer_dip}|tojson }}</script>
 <div class="ck" id="ck">
   <div id="ck-left">
-    <div id="ck-head">
+    <div id="ck-head"{% if local_first %} class="local-first"{% endif %}>
       <div class="ck-utc"><div class="ck-lab">UTC</div><div class="ck-time" id="ck-utc">--:--:--</div>
         <div class="ck-date" id="ck-utc-date"></div></div>
       <div class="ck-loc"><div class="ck-lab">Local</div><div class="ck-time" id="ck-local">--:--</div>

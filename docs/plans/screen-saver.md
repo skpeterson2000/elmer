@@ -158,6 +158,9 @@ A page that is up all day must cost almost nothing.
   - type dims and the map goes to its night colors. The page cannot turn
   a display's backlight down by itself; where a Pi's display can be
   dimmed by the system, that is a later step, measured on the hardware.
+  The night colors are there already: **Protect night vision** in the
+  station settings (2026-11-29) turns the whole page to shades of red. This
+  step is switching it on and off by the hours.
 
 ## Scope
 
@@ -229,7 +232,8 @@ it, and anything that writes to the operator's records.
    simulated hour and stays inside the screen; the night colors come on and
    off at the set hours.
 4. **The Pi measurement.** An hour on a Pi 4 and a Pi 5, written into
-   DESIGN.md. This was to come before the screen saver was on by default
+   DESIGN.md, by day and with night vision on (its red is a filter over the
+   whole page, redrawn as the seconds tick). This was to come before the screen saver was on by default
    anywhere; Scott chose ten minutes by default at step 2, so it now checks
    a default already in place, and the default changes if it fails.
 5. **The new sources**, one commit each, in the order Scott picks, each

@@ -49,9 +49,13 @@ window.ckBeaconsAt = ckBeaconsAt;
 
 function tick() {
   const now = new Date();
-  document.getElementById('ck-utc').textContent =
-    pad(now.getUTCHours()) + ':' + pad(now.getUTCMinutes()) + ':' + pad(now.getUTCSeconds());
-  document.getElementById('ck-local').textContent = localTime(now);
+  // The large clock carries the seconds; the small one is read for the minute.
+  // AM and PM are set small, so a large 12-hour time fits where 24-hour does.
+  const utc = pad(now.getUTCHours()) + ':' + pad(now.getUTCMinutes());
+  document.getElementById('ck-utc').textContent = CK.local_first ? utc : utc + ':' + pad(now.getUTCSeconds());
+  const local = localTime(now, CK.local_first).split(' ');
+  document.getElementById('ck-local').innerHTML =
+    esc(local[0]) + (local[1] ? '<span class="ck-ampm">' + esc(local[1]) + '</span>' : '');
   document.getElementById('ck-utc-date').textContent =
     now.toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC'});
   // An activation's day is UTC's, and in the Americas it ends in the early

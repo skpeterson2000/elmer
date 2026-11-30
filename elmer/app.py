@@ -1163,6 +1163,8 @@ def clock_page():
     # rest. With no class on the record nothing is dimmed: the clock is not
     # the place to tell anybody what is not theirs.
     return render_template("clock.html", clock24=bool(settings.get("clock24")),
+                           local_first=bool(settings.get("clock_local_first")),
+                           night=bool(settings.get("clock_night")),
                            license_class=held, permitted=shackclock.permitted(held),
                            d_layer_dip=round(propagation.D_LAYER_DIP, 3),
                            unit=units.short(settings.get("units")),
@@ -10201,6 +10203,14 @@ def api_settings():
     if "clock24" in body:
         # The Local clock in the bar in 24-hour time; Zulu always is.
         settings["clock24"] = bool(body["clock24"])
+    if "clock_local_first" in body:
+        # The station clock with local time large and UTC beside it, for a
+        # shack that lives by the kitchen clock. UTC is large when absent.
+        settings["clock_local_first"] = bool(body["clock_local_first"])
+    if "clock_night" in body:
+        # The station clock in shades of red only, to keep the eyes' dark
+        # adaptation in a shack at night.
+        settings["clock_night"] = bool(body["clock_night"])
     if "rest_minutes" in body:
         # How long the unit's own screen sits quiet before the station clock
         # comes up over it; 0 is never. One of the choices the form offers.

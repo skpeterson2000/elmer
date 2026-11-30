@@ -288,6 +288,22 @@
       a laptop browsing in opens it from the clocks.</p>
 
     <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
+      <input type="checkbox" id="setup-local-first" {% if profile.settings.clock_local_first %}checked{% endif %}>
+      Local time large on the station clock
+    </label>
+    <p class="tiny muted">Local time big, with its seconds, and UTC smaller beside
+      it. Off, UTC is the big one, as a log is kept.</p>
+
+    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
+      <input type="checkbox" id="setup-clock-night" {% if profile.settings.clock_night %}checked{% endif %}>
+      Protect night vision on the station clock
+    </label>
+    <p class="tiny muted">The whole station clock in shades of red, the type and
+      the map alike, with no white, green or blue in it, so it does not spoil the
+      eyes&rsquo; dark adaptation in a shack at night. Brighter is better: the
+      bands from Excellent down to Closed go from bright red to dark.</p>
+
+    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
       <input type="checkbox" id="setup-commercial" {% if profile.settings.commercial %}checked{% endif %}>
       Show the commercial pools
     </label>

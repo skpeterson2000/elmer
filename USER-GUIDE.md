@@ -610,7 +610,7 @@ A screen with nobody at it, showing the shack at a glance and readable from acro
 
 It fits whatever screen it is on - a seven-inch Pi display, a laptop, a television - and has no sizes to choose. What does not fit is left out whole, never shrunk: the bands and the sky are always there, then the sun and the moon, the parks on the air, the beacons and the log, in that order. On a wide screen the beacons and the log sit under the map; on a tall one everything is in one column.
 
-- **The clocks.** UTC, large, and local, with the date in both and when the UTC day ends in your own time - which is when an activation's day ends.
+- **The clocks.** UTC, large, and local, with the date in both and when the UTC day ends in your own time - which is when an activation's day ends. To have local time as the large one, with UTC smaller beside it, switch on **Local time large on the station clock** in your station settings (the gear).
 - **The map.** The world by day and night, with the gray line in amber: the stretch where the sun has set on the ground but not yet eighty kilometers up, which is ELMER's gray line on every page. Your QTH is the circle, and the sun and moon glyphs mark where each is overhead. It moves once a minute.
 - **The bands from here.** Each band's word now, and a strip for the next six hours, from the same forecast as the band plan. Bands your class may not use are dimmed. Under it, how far off the forecast's MUF has been six hours ahead on this unit, with the number of readings - or that there are not yet enough to say. 6 m is left to the band plan, which reports what the network sees.
 - **The sky.** The solar flux, sunspots, K and A, X-ray, solar wind and aurora, with the time they were read.
@@ -618,6 +618,8 @@ It fits whatever screen it is on - a seven-inch Pi display, a laptop, a televisi
 - **On the air at parks.** The activators in the unit's latest sample of the POTA feed, the ones your station can probably work first: each is rated by whether its band carries that far on this sky at a hundred watts, with its distance and bearing.
 - **NCDXF beacons, by the schedule.** Which of the eighteen beacons is on each of the five frequencies this second, and how long it has left. This is the published schedule, not whether a beacon is on the air - NCDXF says which are off.
 - **The log.** How many contacts you have logged this UTC day, and the last one. A fact, not a target.
+
+**Protect night vision.** In a dark shack, switch on **Protect night vision on the station clock** in your station settings. The whole clock - the type, the map, the bands - goes to shades of red, with no white, green or blue anywhere on it, so a glance at it does not cost your eyes their dark adaptation. With color gone, brightness says how good a band is: Excellent is the brightest red and Closed the darkest. The map is dimmed further, so the daylit side is not a lamp in the room.
 
 Nothing on it is fetched for it. The sky is the reading every page shares, the spots are the sample the unit takes anyway, and the rest is a clock and arithmetic.
 
