@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-30
 
+- A test script starts one browser and reuses it, rather than starting Chromium for every page it checks, and each page still gets a browser context of its own - its own cookies, storage and cache - closed after it. ELMER_TEST_FRESH_BROWSER puts back a browser per page.
 - The tests run side by side: tools/runtests.py runs the scripts several at a time, each with its own block of ports, and the few that time themselves or take a fixed port by themselves after the rest. The whole suite went from 1,129 seconds to 213 on an eight-way run here, and 335 four at a time, as CI now runs it; the Windows job had outgrown its thirty minutes one script at a time.
 - The station clock says when its readings have stopped: a strip across the top, no new readings since when, the source not answering since when and when it last tried, with the sky panel saying why it is old rather than "a new one on its way" and the bands saying which reading they come from. If the unit itself stops answering, the strip says that. While fetches fail the unit tries every five minutes rather than every minute.
 

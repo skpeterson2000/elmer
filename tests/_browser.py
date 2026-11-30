@@ -20,7 +20,7 @@ promise never settles, a renderer that has gone - fails the test after
 ANSWER_S with a line that says so. It used to hang the CI job for six hours
 with nothing printed.
 """
-import base64, contextlib, functools, http.server, json, os, shutil, socket, struct, subprocess
+import atexit, base64, contextlib, functools, http.server, json, os, shutil, socket, struct, subprocess
 import re, tempfile, threading, time, urllib.request
 
 ANSWER_S = 60.0             # the longest the browser may be silent before the test fails
@@ -49,8 +49,10 @@ def serve(directory):
         server.server_close()
 
 
+@functools.lru_cache(maxsize=None)
 def available():
-    """A Chromium-family browser that actually runs, or None.
+    """A Chromium-family browser that actually runs, or None. Asked once per
+    script: the answer does not change, and on Linux asking runs the browser.
 
     Raspberry Pi OS has `chromium`. GitHub's Ubuntu runners have Google Chrome
     under its own name, and an Ubuntu `chromium-browser` that is a stub
@@ -116,9 +118,18 @@ def evaluate(url, js, width=1024, height=600, settle=2.0, port=None, flags=(), c
              out=None, clip=None):
     """Load `url` in a headless Chromium, wait `settle` seconds, return `js`.
 
-    A fresh debugging port each time: the last Chromium is still letting go
-    of its port when the next one starts, and a fixed port made every second
-    launch wait on a browser that was not coming.
+    One browser per test script, not one per call. Starting Chromium was a
+    second or more on a CI runner, several on Windows, and the suite started
+    it over a hundred times. So the first call starts one and the rest reuse
+    it; it is stopped when the script ends. Each call still gets a browser
+    context of its own - its own cookies, storage and cache, as separate as
+    the fresh profile each call used to have - which is closed after it, so
+    no call sees anything another left behind.
+
+    A call that names its own `port` gets a browser of its own on that port,
+    as every call used to, and so does every call when ELMER_TEST_FRESH_BROWSER
+    is set - the way back, if sharing is ever suspected. A browser that has
+    died or stopped answering is put away, and the call starts another.
 
     `out` writes a PNG of the page as well, and `clip` is a CSS selector to
     crop it to - which is the difference between a picture of a page and a
@@ -130,19 +141,33 @@ def evaluate(url, js, width=1024, height=600, settle=2.0, port=None, flags=(), c
     chromium = available()
     if not chromium:
         raise RuntimeError("no chromium on this machine")
+    fresh = port is not None or bool(os.environ.get("ELMER_TEST_FRESH_BROWSER"))
     # A cold Chromium sometimes dies at launch and never binds its debug port
     # - a race that has nothing to do with the page under test. Retrying the
     # whole launch turns that flake into a pass rather than a red build; a
     # genuine failure (no browser, a real page fault) still fails, because it
     # fails the same way every attempt.
     last = None
-    for attempt in range(3):
-        try:
-            return _run(chromium, url, out, width, height, js, settle,
-                        port or _free_port(), flags, cookies, clip)
-        except _LaunchFlake as exc:
-            last = exc
-            time.sleep(0.5)
+    with _lock:
+        for attempt in range(3):
+            browser = None
+            try:
+                browser = _Browser(chromium, port or _free_port(), tuple(flags), width, height) if fresh \
+                    else _shared(chromium, tuple(flags), width, height)
+                return browser.drive(url, out, width, height, js, settle, cookies, clip)
+            except _LaunchFlake as exc:
+                last = exc
+                if browser is not None and not fresh:
+                    _forget(browser)
+                time.sleep(0.5)
+            except (PageSilent, OSError):
+                # A browser that went quiet is not trusted with the next call.
+                if browser is not None and not fresh:
+                    _forget(browser)
+                raise
+            finally:
+                if fresh and browser is not None:
+                    browser.close()
     raise SystemExit(str(last) if last else "chromium never launched")
 
 
@@ -150,165 +175,248 @@ class _LaunchFlake(Exception):
     """Chromium did not come up this time; the launch is worth retrying."""
 
 
-def _run(chromium, url, out, w, h, js, settle, port, flags=(), cookies=None, clip=None):
-  # A profile of its own, thrown away after: a headless browser sharing the
-  # profile of the one the person is using would be a tab in their face on
-  # Windows, and a locked profile elsewhere.
-  profile = tempfile.mkdtemp(prefix="elmer-browser-")
-  proc = subprocess.Popen(
-      [chromium, "--headless=new", "--disable-gpu", "--no-sandbox",
-       "--disable-dev-shm-usage", f"--remote-debugging-port={port}",
-       f"--user-data-dir={profile}", "--no-first-run",
-       f"--window-size={w},{h}", *flags, "about:blank"],
-      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-  try:
-      for _ in range(200):          # a cold Chromium on a Pi can take 30 s to answer
-          try:
-              targets = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json"))
-              page = next(t for t in targets if t["type"] == "page")
-              break
-          except Exception:
-              time.sleep(0.2)
-      else:
-          raise _LaunchFlake("chromium never answered on the debugging port")
-      ws = page["webSocketDebuggerUrl"]           # ws://127.0.0.1:9333/devtools/page/ID
-      path = ws.split(f":{port}", 1)[1]
-      s = socket.create_connection(("127.0.0.1", port))
-      s.settimeout(ANSWER_S)
-      s.sendall((f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\n"
-                 f"Connection: Upgrade\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\n"
-                 f"Sec-WebSocket-Version: 13\r\n\r\n").encode())
-      buf = b""
-      while b"\r\n\r\n" not in buf:
-          try:
-              chunk = s.recv(4096)
-          except socket.timeout:
-              raise PageSilent(f"the browser did not open its devtools socket in {ANSWER_S:.0f} s") from None
-          if not chunk:
-              raise PageSilent("the browser closed its devtools socket before the handshake")
-          buf += chunk
-      buf = buf.split(b"\r\n\r\n", 1)[1]
+_lock = threading.RLock()
+_browsers = {}                  # flags -> the browser this script shares
 
-      def send(obj):
-          data = json.dumps(obj).encode()
-          mask = os.urandom(4)
-          head = bytes([0x81])
-          n = len(data)
-          if n < 126: head += bytes([0x80 | n])
-          elif n < 65536: head += bytes([0x80 | 126]) + struct.pack(">H", n)
-          else: head += bytes([0x80 | 127]) + struct.pack(">Q", n)
-          s.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
 
-      def fill():
-          nonlocal buf
-          try:
-              chunk = s.recv(65536)
-          except socket.timeout:
-              raise PageSilent(f"the browser said nothing for {ANSWER_S:.0f} s: a script that "
-                               f"never finished, or a page that never loaded ({url})") from None
-          if not chunk:
-              raise PageSilent(f"the browser closed the connection ({url})")
-          buf += chunk
+def _shared(chromium, flags, w, h):
+    browser = _browsers.get(flags)
+    if browser is not None and browser.alive():
+        return browser
+    if browser is not None:
+        _forget(browser)
+    browser = _Browser(chromium, _free_port(), flags, w, h)
+    _browsers[flags] = browser
+    return browser
 
-      def recv():
-          nonlocal buf
-          while True:
-              while len(buf) < 2:
-                  fill()
-              n = buf[1] & 0x7F; off = 2
-              if n == 126: n = struct.unpack(">H", buf[2:4])[0]; off = 4
-              elif n == 127: n = struct.unpack(">Q", buf[2:10])[0]; off = 10
-              while len(buf) < off + n:
-                  fill()
-              payload, buf = buf[off:off + n], buf[off + n:]
-              return json.loads(payload)
 
-      # A native dialog - alert(), confirm(), prompt() - with nobody to answer
-      # it. Headless Chromium closes it on its own and, in the builds this
-      # has been seen on, takes the renderer down with it; after that the
-      # Runtime.evaluate in flight is never answered and the test hangs for
-      # ever with nothing printed. Found the first time a page was driven
-      # with two accounts on the unit, which is when ELMER offers a password
-      # in a confirm(). Answered here, with Cancel, the moment it opens: the
-      # dialog closes cleanly and the page goes on. Cancel is the answer that
-      # changes nothing.
-      dialogs = [0]
+def _forget(browser):
+    for key, held in list(_browsers.items()):
+        if held is browser:
+            del _browsers[key]
+    browser.close()
 
-      def call(ident, method, **params):
-          send({"id": ident, "method": method, "params": params})
-          while True:
-              msg = recv()
-              if msg.get("method") == "Page.javascriptDialogOpening":
-                  dialogs[0] += 1
-                  send({"id": 9000 + dialogs[0], "method": "Page.handleJavaScriptDialog",
-                        "params": {"accept": False}})
-                  continue
-              if msg.get("method") == "Inspector.targetCrashed":
-                  raise RuntimeError("the page crashed under the test")
-              if msg.get("id") == ident:
-                  return msg.get("result", msg)
 
-      call(1, "Page.enable")
-      call(2, "Emulation.setDeviceMetricsOverride", width=w, height=h,
-           deviceScaleFactor=1, mobile=False)
-      # Signed in before the page is asked for. ELMER's own pages send a
-      # browser that has not said who it is to the door at /who, which is the
-      # point of that door - so a test driving a page says who it is first,
-      # the same as a person.
-      for n, (name, value) in enumerate(sorted((cookies or {}).items())):
-          call(30 + n, "Network.setCookie", name=name, value=str(value), url=url)
-      call(3, "Page.navigate", url=url)
-      # The page is loaded before it is settled. `settle` was a plain sleep,
-      # so it was buying two things at once - waiting for the scripts to
-      # arrive, and waiting for whatever the page does afterwards - and on a
-      # machine busy running the rest of the suite the first of those ate the
-      # whole budget. A test would then call a function the page had not
-      # finished defining and report the page as broken: "antennaFields is
-      # not defined", twelve dead calculators, one slow load. Loading is
-      # waited for now, up to fifteen seconds, and `settle` is spent on what
-      # it was meant for. Tests that wait for their own function as well lose
-      # nothing by it.
-      waited = 0.0
-      while waited < 15.0:
-          ready = call(29, "Runtime.evaluate", returnByValue=True,
-                       expression="document.readyState")
-          if (ready.get("result") or {}).get("value") == "complete":
-              break
-          time.sleep(0.1)
-          waited += 0.1
-      time.sleep(settle)
-      value = None
-      if js:
-          got = call(4, "Runtime.evaluate", expression=js, returnByValue=True, awaitPromise=True)
-          value = (got.get("result") or {}).get("value")
-          if got.get("exceptionDetails"):
-              value = "EXCEPTION " + str(got["exceptionDetails"].get("text"))
-      if out:
-          window = None
-          if clip:
-              # Where the thing being explained actually sits, asked of the
-              # page rather than guessed at. A figure cropped to the panel is
-              # worth three of the whole window with the panel somewhere in it.
-              box = call(6, "Runtime.evaluate", returnByValue=True, expression=(
-                  "(() => { const el = document.querySelector(" + json.dumps(clip) + ");"
-                  " if (!el) return null; const r = el.getBoundingClientRect();"
-                  " return {x: r.x + window.scrollX, y: r.y + window.scrollY,"
-                  " width: r.width, height: r.height}; })()"))
-              window = ((box.get("result") or {}).get("value")) or None
-          args = {"format": "png"}
-          if window and window["width"] > 1 and window["height"] > 1:
-              pad = 10
-              args["clip"] = {"x": max(0, window["x"] - pad), "y": max(0, window["y"] - pad),
-                              "width": window["width"] + pad * 2,
-                              "height": window["height"] + pad * 2, "scale": 1}
-              args["captureBeyondViewport"] = True
-          shot = call(5, "Page.captureScreenshot", **args)
-          open(out, "wb").write(base64.b64decode(shot["data"]))
-      return value
-  finally:
-      proc.terminate()
-      try:
-          proc.wait(timeout=5)
-      except subprocess.TimeoutExpired:
-          proc.kill()
-      shutil.rmtree(profile, ignore_errors=True)
+@atexit.register
+def _close_all():
+    for browser in list(_browsers.values()):
+        browser.close()
+    _browsers.clear()
+
+
+class _Socket:
+    """One devtools websocket: the browser's own, or one page's."""
+
+    def __init__(self, port, path, url=""):
+        self.url = url
+        self.s = socket.create_connection(("127.0.0.1", port))
+        self.s.settimeout(ANSWER_S)
+        self.s.sendall((f"GET {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\n"
+                        f"Connection: Upgrade\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\n"
+                        f"Sec-WebSocket-Version: 13\r\n\r\n").encode())
+        buf = b""
+        while b"\r\n\r\n" not in buf:
+            try:
+                chunk = self.s.recv(4096)
+            except socket.timeout:
+                raise PageSilent(f"the browser did not open its devtools socket in {ANSWER_S:.0f} s") from None
+            if not chunk:
+                raise PageSilent("the browser closed its devtools socket before the handshake")
+            buf += chunk
+        self.buf = buf.split(b"\r\n\r\n", 1)[1]
+        self.next_id = 1
+        # A native dialog - alert(), confirm(), prompt() - with nobody to
+        # answer it. Headless Chromium closes it on its own and, in the builds
+        # this has been seen on, takes the renderer down with it; after that
+        # the Runtime.evaluate in flight is never answered and the test hangs
+        # for ever with nothing printed. Found the first time a page was
+        # driven with two accounts on the unit, which is when ELMER offers a
+        # password in a confirm(). Answered here, with Cancel, the moment it
+        # opens: the dialog closes cleanly and the page goes on. Cancel is the
+        # answer that changes nothing.
+        self.dialogs = 0
+
+    def close(self):
+        try:
+            self.s.close()
+        except OSError:
+            pass
+
+    def _send(self, obj):
+        data = json.dumps(obj).encode()
+        mask = os.urandom(4)
+        head = bytes([0x81])
+        n = len(data)
+        if n < 126: head += bytes([0x80 | n])
+        elif n < 65536: head += bytes([0x80 | 126]) + struct.pack(">H", n)
+        else: head += bytes([0x80 | 127]) + struct.pack(">Q", n)
+        self.s.sendall(head + mask + bytes(b ^ mask[i % 4] for i, b in enumerate(data)))
+
+    def _fill(self):
+        try:
+            chunk = self.s.recv(65536)
+        except socket.timeout:
+            raise PageSilent(f"the browser said nothing for {ANSWER_S:.0f} s: a script that "
+                             f"never finished, or a page that never loaded ({self.url})") from None
+        if not chunk:
+            raise PageSilent(f"the browser closed the connection ({self.url})")
+        self.buf += chunk
+
+    def _recv(self):
+        while len(self.buf) < 2:
+            self._fill()
+        n = self.buf[1] & 0x7F; off = 2
+        if n == 126:
+            while len(self.buf) < 4: self._fill()
+            n = struct.unpack(">H", self.buf[2:4])[0]; off = 4
+        elif n == 127:
+            while len(self.buf) < 10: self._fill()
+            n = struct.unpack(">Q", self.buf[2:10])[0]; off = 10
+        while len(self.buf) < off + n:
+            self._fill()
+        payload, self.buf = self.buf[off:off + n], self.buf[off + n:]
+        return json.loads(payload)
+
+    def call(self, method, **params):
+        ident = self.next_id
+        self.next_id += 1
+        self._send({"id": ident, "method": method, "params": params})
+        while True:
+            msg = self._recv()
+            if msg.get("method") == "Page.javascriptDialogOpening":
+                self.dialogs += 1
+                self._send({"id": 900000 + self.dialogs, "method": "Page.handleJavaScriptDialog",
+                            "params": {"accept": False}})
+                continue
+            if msg.get("method") == "Inspector.targetCrashed":
+                raise RuntimeError("the page crashed under the test")
+            if msg.get("id") == ident:
+                if "error" in msg and method.startswith("Target."):
+                    raise _LaunchFlake(f"{method}: {msg['error'].get('message')}")
+                return msg.get("result", msg)
+
+
+class _Browser:
+    """A headless Chromium, and the pages it is asked to drive."""
+
+    def __init__(self, chromium, port, flags, w, h):
+        self.port = port
+        # A profile of its own, thrown away after: a headless browser sharing
+        # the profile of the one the person is using would be a tab in their
+        # face on Windows, and a locked profile elsewhere.
+        self.profile = tempfile.mkdtemp(prefix="elmer-browser-")
+        self.proc = subprocess.Popen(
+            [chromium, "--headless=new", "--disable-gpu", "--no-sandbox",
+             "--disable-dev-shm-usage", f"--remote-debugging-port={port}",
+             f"--user-data-dir={self.profile}", "--no-first-run",
+             f"--window-size={w},{h}", *flags, "about:blank"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.sock = None
+        for _ in range(200):          # a cold Chromium on a Pi can take 30 s to answer
+            try:
+                version = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version"))
+                break
+            except Exception:
+                if self.proc.poll() is not None:
+                    break
+                time.sleep(0.2)
+        else:
+            version = None
+        if not version:
+            self.close()
+            raise _LaunchFlake("chromium never answered on the debugging port")
+        self.sock = _Socket(port, version["webSocketDebuggerUrl"].split(f":{port}", 1)[1])
+
+    def alive(self):
+        return self.proc.poll() is None and self.sock is not None
+
+    def close(self):
+        if self.sock is not None:
+            self.sock.close()
+            self.sock = None
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+        shutil.rmtree(self.profile, ignore_errors=True)
+
+    def drive(self, url, out, w, h, js, settle, cookies, clip):
+        # A context of its own for this call - cookies, storage and cache as
+        # separate as a fresh profile - and a page in it, both closed after.
+        context = self.sock.call("Target.createBrowserContext", disposeOnDetach=False)["browserContextId"]
+        target = None
+        page = None
+        try:
+            target = self.sock.call("Target.createTarget", url="about:blank", browserContextId=context,
+                                    width=w, height=h)["targetId"]
+            page = _Socket(self.port, f"/devtools/page/{target}", url)
+            return _drive(page, url, out, w, h, js, settle, cookies, clip)
+        finally:
+            if page is not None:
+                page.close()
+            try:
+                if target:
+                    self.sock.call("Target.closeTarget", targetId=target)
+                self.sock.call("Target.disposeBrowserContext", browserContextId=context)
+            except (PageSilent, OSError, _LaunchFlake, RuntimeError):
+                pass
+
+
+def _drive(page, url, out, w, h, js, settle, cookies, clip):
+    page.call("Page.enable")
+    page.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=False)
+    # Signed in before the page is asked for. ELMER's own pages send a
+    # browser that has not said who it is to the door at /who, which is the
+    # point of that door - so a test driving a page says who it is first,
+    # the same as a person.
+    for name, value in sorted((cookies or {}).items()):
+        page.call("Network.setCookie", name=name, value=str(value), url=url)
+    page.call("Page.navigate", url=url)
+    # The page is loaded before it is settled. `settle` was a plain sleep,
+    # so it was buying two things at once - waiting for the scripts to
+    # arrive, and waiting for whatever the page does afterwards - and on a
+    # machine busy running the rest of the suite the first of those ate the
+    # whole budget. A test would then call a function the page had not
+    # finished defining and report the page as broken: "antennaFields is
+    # not defined", twelve dead calculators, one slow load. Loading is
+    # waited for now, up to fifteen seconds, and `settle` is spent on what
+    # it was meant for. Tests that wait for their own function as well lose
+    # nothing by it.
+    waited = 0.0
+    while waited < 15.0:
+        ready = page.call("Runtime.evaluate", returnByValue=True, expression="document.readyState")
+        if (ready.get("result") or {}).get("value") == "complete":
+            break
+        time.sleep(0.1)
+        waited += 0.1
+    time.sleep(settle)
+    value = None
+    if js:
+        got = page.call("Runtime.evaluate", expression=js, returnByValue=True, awaitPromise=True)
+        value = (got.get("result") or {}).get("value")
+        if got.get("exceptionDetails"):
+            value = "EXCEPTION " + str(got["exceptionDetails"].get("text"))
+    if out:
+        window = None
+        if clip:
+            # Where the thing being explained actually sits, asked of the
+            # page rather than guessed at. A figure cropped to the panel is
+            # worth three of the whole window with the panel somewhere in it.
+            box = page.call("Runtime.evaluate", returnByValue=True, expression=(
+                "(() => { const el = document.querySelector(" + json.dumps(clip) + ");"
+                " if (!el) return null; const r = el.getBoundingClientRect();"
+                " return {x: r.x + window.scrollX, y: r.y + window.scrollY,"
+                " width: r.width, height: r.height}; })()"))
+            window = ((box.get("result") or {}).get("value")) or None
+        args = {"format": "png"}
+        if window and window["width"] > 1 and window["height"] > 1:
+            pad = 10
+            args["clip"] = {"x": max(0, window["x"] - pad), "y": max(0, window["y"] - pad),
+                            "width": window["width"] + pad * 2,
+                            "height": window["height"] + pad * 2, "scale": 1}
+            args["captureBeyondViewport"] = True
+        shot = page.call("Page.captureScreenshot", **args)
+        open(out, "wb").write(base64.b64decode(shot["data"]))
+    return value
