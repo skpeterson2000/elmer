@@ -110,6 +110,10 @@ def run_one(path, block, timeout, logs):
         site.mkdir(exist_ok=True)
         (site / "sitecustomize.py").write_text(SITE, encoding="utf-8")
     env["PYTHONPATH"] = os.pathsep.join(p for p in (str(site), env.get("PYTHONPATH", "")) if p)
+    # A script's output is read back as UTF-8, so it is written as UTF-8. On
+    # Windows a pipe is otherwise cp1252: a degree sign came back garbled, and
+    # a character cp1252 has no room for stopped the script printing it.
+    env["PYTHONIOENCODING"] = "utf-8"
     kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if WINDOWS else {"start_new_session": True}
     started = time.perf_counter()
     proc = subprocess.Popen([sys.executable, "-u", str(path)], cwd=ROOT, env=env, stdout=subprocess.PIPE,
@@ -176,6 +180,15 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     args.jobs = max(1, min(args.jobs, MOST_JOBS))
+    # The report must never be what fails. A Windows console is cp1252, and
+    # a failing script's own words, quoted in its FAIL line, once had a
+    # character it could not print: the runner died there, and the one line
+    # that would have named the failure was the one never written.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass
     chosen = scripts(args.names)
     if not chosen:
         print("no test scripts match " + " ".join(args.names))
