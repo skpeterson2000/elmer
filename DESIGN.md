@@ -126,7 +126,10 @@ you press **Check its firmware** with a NanoVNA V2 on the Tools page, the
 vendor's public firmware page at nanorfe.com, read to see whether it lists a
 release ELMER does not know - and, when you press **Pack for the day** on
 a day out, each stop's record from its program and the weather at each
-stop's coordinates and hour from the National Weather Service; nothing
+stop's coordinates and hour from the National Weather Service - and, when
+you switch on the station clock's pictures from outside, NOAA SWPC's
+D-region absorption map (D-RAP), at most every ten minutes and only while
+the clock is showing; nothing
 about you travels with those requests beyond the thing asked. The moon, the meteor calendar and the sun come
 from a clock and arithmetic, and fetch nothing. Three things can be sent
 *from* a unit, and all are entirely voluntary: a **problem report**, when you
@@ -3310,6 +3313,23 @@ find a star by. The three stars ringed for a fix are the trio between 15
 and 70 degrees up whose smallest gap in bearing is widest, brightest on a
 tie, which is the choice a navigator makes with a star finder. The chart
 is north up and east left, as the sky is seen lying on your back.
+
+**Pictures from outside** (`clock_fetch`, off as it comes) are the clock's
+screens that need the internet. The switch lists each source before it is
+turned on, from `shackclock.FETCHED`, so what the settings say and what is
+asked cannot drift apart; each is asked only by the clock's own page, only
+while it shows, at its own floor. The first is **D-RAP** (`drap.py`, NOAA
+SWPC's text table, 2 by 4 degrees, the highest frequency losing 1 dB):
+asked at most every ten minutes, five after a failure; kept in the state
+folder so a restart has the last map; a failure keeps that map with its
+age and since when NOAA has been silent, and logs a line. A map whose worst
+cell is under 1.8 MHz, the bottom of 160 m, touches no amateur band, so the
+screen is skipped and the sky panel says "No HF absorption" with the map's
+time. The field is drawn one pixel a cell and scaled up smoothed, as the
+night is, in a ramp from dark red to white-hot so night vision still ranks
+it by brightness; the words go in whichever corner keeps the QTH in sight
+and covers least of the absorption, and name the bands lost at the QTH.
+The rest of the fetched screens are planned in docs/plans/clock-screens.md.
 
 **The aurora's edge** is drawn on the map for the K index in hand, by NOAA
 SWPC's rule of thumb ("Tips on viewing the aurora"): the oval's equatorward

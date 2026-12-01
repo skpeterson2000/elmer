@@ -314,6 +314,17 @@
       comes back. Worked out on the unit; nothing is fetched.</p>
 
     <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
+      <input type="checkbox" id="setup-clock-fetch" {% if profile.settings.clock_fetch %}checked{% endif %}>
+      Pictures from outside on the station clock
+    </label>
+    <p class="tiny muted">Screens that need something from the internet, each taking
+      the map&rsquo;s place in turn like the moon and the sky. Asked for only while the
+      clock is showing, with nothing about you in the request:</p>
+    <ul class="tiny muted" style="margin:.1rem 0 .6rem 1.2rem;padding:0">
+      {% for f in clock_fetched %}<li>{{ f.what }}: {{ f.who }}, {{ f.every }} at most</li>{% endfor %}
+    </ul>
+
+    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
       <input type="checkbox" id="setup-clock-eme" {% if profile.settings.clock_eme %}checked{% endif %}>
       The moon for EME on the station clock
     </label>

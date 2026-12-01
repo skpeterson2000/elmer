@@ -149,7 +149,8 @@ function ckCanvas() {
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  return {ctx, w, h, canvas};
+  ckCanvas.last = {ctx, w, h, canvas};
+  return ckCanvas.last;
 }
 
 function drawMap() {
@@ -257,6 +258,7 @@ window.ckFootprint = ckFootprint;
 const MAP_HOLD_S = 60, SCREEN_HOLD_S = 20;
 let ckScreen = 'map', ckScreenSince = Date.now(), ckSky = null, ckSkyAt = 0;
 let ckMoonImg = null, ckMoonKey = '';
+let ckDrap = null;
 
 /* The moon's face from the unit (/api/clock/moon.png): NASA's LRO map on a
    sphere turned to tonight's libration and lit from the sun's side, renewed
@@ -274,6 +276,9 @@ function moonPicture() {
 
 function ckScreens() {
   const list = ['map'];
+  // HF absorption, when something is being absorbed: a quiet sun is a line
+  // in the sky panel instead (drap.QUIET_MHZ).
+  if (CK.cycle && ckDrap && ckDrap.ok && !ckDrap.quiet) list.push('drap');
   if (CK.cycle && ckClock && ckClock.located) {
     // The moon only when there is one to look at or work: up, rising
     // within the hour, or a sked window open or opening (moon_screen).
@@ -284,7 +289,8 @@ function ckScreens() {
 }
 
 function drawScreen() {
-  if (ckScreen === 'moon' && ckClock && ckClock.moon_view) drawMoon();
+  if (ckScreen === 'drap' && ckDrap && ckDrap.ok) drawDrap();
+  else if (ckScreen === 'moon' && ckClock && ckClock.moon_view) drawMoon();
   else if (ckScreen === 'sky' && ckSky && ckSky.located) drawSky();
   else drawMap();
 }
@@ -316,8 +322,9 @@ function turnScreens() {
   ckShow(list[(list.indexOf(ckScreen) + 1) % list.length]);
 }
 
-/* Lines of words beside a picture on the canvas: a title, then the rest. */
-function canvasWords(ctx, x, y, width, lines, size) {
+/* Lines of words beside a picture on the canvas: a title, then the rest.
+   Dry, it only measures: the height the lines would take. */
+function canvasWords(ctx, x, y, width, lines, size, dry) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   let at = y;
   lines.forEach(line => {
@@ -334,11 +341,114 @@ function canvasWords(ctx, x, y, width, lines, size) {
     String(text).split(' ').forEach(word => {
       const tryRow = row ? row + ' ' + word : word;
       if (ctx.measureText(tryRow).width > width && row) {
-        ctx.fillText(row, x, at); at += (big ? size * 1.6 : size * 1.3); row = word;
+        if (!dry) ctx.fillText(row, x, at);
+        at += (big ? size * 1.6 : size * 1.3); row = word;
       } else row = tryRow;
     });
-    if (row) { ctx.fillText(row, x, at); at += (big ? size * 1.7 : size * 1.35); }
+    if (row) { if (!dry) ctx.fillText(row, x, at); at += (big ? size * 1.7 : size * 1.35); }
   });
+  return at - y;
+}
+
+/* ---------- HF absorption: NOAA SWPC's D-RAP ---------- */
+
+const HF_BANDS = [['160 m', 1.8], ['80 m', 3.5], ['60 m', 5.33], ['40 m', 7.0], ['30 m', 10.1], ['20 m', 14.0],
+                  ['17 m', 18.068], ['15 m', 21.0], ['12 m', 24.89], ['10 m', 28.0]];
+const DRAP_TOP = 30;
+
+/* A color for a frequency: dark red at 160 m's edge to white-hot at 30 MHz.
+   Brighter is worse, so it still reads in night vision's reds. */
+function drapColor(mhz, alpha) {
+  const t = Math.max(0, Math.min(1, (mhz - 1.8) / (DRAP_TOP - 1.8)));
+  const stops = [[0, [140, 25, 25]], [0.35, [225, 105, 30]], [0.7, [250, 215, 70]], [1, [255, 255, 235]]];
+  let k = 1;
+  while (k < stops.length - 1 && t > stops[k][0]) k++;
+  const [t0, c0] = stops[k - 1], [t1, c1] = stops[k], f = (t - t0) / (t1 - t0 || 1);
+  const c = c0.map((v, i) => Math.round(v + (c1[i] - v) * f));
+  return 'rgba(' + c.join(',') + ',' + alpha + ')';
+}
+
+async function loadDrap() {
+  if (!CK.fetch) return;
+  try {
+    const r = await fetch('/api/clock/drap');
+    if (!r.ok) throw new Error(r.status);
+    ckDrap = await r.json();
+  } catch (e) {
+    console.warn('station clock: /api/clock/drap did not answer: ' + e);
+    return;
+  }
+  if (ckClock) { paintSky(ckClock.sky); fit(); }
+  if (ckScreen === 'drap') drawScreen();
+}
+
+function drawDrap() {
+  drawMap();
+  const {ctx, w, h, canvas} = ckCanvas.last;
+  const d = ckDrap;
+  canvas.setAttribute('aria-label', 'HF absorption now, from NOAA SWPC D-RAP');
+  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  // One pixel a cell, then drawn over the whole map smoothed, as the night
+  // is: the cells are centered from 89 to -89 and -178 to 178, so the grid
+  // covers the world exactly, and its edges come out soft rather than as a
+  // staircase of boxes with seams between them.
+  const field = document.createElement('canvas');
+  field.width = d.lons.length; field.height = d.lats.length;
+  const fx = field.getContext('2d'), px = fx.createImageData(field.width, field.height);
+  d.grid.forEach((row, i) => row.forEach((mhz, j) => {
+    if (mhz < 1.8) return;
+    const c = drapColor(mhz, 1).match(/\d+/g).map(Number), k = 4 * (i * field.width + j);
+    px.data[k] = c[0]; px.data[k + 1] = c[1]; px.data[k + 2] = c[2]; px.data[k + 3] = 158;
+  }));
+  fx.putImageData(px, 0, 0);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(field, 0, 0, w, h);
+  if (ckClock && ckClock.located) {
+    const size = Math.max(12, w / 38);
+    ctx.font = size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#ffffff'; ctx.fillText('\u25ef', X(ckClock.lon), Y(ckClock.lat));
+  }
+  // The scale, bottom right.
+  const bw = w * 0.26, bh = Math.max(6, h / 60), bx = w - bw - w * 0.03, by = h - bh - h * 0.07;
+  const size = Math.max(9, h / 40);
+  ctx.fillStyle = 'rgba(3,6,10,.72)'; ctx.fillRect(bx - size * 0.6, by - size * 1.9, bw + size * 1.2, bh + size * 3.4);
+  for (let x = 0; x < bw; x++) { ctx.fillStyle = drapColor(1.8 + (DRAP_TOP - 1.8) * x / bw, 1); ctx.fillRect(bx + x, by, 1.2, bh); }
+  ctx.font = size + 'px sans-serif'; ctx.fillStyle = 'rgba(225,232,242,.92)'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+  [2, 5, 10, 20, 30].forEach(f => ctx.fillText(String(f), bx + bw * (f - 1.8) / (DRAP_TOP - 1.8), by + bh + 2));
+  ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  ctx.fillText('MHz losing 1 dB or more', bx, by - 3);
+  // The words, top left, on a backing.
+  const lost = d.here != null ? HF_BANDS.filter(([, f]) => f < d.here).map(([b]) => b) : null;
+  const lines = [{text: 'HF absorption now', big: true},
+    {text: 'Each color is the highest frequency there that loses 1 dB going through the D layer; every band below it loses more.', small: true},
+    lost == null ? null : lost.length ? 'At your QTH: up to ' + d.here.toFixed(1) + ' MHz - ' + lost.join(', ')
+                                      : 'At your QTH: none',
+    d.xray ? 'X-rays: ' + d.xray + (d.xray_warning ? ' - ' + d.xray_warning : '') : null,
+    d.proton ? 'Protons: ' + d.proton + (d.proton_warning ? ' - ' + d.proton_warning : '') : null,
+    d.recovery && !/no estimate/i.test(d.recovery) ? 'Recovery expected: ' + d.recovery : null,
+    {text: 'NOAA SWPC D-RAP, valid ' + when(d.valid) + (d.age_minutes > 30 ? ' (' + ageWords(d.age_minutes) + ' old' +
+           (d.failing_since ? '; NOAA has not answered since ' + when(d.failing_since) : '') + ')' : ''), small: true}];
+  // In whichever corner keeps the QTH in sight and covers least of the
+  // absorption, so the words never sit over what they describe.
+  const tsize = Math.max(10, h / 30), tw = w * 0.4;
+  const th = canvasWords(ctx, 0, 0, tw, lines, tsize, true);
+  const boxW = tw + tsize * 1.2, boxH = th + tsize, m = w * 0.02;
+  const corners = [[m, h * 0.04], [w - boxW - m, h * 0.04], [m, h - boxH - h * 0.12], [w - boxW - m, h - boxH - h * 0.2]];
+  const cost = ([x, y]) => {
+    let c = 0;
+    if (ckClock && ckClock.located) {
+      const qx = X(ckClock.lon), qy = Y(ckClock.lat);
+      if (qx > x - 12 && qx < x + boxW + 12 && qy > y - 12 && qy < y + boxH + 12) c += 1e6;
+    }
+    d.grid.forEach((row, i) => row.forEach((mhz, j) => {
+      const cx = X(d.lons[j]), cy = Y(d.lats[i]);
+      if (mhz >= 1.8 && cx > x && cx < x + boxW && cy > y && cy < y + boxH) c += mhz;
+    }));
+    return c;
+  };
+  const [bx0, by0] = corners.reduce((a, b) => cost(b) < cost(a) ? b : a);
+  ctx.fillStyle = 'rgba(3,6,10,.78)'; ctx.fillRect(bx0, by0, boxW, boxH);
+  canvasWords(ctx, bx0 + tsize * 0.6, by0 + tsize * 0.5, tw, lines, tsize);
 }
 
 const dayWords = iso => {
@@ -566,6 +676,9 @@ function paintSky(sky) {
     num('A index', sky.a_index) + num('X-ray', sky.xray) +
     num('solar wind, km/s', sky.solar_wind) + num('aurora', sky.aurora) + '</div>' +
     (sky.verdict ? '<div class="tiny" style="margin-top:.25rem">' + esc(sky.verdict) + '</div>' : '') +
+    (ckDrap && ckDrap.ok ? '<div class="tiny">' + (ckDrap.quiet
+        ? 'No HF absorption (NOAA D-RAP, ' + esc(when(ckDrap.valid)) + ')'
+        : 'HF absorption to ' + ckDrap.max.toFixed(1) + ' MHz at worst: on the map, in turn') + '</div>' : '') +
     '<div class="tiny ' + (sky.failing_since ? 'ck-old' : 'muted') + '">' + read + age + '</div>';
   show('ck-sky', true);
 }
@@ -857,6 +970,8 @@ setInterval(tick, 1000);
 setInterval(turnScreens, 1000);
 loadClock();
 loadBands();
+loadDrap();
+setInterval(loadDrap, 10 * 60 * 1000);
 setInterval(loadClock, 60 * 1000);
 setInterval(loadBands, 15 * 60 * 1000);
 window.addEventListener('resize', layout);

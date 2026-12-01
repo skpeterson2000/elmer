@@ -252,7 +252,9 @@ large clock, in shades of red to protect night vision, and with the moon's
 footprint and a sked partner's window for EME; the aurora's edge for the K index
 is on its map, and the map gives way in turn to the moon as it looks from
 here and to the night sky over the QTH, with the navigational stars, the
-planets and three stars placed for a fix; it comes up over an idle kiosk after ten quiet minutes, never
+planets and three stars placed for a fix, and - with its pictures from
+outside switched on - to NOAA's map of HF absorption when the sun is
+swallowing a band; it comes up over an idle kiosk after ten quiet minutes, never
 over an exam, a net or CW, and the clocks in the top bar open it on any
 page.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.
@@ -284,9 +286,9 @@ page.
 - The propagation forecast loses to persistence on the ledger it keeps
   about itself, and it says so on the page.
 - The station clock's burn-in drift, night dimming and the new sources in
-  docs/plans/screen-saver.md are still to come, and so are its fetched
-  screens (cloud cover, precipitation, HF absorption, satellite passes,
-  NOAA's measured aurora, the sun; docs/plans/clock-screens.md). It has
+  docs/plans/screen-saver.md are still to come, and so are the rest of its
+  fetched screens (cloud cover, satellite passes, NOAA's measured aurora,
+  the sun; docs/plans/clock-screens.md). It has
   not yet been measured on a Pi.
 - The log cannot say whether you are inside a park. POTA publishes one point
   per park, not its boundary, and the boundary data that exists is too big

@@ -39,7 +39,7 @@ from . import (
     fieldreport, forecastlog, game, gating, geo, geocode, golf,
     golfmap, gps, groundwave, hall, host, ionosonde,
     landmarks, ledger, library, logbook, logs, mail, manuals, monitoring, nanovna,
-    netcontrol, netwatch, nightsky, op25, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
+    netcontrol, netwatch, nightsky, op25, drap, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
     paths, personal, phonegps, places, pota, prints, programs, provenance,
     palette, peeking, propagation, qr, ranks, reachout, references, regional,
     repeaters, rfexposure, rfpdf, runladder, show, smith, spotlog,
@@ -283,6 +283,13 @@ def _build():
 @app.context_processor
 def _build_for_pages():
     return {"build": _build()}
+
+
+@app.context_processor
+def _clock_sources_for_pages():
+    # What the station clock's pictures from outside would ask, for the
+    # switch that turns them on to list before it is turned on.
+    return {"clock_fetched": shackclock.FETCHED}
 
 
 # One color a band, everywhere: the page head writes these out as CSS
@@ -1167,6 +1174,7 @@ def clock_page():
                            night=bool(settings.get("clock_night")),
                            eme=bool(settings.get("clock_eme")),
                            cycle=settings.get("clock_cycle", True) is not False,
+                           fetch=bool(settings.get("clock_fetch")),
                            license_class=held, permitted=shackclock.permitted(held),
                            callsign=(profile.get("callsign") or "").strip().upper(),
                            d_layer_dip=round(propagation.D_LAYER_DIP, 3),
@@ -1254,6 +1262,24 @@ def api_clock():
             log.exception("station clock: the moon for EME")
     if out.get("moon_view"):
         out["moon_view"]["show"] = shackclock.moon_screen(out.get("moon"), out.get("eme"), now)
+    return jsonify(out)
+
+
+@app.route("/api/clock/drap")
+def api_clock_drap():
+    """HF absorption now, NOAA SWPC's D-RAP, for the station clock - only
+    when the operator has switched on the clock's pictures from outside.
+    Asked of NOAA at most once in ten minutes (drap.current); with the
+    switch off, nothing is asked of anybody."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    if not profile["settings"].get("clock_fetch"):
+        return jsonify({"on": False})
+    out = drap.current()
+    out["on"] = True
+    place = qth_for(connection, profile) or {}
+    if out.get("ok") and place.get("lat") is not None:
+        out["here"] = drap.at(out, float(place["lat"]), float(place["lon"]))
     return jsonify(out)
 
 
@@ -10313,6 +10339,10 @@ def api_settings():
         # The station clock in shades of red only, to keep the eyes' dark
         # adaptation in a shack at night.
         settings["clock_night"] = bool(body["clock_night"])
+    if "clock_fetch" in body:
+        # The station clock's pictures from outside (shackclock.FETCHED):
+        # off unless switched on, with what each asks listed on the switch.
+        settings["clock_fetch"] = bool(body["clock_fetch"])
     if "clock_cycle" in body:
         # The map's place on the station clock shared with the moon and the
         # night sky in turn. On unless switched off.

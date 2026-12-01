@@ -117,9 +117,10 @@ old.
 
 ## 5. Order of work, with the tests for each
 
-1. **The setting and its list of sources** - test: off, nothing is asked of
-   anywhere; on, the list on the settings matches what is asked.
-2. **D-RAP** - parser held to a captured file; the map drawn from it.
+1. **The setting and its list of sources** - built (`clock_fetch`,
+   `shackclock.FETCHED`); test_drap: off, nothing is asked.
+2. **D-RAP** - built (`drap.py`); parser held to a captured file
+   (tests/data/drap_quiet.txt), the asking rules, the screen.
 3. **OVATION** in place of the Kp rule - parser held to a captured file;
    the rule comes back when it does not answer.
 4. **Cloud cover** - the three layers composited, the gap drawn and named.

@@ -616,9 +616,9 @@ A screen with nobody at it, showing the shack at a glance and readable from acro
 
 **By itself.** On the unit's own screen - the kiosk on a Pi - it comes up after ten quiet minutes. It never comes up by itself over a page where sitting still is the work: the mock exam, a study drill, net control and the boards, a party table, CW, the log or a book being read. Nor while the unit is busy with something you cannot see from that page, such as a game at a table. Change the ten minutes, or set it to come only when you open it, under **Station clock on this unit's own screen** in your station settings (the gear). A phone or laptop browsing in never gets it by itself; on a phone, the top bar has room for one clock, and a tap still shows local time for a moment.
 
-**Its settings** are all in one place, under the gear, in your station settings: when it comes up by itself, whether local time is the large clock, night vision, the moon and the night sky in the map's place, and the moon for EME with a sked partner's grid square. Each takes effect the next time the clock opens.
+**Its settings** are all in one place, under the gear, in your station settings: when it comes up by itself, whether local time is the large clock, night vision, the moon and the night sky in the map's place, pictures from outside, and the moon for EME with a sked partner's grid square. Each takes effect the next time the clock opens.
 
-![The station clock's settings: when it comes up on the unit's own screen, local time large, protect night vision, the moon and the night sky in turn, and the moon for EME with a sked partner's grid square.](docs/screenshots/guide/clock-settings.png)
+![The station clock's settings: when it comes up on the unit's own screen, local time large, protect night vision, the moon and the night sky in turn, pictures from outside with what each one asks and of whom, and the moon for EME with a sked partner's grid square.](docs/screenshots/guide/clock-settings.png)
 
 It fits whatever screen it is on - a seven-inch Pi display, a laptop, a television - and has no sizes to choose. What does not fit is left out whole, never shrunk: the bands and the sky are always there, then the sun and the moon, the parks on the air, the beacons and the log, in that order. On a wide screen the beacons and the log sit under the map, or beside it where the column there has room; on a tall one everything is in one column.
 
@@ -643,6 +643,12 @@ Three stars are ringed in amber: the three best placed for a fix now - all betwe
 
 ![The night sky over the QTH: the navigational stars named among the stars to magnitude 4.5, three ringed for a fix, the pointers to Polaris, Saturn, and beside it the fix stars' heights and bearings, the star-sight windows, and Polaris giving the latitude.](docs/screenshots/guide/clock-sky.png)
 
+**Pictures from outside.** Some screens need something from the internet. They are off until you switch on **Pictures from outside on the station clock** in your station settings, and the switch lists each one first: what it is, who is asked, and how often. Each is asked for only while the clock is showing, with nothing about you in the request, and takes the map's place in turn like the moon and the sky. If its source stops answering, the screen keeps its last picture and says how old it is and since when the source has been silent; the log has a line each time.
+
+The first is **HF absorption**, from NOAA's D-RAP (D-Region Absorption Prediction), asked for at most every ten minutes. When the sun flares, X-rays thicken the D layer on the day side and it swallows HF from the bottom up - 160 m first, then 80, and in a big flare everything below 20 m or higher; a solar proton event does the same over the poles, night and day, for days. The map colors each place by the highest frequency there that loses 1 dB going through the D layer, from dark red at 160 m to white at 30 MHz, and beside it says which of the HF bands are being lost at your QTH, NOAA's X-ray and proton messages, and when NOAA expects it to recover. When nothing at 160 m or above is being absorbed - most of the time - the screen is skipped, and the sky panel says *No HF absorption* with the time NOAA's map was made.
+
+![HF absorption, with an example flare made for this figure: the day side colored by how high it is absorbed, the scale, and the words placed clear of the QTH.](docs/screenshots/guide/clock-drap.png)
+
 **The moon, for EME.** Switch on **The moon for EME on the station clock** in your station settings and the map gains a dashed line around everywhere the moon is above the horizon now, and a panel of its own: where to point from here, how good a path it is and why, the path loss against the average, how far the moon is from the sun, its declination, and when it rises or sets. Put a sked partner's grid square in **Sked partner's grid square** and their end is marked with a diamond, with the distance and the next stretch when the moon is up at both ends. It is the EME page's own arithmetic, and nothing is fetched for it.
 
 ![Local time large, and the moon for EME: the dashed line around everywhere the moon is up, a sked partner's end marked with a diamond, and the moon's own panel - the verdict, where to point, the path loss, the sun and the declination, and when both ends see the moon.](docs/screenshots/guide/clock-eme.png)
@@ -655,7 +661,7 @@ Three stars are ringed in amber: the three best placed for a fix now - all betwe
 
 ![The readings have stopped: the strip across the top says since when, that the source has not answered since when, and when the unit last tried.](docs/screenshots/guide/clock-stale.png)
 
-Nothing on it is fetched for it. The sky is the reading every page shares, the spots are the sample the unit takes anyway, and the rest - the moon, the stars and planets, the aurora's edge - is a clock and arithmetic.
+Nothing on it is fetched for it, except the pictures from outside when you switch them on. The sky is the reading every page shares, the spots are the sample the unit takes anyway, and the rest - the moon, the stars and planets, the aurora's edge - is a clock and arithmetic.
 
 ## The Lab
 

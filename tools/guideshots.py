@@ -183,6 +183,11 @@ FIGURES = [
      " for (let i = 0; i < 40 && !document.getElementById('ck-canvas').getAttribute('aria-label').startsWith('The sky');"
      " i++) await new Promise(r => setTimeout(r, 250)); await new Promise(r => setTimeout(r, 500))",
      "why": "The night sky over the QTH: the navigational stars, the planets, three for a fix and the star-sight times."},
+    {"name": "clock-drap", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
+     "seed": "clock-drap", "setup": CLOCK_READY + ";"
+     " for (let i = 0; i < 40 && !(typeof ckDrap !== 'undefined' && ckDrap); i++) await new Promise(r => setTimeout(r, 250));"
+     " ckShow('drap'); await new Promise(r => setTimeout(r, 800))",
+     "why": "HF absorption, NOAA's D-RAP, with an example flare: the bands lost at the QTH and the scale."},
     {"name": "clock-stale", "chapter": "clock", "url": "/clock", "region": ["#ck-head", "#ck-map"], "settle": 6.0,
      "seed": "clock-stale", "setup": CLOCK_READY,
      "why": "The strip that says the readings have stopped, and since when."},
@@ -319,6 +324,35 @@ def _stale(*a, **k):
     return got
 propagation.snapshot = _stale
 """
+# A flare, for the HF absorption screen: the sun is usually quiet, and a
+# figure of a quiet sun is a figure of nothing. The real D-RAP table from the
+# tests, with an example flare written in - 22 MHz under the sun as it is
+# when the figure is taken, falling as cos(zenith)^0.75 to nothing at the
+# terminator - and the X-ray line saying it is an example. NOAA is not asked.
+DRAP_FLARE = """
+import math
+from datetime import datetime, timezone
+from pathlib import Path
+from elmer import celestial, drap
+def _example():
+    sun = celestial.sun_position(datetime.now(timezone.utc))
+    slat, slon = sun["dec"], ((-sun["gha"] + 180) % 360) - 180
+    out = []
+    for line in (Path(ROOT_DIR) / "tests" / "data" / "drap_quiet.txt").read_text(encoding="utf-8").splitlines():
+        if "|" in line and not line.startswith("#"):
+            head, _, cells = line.partition("|")
+            lat, r, vals = float(head), math.radians, []
+            for j in range(len(cells.split())):
+                lon = -178 + 4 * j
+                cz = (math.sin(r(lat)) * math.sin(r(slat)) + math.cos(r(lat)) * math.cos(r(slat)) * math.cos(r(lon - slon)))
+                vals.append(22.0 * cz ** 0.75 if cz > 0 else 0.0)
+            line = head + "|" + "".join("{:5.1f}".format(v) for v in vals)
+        elif line.startswith("#  X-RAY Message"):
+            line = "#  X-RAY Message : An example flare, for the guide's figure"
+        out.append(line)
+    return "\\n".join(out)
+drap._fetch = _example
+""".replace("ROOT_DIR", repr(str(ROOT)))
 # No connection to OpenStreetMap: what a unit holds is all it has.
 OFFLINE = """
 from elmer import geocode
@@ -341,6 +375,7 @@ SEEDS = {
                                              "clock_local_first": True}),
     "clock-night": lambda state: _unit(state, {"clock_night": True}),
     "clock-moon": lambda state: _unit(state, _under_the_moon()),
+    "clock-drap": lambda state: (_unit(state, {"clock_fetch": True}), DRAP_FLARE)[1],
     "clock-stale": lambda state: (_unit(state), STALE)[1],
     "offline": lambda state: (_unit(state), OFFLINE)[1],
     # Two states' parks, held from POTA as a person would hold them.
