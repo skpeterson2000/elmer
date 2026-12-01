@@ -240,8 +240,9 @@ def repeater_ways(lat, lon, gear, height_ft=6.0, conn=None):
                       "announce themselves every few minutes, so a scan of the "
                       "output sub-bands finds them without a list.",
                 "why": "ELMER has no repeater data for this area, which is not "
-                       "the same as there being none. Let TowerWitch look this "
-                       "position up while you still have a signal.",
+                       "the same as there being none. A RepeaterBook export for "
+                       "the area, imported into TowerWitch, gives it one - get "
+                       "it while you still have a signal.",
             }]
         return []
     best = rows[0]

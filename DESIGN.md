@@ -2295,8 +2295,30 @@ build on Windows found no position at all. Now, when `gpspipe` is not there,
 it asks ELMER on the same machine: `/api/gps` answers with ELMER's fix - a
 receiver, or a phone streaming to it - and, when there is no fix, with the
 QTH typed into ELMER, offered as such. TowerWitch takes the fix as it
-comes and the QTH once, and says in its log which it was. One program owns
-the position; the other borrows it, on either OS.
+comes, and the QTH when it is new - once, and again whenever a different
+one is typed - and says in its log which it was. One program owns the
+position; the other borrows it, on either OS.
+
+The same goes for a Pi whose gpsd has no fix. A receiver indoors, unplugged
+or never there left TowerWitch on its Minneapolis default for good, and its
+tables were Minneapolis's while the operator's QTH sat typed into ELMER
+beside it. After a minute without a fix TowerWitch now asks ELMER, as it
+does with no gpsd at all, and a fix of its own sets ELMER's word aside.
+A position borrowed this way is never broadcast (it would come back to
+ELMER as a fix from TowerWitch), and ELMER does not read TowerWitch's
+default as a position: a state file at exactly 44.9778, -93.2650 that does
+not say it was a fix is the default, not a place the station has been.
+
+None of this fetches repeaters. TowerWitch's RadioReference lookup has been
+switched off in its code since its first release, and when asked about a
+place it hands out a seed list of seven machines around Brainerd and St.
+Cloud, the same whatever was asked. It used to write that list into
+`radio_cache` under the position asked about, where ELMER read it as a
+lookup for there; TowerWitch no longer writes it, and ELMER and
+`repeater_service.py` pass over a file that holds nothing else. The real
+repeater lists either program has are RepeaterBook exports someone
+imported, so that is what ELMER's screens point to when it has none for
+a place.
 
 **And the two of them sleuth the GPS together.** Every fix says where it
 came from - a receiver on the unit, TowerWitch's receiver over the network,

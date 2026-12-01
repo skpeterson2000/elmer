@@ -3992,12 +3992,12 @@ def api_bandplan_band_pdf():
             # Three different nothings, said as what they are.
             cover = repeaters.coverage(lat, lon)
             if cover["reason"] == "none":
-                note = ("No repeater list is held on this unit. TowerWitch, or "
-                        "elmer.py --import-repeaters, gives it one.")
+                note = ("No repeater list is held on this unit. A RepeaterBook export, "
+                        "imported into TowerWitch, gives it one.")
             elif cover["reason"] == "elsewhere":
                 note = ("The repeater list on this unit covers somewhere else - its nearest "
-                        "machine is %s from here. For a trip, have TowerWitch look up the "
-                        "destination before you go, and print this again."
+                        "machine is %s from here. For a trip, import a RepeaterBook export "
+                        "for the destination into TowerWitch before you go, and print this again."
                         % units.say(cover["nearest_km"], system))
             else:
                 note = "The list holds no %s repeater within that distance." % name

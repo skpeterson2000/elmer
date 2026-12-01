@@ -488,8 +488,8 @@ async function roAsk() {
             || 'in daylight') + '. ' +
     (d.coverage && d.coverage.known
       ? 'ELMER knows the repeaters around here.'
-      : 'ELMER has no repeater list for this area &mdash; TowerWitch can look ' +
-        'it up, and ELMER reads what it writes.');
+      : 'ELMER has no repeater list for this area &mdash; a RepeaterBook export ' +
+        'for it, imported into TowerWitch, gives it one.');
 
   roLaw(d.monitoring);
 

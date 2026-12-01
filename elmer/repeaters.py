@@ -139,6 +139,20 @@ def find_towerwitch():
 STATE_MAX_AGE = 30 * 24 * 3600.0
 
 
+# TowerWitch's default, where it puts itself before it has ever been anywhere
+# (TowerWitch_Tkinter.py and TowerWitch-P.py both start from it), and which
+# its Tk build saves into the state file as if it were a position. A state
+# file at exactly these coordinates that does not say it was a fix is that
+# default: it is not a place the station has been, and a typed QTH at EN26
+# was being told it disagreed with Minneapolis by 198 km.
+TOWERWITCH_DEFAULT = (44.9778, -93.2650)
+
+
+def is_towerwitch_default(lat, lon):
+    return (abs(lat - TOWERWITCH_DEFAULT[0]) < 0.0001
+            and abs(lon - TOWERWITCH_DEFAULT[1]) < 0.0001)
+
+
 def last_position(path=None):
     """Where TowerWitch last knew itself to be, with the age of that knowledge."""
     where = Path(path).expanduser() if path else find_towerwitch()
@@ -165,6 +179,9 @@ def last_position(path=None):
     # Whether TowerWitch says the position was a fix, where it says so -
     # see docs/towerwitch-broadcast.md. Absent, nothing is assumed.
     fallback = state.get("last_fallback")
+    if is_towerwitch_default(lat, lon) and not (
+            fallback is False and (_num(state.get("last_fix_mode")) or 0) >= 2):
+        return None
     return {"lat": lat, "lon": lon, "town": state.get("nearest_town") or None,
             "age_s": age, "written": stamp, "from": str(where),
             "fix_mode": state.get("last_fix_mode"),
@@ -282,6 +299,28 @@ def _from_csv(path, places=None):
     return out
 
 
+# The seed list TowerWitch hands out when it has nothing else: seven machines
+# around Brainerd and St. Cloud, the same whatever position was asked. It
+# used to write them into radio_cache under the position asked about, so a
+# file of nothing else reads as a lookup for somewhere it never was - and
+# a station typed in at EN26 or in Montana was shown Brainerd's repeaters as
+# if they had been found there. Such a file is passed over; TowerWitch's
+# repeater_service.py keeps the same list.
+TOWERWITCH_SEED = {("W0BTO", 146.76), ("KC0TZF", 147.3), ("W0AIH", 444.025), ("K0LFD", 145.35),
+                   ("KC0YHM", 442.75), ("N0GWS", 145.23), ("W0RTN", 444.55)}
+
+
+def is_seed(rows):
+    """Whether a cached list is nothing but TowerWitch's seed list."""
+    keys = set()
+    for entry in rows if isinstance(rows, list) else []:
+        if not isinstance(entry, dict):
+            return False
+        out = _num(entry.get("output") or entry.get("frequency"))
+        keys.add(((entry.get("call") or "").strip().upper(), round(out, 3) if out is not None else None))
+    return bool(keys) and keys <= TOWERWITCH_SEED
+
+
 def _from_cache_json(path):
     """One of TowerWitch's cached lookups, which already carry coordinates."""
     try:
@@ -289,7 +328,7 @@ def _from_cache_json(path):
     except (OSError, ValueError):
         return []
     rows = payload.get("data") if isinstance(payload, dict) else payload
-    if not isinstance(rows, list):
+    if not isinstance(rows, list) or is_seed(rows):
         return []
     out = []
     for entry in rows:

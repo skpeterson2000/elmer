@@ -5211,7 +5211,8 @@ function repeaterList(d) {
           : 'ELMER knows no repeaters within ' + awayText(cov.nearest_km) +
             ' of here &mdash; that is a gap in what it has been told, ' +
             'not a quiet band. ') +
-        'TowerWitch can look this position up; ELMER reads what it writes. ' +
+        'A RepeaterBook export for this area, imported into TowerWitch, gives ' +
+        'it one; ELMER reads what TowerWitch holds. ' +
         'Do it while you have a signal, and the list keeps working after ' +
         'you lose one.</p>';
     }
