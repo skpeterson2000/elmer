@@ -1228,8 +1228,13 @@ class Day:
         # Which way the wind blows from, a real bearing, so each hole and each
         # shot feels it along its own line - see Golf.wind_clock. Drawn from a
         # generator of its own, seeded from the round's without advancing it,
-        # so every other draw in a round is what it always was.
-        self.dir_rng = random.Random(hash(rng.getstate()))
+        # so every other draw in a round is what it always was. Seeded from
+        # the state's own numbers, not hash() of it: the state ends in None,
+        # and up to Python 3.11 - Raspberry Pi OS bookworm's - hash(None) is
+        # where None sits in memory, different every run, so a seeded round
+        # (the tests', a replay) drew a new wind each time it was run there.
+        words = rng.getstate()[1]
+        self.dir_rng = random.Random(sum(int(x) * (i + 1) for i, x in enumerate(words[:32])) + int(words[-1]))
         said = compass_deg((forecast or {}).get("wind_from"))
         if said is not None:
             self.base_deg = said                         # the forecast's own

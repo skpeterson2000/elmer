@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-30
 
+- A seeded round of golf feels the same wind every time it is played on Python 3.11, as Raspberry Pi OS runs it, so the golf tests no longer pass or fail by the run.
 - The station clock can show NOAA's map of HF absorption when a flare or a proton event is swallowing the low bands, with the bands lost at the QTH, once its pictures from outside are switched on in the station settings, which list what each one asks and of whom; a quiet sun is a line in the sky panel instead.
 - The station clock's moon is its own face, from NASA's lunar map, turned to tonight's libration with the shadow on the real ground and stood as it stands in the sky, and it takes its turn only when the moon is up, rises within the hour, or a sked window is open or opening.
 - The test runner names a failing script on Windows rather than crashing on a character the console cannot print, and the scripts it runs write their output as UTF-8 so it reads back whole.
