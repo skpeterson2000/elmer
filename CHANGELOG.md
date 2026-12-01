@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-30
 
+- The station clock names the station at its top right, the callsign over the QTH and grid, the way a station ID reads, so a screen left up says whose station it is from across the room.
 - A test page that breaks while it is still loading, before the test's own script has run, is loaded again on a fresh browser rather than failing the test, and the runner's own test no longer borrows a port block a real script is using.
 - The splash test runs by itself after the rest, because it times when the splash leaves and a machine busy with other scripts made it six seconds and a tenth where six was allowed.
 - The CW qualifying page's test waits for the verdict after Stop rather than a flat two and a half seconds, which a busy Windows runner overran.

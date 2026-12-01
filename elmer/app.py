@@ -1167,6 +1167,7 @@ def clock_page():
                            night=bool(settings.get("clock_night")),
                            eme=bool(settings.get("clock_eme")),
                            license_class=held, permitted=shackclock.permitted(held),
+                           callsign=(profile.get("callsign") or "").strip().upper(),
                            d_layer_dip=round(propagation.D_LAYER_DIP, 3),
                            unit=units.short(settings.get("units")),
                            unit_name=settings.get("units") or units.DEFAULT,

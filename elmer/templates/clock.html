@@ -61,6 +61,7 @@ html.night #ck-canvas { filter: brightness(.45); }
 .ck-date { font-size: .85rem; color: var(--dim); margin-top: .3rem; }
 .ck-where { margin-left: auto; text-align: right; font-size: .9rem; color: var(--dim); }
 .ck-where b { color: var(--text); font-weight: 600; }
+.ck-where .ck-call { display: block; font-size: 1.6rem; line-height: 1.1; letter-spacing: .04em; }
 /* When the readings have stopped coming: said across the whole width, in
    the type a room can read, because a clock left up overnight that quietly
    shows yesterday's sky looks exactly like one that is current. */
@@ -109,7 +110,7 @@ html.night #ck-canvas { filter: brightness(.45); }
 {# Everything the page needs from the server at load, as data: the beacons'
    table so the clock can say which is on the air each second without
    asking, and the station's class so the bands it may not use are dimmed. #}
-<script type="application/json" id="ck-data">{{ {"clock24": clock24, "local_first": local_first, "license_class": license_class,
+<script type="application/json" id="ck-data">{{ {"clock24": clock24, "local_first": local_first, "license_class": license_class, "callsign": callsign,
   "unit": unit, "beacons": beacons, "beacon_khz": beacon_khz, "permitted": permitted,
   "d_layer_dip": d_layer_dip, "eme": eme}|tojson }}</script>
 <div class="ck" id="ck">

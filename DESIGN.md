@@ -3156,7 +3156,9 @@ night, the bands from here, the sky, the sun and the moon, the parks on the
 air, the NCDXF beacons and the log. HamClock filled that kind of screen in
 a great many shacks until its author, WB0OEW, died in January 2026 and its
 servers with him; the plan this came from is `docs/plans/screen-saver.md`.
-It is ELMER's own design, built from what ELMER already holds.
+It is ELMER's own design, built from what ELMER already holds. Its top
+right reads as a station ID, the callsign over the QTH and grid, so a
+screen left up in a shack or at a club table says whose station it is.
 
 **Nothing is fetched for it.** The sun, the moon and the beacons are a
 clock and arithmetic. The sky is the snapshot every page reads, which

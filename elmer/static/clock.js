@@ -220,10 +220,14 @@ function show(id, has) {
 }
 function body(id) { return document.querySelector('#' + id + ' .body'); }
 
+/* The station's name over its place, as a station ID reads: whose station
+   this is, from across the room, then where it is. */
 function paintWhere(d) {
-  document.getElementById('ck-where').innerHTML = d.located
-    ? '<b>' + esc(d.qth) + '</b>' + (d.grid && d.grid !== d.qth ? '<br>' + esc(d.grid) : '')
-    : 'No QTH set';
+  const call = CK.callsign ? '<b class="ck-call">' + esc(CK.callsign) + '</b>' : '';
+  const place = !d.located ? 'No QTH set' : CK.callsign
+    ? esc(d.qth) + (d.grid && d.grid !== d.qth ? ' · ' + esc(d.grid) : '')
+    : '<b>' + esc(d.qth) + '</b>' + (d.grid && d.grid !== d.qth ? '<br>' + esc(d.grid) : '');
+  document.getElementById('ck-where').innerHTML = call + place;
 }
 
 function paintSky(sky) {
