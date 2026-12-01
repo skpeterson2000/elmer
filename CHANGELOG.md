@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-30
 
+- The station clock's moon is its own face, from NASA's lunar map, turned to tonight's libration with the shadow on the real ground and stood as it stands in the sky, and it takes its turn only when the moon is up, rises within the hour, or a sked window is open or opening.
 - The test runner names a failing script on Windows rather than crashing on a character the console cannot print, and the scripts it runs write their output as UTF-8 so it reads back whole.
 - The station clock's map gives way in turn to the moon as it looks from here and to the night sky over the QTH, with the navigational stars, the planets, three stars placed for a fix and the star-sight times, and the map carries the aurora's edge for the K index by NOAA's rule of thumb.
 - TowerWitch follows the QTH typed into ELMER when its own receiver has no fix, ELMER no longer reads TowerWitch's Minneapolis default or its built-in Brainerd repeater list as real, and where ELMER has no repeaters for a place it says to import a RepeaterBook export instead of promising TowerWitch will look them up.

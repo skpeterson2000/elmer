@@ -1252,7 +1252,25 @@ def api_clock():
                                                                         settings.get("units")))
         except Exception:                          # never at the clock's expense
             log.exception("station clock: the moon for EME")
+    if out.get("moon_view"):
+        out["moon_view"]["show"] = shackclock.moon_screen(out.get("moon"), out.get("eme"), now)
     return jsonify(out)
+
+
+_moon_png = {}
+
+
+@app.route("/api/clock/moon.png")
+def api_clock_moon_png():
+    """The moon's face as it is now, for the station clock (nightsky.moon_picture):
+    drawn here from the bundled LRO map, once in ten minutes, nothing fetched."""
+    now = datetime.now(timezone.utc)
+    key = now.replace(minute=now.minute - now.minute % 10, second=0, microsecond=0)
+    if _moon_png.get("key") != key:
+        _moon_png.update(key=key, png=nightsky.moon_picture(key, size=480))
+    response = app.response_class(_moon_png["png"], mimetype="image/png")
+    response.headers["Cache-Control"] = "max-age=600"
+    return response
 
 
 @app.route("/api/clock/sky")

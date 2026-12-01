@@ -256,11 +256,28 @@ window.ckFootprint = ckFootprint;
    off, and the map stays. */
 const MAP_HOLD_S = 60, SCREEN_HOLD_S = 20;
 let ckScreen = 'map', ckScreenSince = Date.now(), ckSky = null, ckSkyAt = 0;
+let ckMoonImg = null, ckMoonKey = '';
+
+/* The moon's face from the unit (/api/clock/moon.png): NASA's LRO map on a
+   sphere turned to tonight's libration and lit from the sun's side, renewed
+   every ten minutes as the server renews it. */
+function moonPicture() {
+  const now = new Date(), key = now.toISOString().slice(0, 15);
+  if (key !== ckMoonKey) {
+    ckMoonKey = key;
+    const img = new Image();
+    img.onload = () => { ckMoonImg = window.ckMoonImg = img; if (ckScreen === 'moon') drawScreen(); };
+    img.src = '/api/clock/moon.png?at=' + encodeURIComponent(key);
+  }
+  return ckMoonImg;
+}
 
 function ckScreens() {
   const list = ['map'];
   if (CK.cycle && ckClock && ckClock.located) {
-    if (ckClock.moon_view) list.push('moon');
+    // The moon only when there is one to look at or work: up, rising
+    // within the hour, or a sked window open or opening (moon_screen).
+    if (ckClock.moon_view && ckClock.moon_view.show) list.push('moon');
     list.push('sky');
   }
   return list;
@@ -304,7 +321,8 @@ function canvasWords(ctx, x, y, width, lines, size) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'top';
   let at = y;
   lines.forEach(line => {
-    if (!line) { at += size * 0.6; return; }
+    if (line == null || line === false) return;       // a line with nothing to say
+    if (!line) { at += size * 0.6; return; }           // '' is a gap
     // A plain string is a line of text. (Not line.big on it: strings carry
     // the old HTML methods big() and small(), so that is always "true".)
     const o = typeof line === 'string' ? {text: line} : line;
@@ -338,7 +356,17 @@ function drawMoon() {
   const m = ckClock.moon_view, sun = ckClock.moon || {};
   canvas.setAttribute('aria-label', 'The moon as it looks from here, ' + Math.round(m.lit * 100) + ' percent lit');
   ctx.fillStyle = '#05080c'; ctx.fillRect(0, 0, w, h);
-  const R = h * 0.36, cx = h * 0.5 + w * 0.04, cy = h * 0.5;
+  const R = h * 0.4, cx = h * 0.5 + w * 0.03, cy = h * 0.5;
+  const face = moonPicture();
+  if (face) {
+    // Lunar north stands at north_angle, counterclockwise from straight up:
+    // the moon's axis, turned by the sky's own tilt at this place and hour.
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-(m.north_angle || 0) * D2R);
+    ctx.drawImage(face, -R, -R, 2 * R, 2 * R);
+    ctx.restore();
+  } else {
   ctx.save();
   ctx.translate(cx, cy);
   ctx.beginPath(); ctx.arc(0, 0, R, 0, 2 * Math.PI);
@@ -359,24 +387,31 @@ function drawMoon() {
   ctx.restore();
   ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI);
   ctx.strokeStyle = 'rgba(220,228,240,.25)'; ctx.lineWidth = 1; ctx.stroke();
+  }
 
   const size = Math.max(11, h / 24);
   const where = m.alt > 0
     ? 'Up now, ' + Math.round(m.alt) + '° high, ' + compass(m.az) + ' (' + Math.round(m.az) + '°)'
+    : m.show === 'rising' ? 'Rising within the hour'
     : 'Below the horizon now';
+  const sked = m.show === 'sked' && ckClock.eme && ckClock.eme.partner
+    ? (ckClock.eme.partner.windows || []).find(([a, b]) => new Date(b) > new Date()) : null;
   const name = m.name.charAt(0).toUpperCase() + m.name.slice(1);
   const lines = [
     {text: 'The moon', big: true},
     name + ', ' + Math.round(m.lit * 100) + '% lit',
     (m.waxing ? 'Waxing' : 'Waning') + (m.age_days != null ? ', ' + m.age_days.toFixed(1) + ' days since new' : ''),
     where,
-    [sun.rise ? 'Rises ' + at(sun.rise) : '', sun.set ? 'sets ' + at(sun.set) : ''].filter(Boolean).join(' · '),
+    sked ? 'EME with ' + ckClock.eme.partner.grid + ': ' + (new Date(sked[0]) <= new Date() ? 'open now, until ' + at(sked[1])
+                                                          : 'opens ' + at(sked[0])) : null,
+    [sun.rise ? 'Rises ' + at(sun.rise) : '', sun.set ? 'sets ' + at(sun.set) : ''].filter(Boolean).join(' · ') || null,
     '',
     'Full moon ' + dayWords(m.next_full),
     'New moon ' + dayWords(m.next_new),
-    (m.distance != null ? m.distance.toLocaleString('en-US') + ' ' + CK.unit + ' away' : ''),
+    (m.distance != null ? m.distance.toLocaleString('en-US') + ' ' + CK.unit + ' away' : null),
     '',
-    {text: 'Seen from here and tilted as the sky tilts it; the dark side drawn faintly, as earthshine shows it.', small: true},
+    {text: face ? 'Its face tonight, turned as the sky turns it here, from NASA\'s Lunar Reconnaissance Orbiter map (NASA SVS).'
+                : 'Seen from here and tilted as the sky tilts it; the dark side drawn faintly, as earthshine shows it.', small: true},
   ];
   const x0 = cx + R + w * 0.06;
   canvasWords(ctx, x0, h * 0.1, w - x0 - w * 0.03, lines, size);

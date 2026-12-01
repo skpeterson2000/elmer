@@ -313,12 +313,111 @@ def moon_view(lat, lon, when=None):
         "lit": phase["lit"], "name": phase["name"], "elongation": phase["elongation"],
         "waxing": phase["elongation"] < 180.0,
         "limb_angle": round((chi - q) % 360.0, 1), "position_angle": round(chi % 360.0, 1),
+        "north_angle": round((moon_face(when)["axis"] - q) % 360.0, 1),
         "alt": round(alt, 1), "az": round(az, 1),
         "distance_km": round(moon["distance_km"]),
         "age_days": round((when - last_new).total_seconds() / 86400.0, 1) if last_new and last_new < when else None,
         "next_full": full.isoformat(timespec="minutes") if full else None,
         "next_new": new.isoformat(timespec="minutes") if new else None,
     }
+
+
+def moon_face(when=None):
+    """Which face of the moon is toward the earth now, where the sun is over
+    it, and how its axis leans: Meeus, *Astronomical Algorithms*, chapter 53,
+    optical libration only (the physical part is under 0.04 degrees).
+
+    l, b: the selenographic longitude and latitude of the point under the
+    earth - east positive, toward Mare Crisium - which is the middle of the
+    disc we see. l0, b0: the point with the sun overhead, which decides where
+    the terminator falls on the ground. axis: the position angle of the
+    moon's north pole from celestial north, toward the east (Meeus's P)."""
+    when = _utc(when)
+    t = _centuries(when)
+    moon = celestial.moon_position(when)
+    lam, beta = moon["longitude"], moon["latitude"]
+    inc = math.radians(1.54242)
+    node = 125.0445479 - 1934.1362891 * t + 0.0020754 * t * t
+    F = 93.2720950 + 483202.0175233 * t - 0.0036539 * t * t
+
+    def libration(lam, beta):
+        W, b = math.radians(lam - node), math.radians(beta)
+        A = math.atan2(math.sin(W) * math.cos(b) * math.cos(inc) - math.sin(b) * math.sin(inc),
+                       math.cos(W) * math.cos(b))
+        lon = ((math.degrees(A) - F) + 180.0) % 360.0 - 180.0
+        lat = math.degrees(math.asin(-math.sin(W) * math.cos(b) * math.sin(inc) - math.sin(b) * math.cos(inc)))
+        return lon, lat
+
+    l, b = libration(lam, beta)
+    # The sun seen from the moon (Meeus 53, the selenographic position of the sun).
+    sun = celestial.sun_position(when)
+    lam0 = celestial._sun_longitude(when)
+    ratio = moon["distance_km"] / (sun["distance_au"] * 149597870.7)
+    lamH = lam0 + 180.0 + ratio * 57.296 * math.cos(math.radians(beta)) * math.sin(math.radians(lam0 - lam))
+    l0, b0 = libration(lamH, ratio * beta)
+    # The axis.
+    eps = math.radians(23.4392911 - 0.0130042 * t)
+    V = math.radians(node)
+    X = math.sin(inc) * math.sin(V)
+    Y = math.sin(inc) * math.cos(V) * math.cos(eps) - math.cos(inc) * math.sin(eps)
+    omega = math.atan2(X, Y)
+    P = math.degrees(math.asin(max(-1.0, min(1.0, math.hypot(X, Y) * math.cos(math.radians(moon["ra"]) - omega)
+                                              / math.cos(math.radians(b))))))
+    return {"l": round(l, 3), "b": round(b, 3), "l0": round(l0, 3), "b0": round(b0, 3), "axis": round(P, 3)}
+
+
+MOON_MAP = paths.CONTENT / "sky" / "moon.jpg"
+_moon_tex = {}
+
+
+def moon_picture(when=None, size=400):
+    """The moon's face as it is now, lunar north up and Mare Crisium to the
+    right: NASA's LRO map (data/sky/moon.jpg) on a sphere turned to tonight's
+    libration, lit from where the sun stands over the moon. PNG bytes, the
+    disc on a clear ground. The page turns it by the axis and the sky's own
+    tilt (moon_view's north_angle).
+
+    The light is Lommel-Seeliger, not Lambert's: the moon is dust, and it is
+    as bright at its limb as in its middle, which is why a full moon looks
+    flat. The night side keeps a little of the map, as earthshine does."""
+    import io
+
+    import numpy as np
+    from PIL import Image
+
+    face = moon_face(when)
+    if "map" not in _moon_tex:
+        _moon_tex["map"] = np.asarray(Image.open(MOON_MAP).convert("RGB"), dtype=np.float32) / 255.0
+    tex = _moon_tex["map"]
+    th, tw = tex.shape[:2]
+    n = size * 2                                   # drawn at twice the size, then shrunk: a smooth edge
+    c = (np.arange(n) + 0.5) / n * 2.0 - 1.0
+    x, y = np.meshgrid(c, -c)
+    r2 = x * x + y * y
+    inside = r2 <= 1.0
+    z = np.sqrt(np.clip(1.0 - r2, 0.0, 1.0))
+    l, b = math.radians(face["l"]), math.radians(face["b"])
+    # The view turned to the sub-earth point: tilted by b, then turned by l.
+    y1, z1 = y * math.cos(b) + z * math.sin(b), -y * math.sin(b) + z * math.cos(b)
+    X, Y, Z = x * math.cos(l) + z1 * math.sin(l), y1, -x * math.sin(l) + z1 * math.cos(l)
+    lat = np.degrees(np.arcsin(np.clip(Y, -1.0, 1.0)))
+    lon = np.degrees(np.arctan2(X, Z))
+    u = np.clip(((lon + 180.0) / 360.0 * tw).astype(int), 0, tw - 1)
+    v = np.clip(((90.0 - lat) / 180.0 * th).astype(int), 0, th - 1)
+    ground = tex[v, u]
+    l0, b0 = math.radians(face["l0"]), math.radians(face["b0"])
+    sun = (math.cos(b0) * math.sin(l0), math.sin(b0), math.cos(b0) * math.cos(l0))
+    mu0 = X * sun[0] + Y * sun[1] + Z * sun[2]
+    lit = np.where(mu0 > 0, 2.0 * mu0 / np.maximum(mu0 + z, 1e-6), 0.0)
+    lit = np.clip(lit, 0.0, 1.0) * np.clip((mu0 + 0.015) / 0.04, 0.0, 1.0)
+    light = np.clip(lit, 0.0, 1.0)[..., None] * 1.08 + 0.06
+    rgb = np.clip(ground * light, 0.0, 1.0)
+    alpha = inside.astype(np.float32)
+    image = Image.fromarray((np.dstack([rgb, alpha[..., None]]) * 255).astype(np.uint8), "RGBA")
+    image = image.resize((size, size), Image.LANCZOS)
+    out = io.BytesIO()
+    image.save(out, "PNG", optimize=True)
+    return out.getvalue()
 
 
 # ---------------------------------------------------------------- the aurora

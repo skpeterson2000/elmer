@@ -3288,10 +3288,19 @@ again, and only with a QTH, because both are the view from somewhere. They
 share the map's canvas at the map's size, so the clocks and the panels never
 move as the screens turn, and night vision reddens them with everything
 else. `nightsky.py` does the arithmetic and nothing is fetched for either.
-The moon is `celestial.moon_position` with Meeus's bright-limb angle (48.5)
-turned by the parallactic angle, so it lies in the picture as it lies in the
-sky; its next full and new moon are found by bisecting the elongation, and
-the test holds them to the Naval Observatory's times. The sky is the Yale
+The moon is its face: NASA's LRO color map (NASA SVS, CGI Moon Kit,
+bundled 1024x512 as `data/sky/moon.jpg` by `tools/moonmap.py`) on a sphere
+turned to the optical libration, lit from the selenographic position of
+the sun and stood by the axis's position angle - Meeus chapter 53, all
+three held by the test to JPL Horizons within a few tenths of a degree -
+then turned by the parallactic angle in the page, so it stands in the
+picture as it stands in the sky. The server draws it (`/api/clock/moon.png`,
+numpy, once in ten minutes); the light is Lommel-Seeliger, because the moon
+is as bright at its limb as in its middle, which is why a full moon looks
+flat. Its next full and new moon are found by bisecting the elongation,
+held to the Naval Observatory's times. The moon has its turn only when
+there is a moon to see or work (`shackclock.moon_screen`): up, rising
+within the hour, or a sked window open or opening within the hour. The sky is the Yale
 Bright Star Catalogue to magnitude 4.5, bundled as `data/sky/stars.json` by
 `tools/skystars.py` (fetched once by whoever builds it, never by a unit),
 carried to the date by proper motion and precession; the planets are JPL's

@@ -15,6 +15,15 @@ What is being proved, and why:
   the navigator's oldest check, and the one the sky screen offers.
 - The moon is lit on the side the sun is: the bright limb's angle on the
   screen is the direction from the moon to the sun in the sky, both up.
+- The moon's face is turned as it is: the libration (the point under the
+  earth), the point under the sun and the axis's position angle, held to
+  JPL Horizons for two dates. The picture drawn from them has its lit
+  side where the bright limb's angle says, once turned by the axis and
+  the sky's tilt, and its corners clear.
+- The moon's screen comes up only when there is a moon to see or work:
+  up, rising within the hour, or a sked window open or opening within
+  the hour - and not for a moon that rose hours ago and set, or one that
+  rises tomorrow.
 - The three stars offered for a fix are well up and spread round the
   horizon, never bunched where their circles would cross at a shallow angle.
 - The aurora's edge is NOAA's rule: every point of the ring 90 - (66 - 2 Kp)
@@ -67,6 +76,11 @@ def sep_deg(ra1, d1, ra2, d2):
 # 2026-Dec-01 00:00 UT.
 HORIZONS = {"Venus": (206.17600, -9.27228), "Mars": (154.41676, 13.08056),
             "Jupiter": (148.92313, 13.46663), "Saturn": (8.03773, 0.65435)}
+# JPL Horizons, the moon (301) from 500@399, QUANTITIES=14,15,17: the
+# sub-observer and sub-solar points (east longitude) and the north pole's
+# position angle.
+HORIZONS_FACE = {datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc): (6.669340, 1.345975, -79.936024, -1.470809, 19.9863),
+                 datetime(2026, 12, 17, 21, 0, tzinfo=timezone.utc): (-7.878039, -4.339100, 74.546841, -1.324921, -22.2664)}
 # USNO, aa.usno.navy.mil/api/moon/phases/date?date=2026-12-01&nump=4.
 USNO_NEW = datetime(2026, 12, 9, 0, 52, tzinfo=timezone.utc)
 USNO_FULL = datetime(2026, 12, 24, 1, 28, tzinfo=timezone.utc)
@@ -120,6 +134,50 @@ def arithmetic():
     gap = abs(((limb + toward) + 180) % 360 - 180)
     check(f"the bright limb faces the sun, within 5 degrees ({gap:.1f})", gap < 5, True)
 
+    print("\n-- the moon's face, against JPL Horizons --")
+    for when, (l, b, l0, b0, axis) in HORIZONS_FACE.items():
+        f = nightsky.moon_face(when)
+        day = when.strftime("%d %b")
+        check(f"{day}: libration in longitude within 0.3 degrees ({f['l']} vs {l})", abs(f["l"] - l) < 0.3, True)
+        check(f"{day}: and in latitude ({f['b']} vs {b})", abs(f["b"] - b) < 0.3, True)
+        check(f"{day}: the sun over the moon within 0.3 degrees ({f['l0']}, {f['b0']})",
+              abs(f["l0"] - l0) < 0.3 and abs(f["b0"] - b0) < 0.3, True)
+        check(f"{day}: the axis within 0.3 degrees ({f['axis']} vs {axis})", abs(f["axis"] - axis) < 0.3, True)
+
+    print("\n-- the picture's lit side --")
+    import io
+    import numpy as np
+    from PIL import Image
+    for when in (datetime(2026, 12, 6, 12, tzinfo=timezone.utc), datetime(2026, 12, 13, 22, tzinfo=timezone.utc),
+                 datetime(2026, 12, 19, 3, tzinfo=timezone.utc)):
+        pic = np.asarray(Image.open(io.BytesIO(nightsky.moon_picture(when, size=200))).convert("RGBA"), dtype=float)
+        view = nightsky.moon_view(46.6, -94.3, when)
+        lum = pic[..., :3].mean(axis=2) * (pic[..., 3] / 255.0)
+        bright = lum > 60
+        ys, xs = np.nonzero(bright)
+        dx, dy = xs.mean() - 100, ys.mean() - 100
+        got = math.degrees(math.atan2(-dx, -dy)) % 360          # counterclockwise from up
+        want = (view["limb_angle"] - view["north_angle"]) % 360
+        gap = abs((got - want + 180) % 360 - 180)
+        check(f"{when:%d %b}: lit side where the limb angle puts it ({gap:.1f} degrees off)", gap < 8, True)
+        check(f"{when:%d %b}: corners clear", float(pic[0, 0, 3]) + float(pic[-1, -1, 3]), 0.0)
+
+    print("\n-- when the moon has a screen --")
+    from elmer import shackclock
+    now = datetime(2026, 12, 1, 3, tzinfo=timezone.utc)
+    soon, later = "2026-12-01T03:40+00:00", "2026-12-01T05:30+00:00"
+    check("up: shown", shackclock.moon_screen({"up": True, "rise": later}, None, now), "up")
+    check("rising within the hour: shown", shackclock.moon_screen({"up": False, "rise": soon}, None, now), "rising")
+    check("rising in two and a half hours: not yet", shackclock.moon_screen({"up": False, "rise": later}, None, now), None)
+    check("down, and rose yesterday: not shown",
+          shackclock.moon_screen({"up": False, "rise": "2026-11-30T23:00+00:00"}, None, now), None)
+    win = {"partner": {"windows": [["2026-12-01T03:50+00:00", "2026-12-01T06:00+00:00"]]}}
+    check("a sked window opening within the hour: shown", shackclock.moon_screen({"up": False}, win, now), "sked")
+    win = {"partner": {"windows": [["2026-12-01T02:00+00:00", "2026-12-01T04:00+00:00"]]}}
+    check("a sked window open now: shown", shackclock.moon_screen({"up": False}, win, now), "sked")
+    win = {"partner": {"windows": [["2026-12-01T09:00+00:00", "2026-12-01T11:00+00:00"]]}}
+    check("a sked window six hours off: not yet", shackclock.moon_screen({"up": False}, win, now), None)
+
     print("\n-- three stars for a fix, spread round the horizon --")
     for hour in (3, 9, 15):
         s = nightsky.sky(46.6, -94.3, datetime(2026, 12, 1, hour, tzinfo=timezone.utc))
@@ -162,8 +220,11 @@ def routes():
                                                     "grid": "EN26"}, "units": "imperial"})
     d = client.get("/api/clock").get_json()
     check("the clock carries the aurora at the sky's Kp", (d.get("aurora") or {}).get("kp"), 3.0)
-    check("  and the moon as it looks", sorted(k for k in ("lit", "limb_angle", "next_full") if k in d.get("moon_view", {})),
-          ["limb_angle", "lit", "next_full"])
+    check("  and the moon as it looks", sorted(k for k in ("lit", "limb_angle", "north_angle", "next_full", "show")
+                                               if k in d.get("moon_view", {})),
+          ["limb_angle", "lit", "next_full", "north_angle", "show"])
+    r = client.get("/api/clock/moon.png")
+    check("the moon's picture is a PNG from the unit", (r.status_code, r.mimetype, r.data[:4]), (200, "image/png", b"\x89PNG"))
     km = d["moon_view"]["distance_km"]
     check("  its distance in the operator's miles", d["moon_view"]["distance"], round(km / 1.609344))
     s = client.get("/api/clock/sky").get_json()
@@ -191,10 +252,15 @@ new Promise(async resolve => {
   const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
   await until(() => window.ckFitted && ckClock, 15000);
   const label = () => document.getElementById('ck-canvas').getAttribute('aria-label');
+  // The real moon may be down; this proves the turn, so it is declared up.
+  // (moon_screen's own rule is held above, without a browser.)
+  ckClock.moon_view.show = 'up';
   const seen = {screens: ckScreens(), first: label()};
   // A minute on the map, then the moon; twenty seconds, then the sky.
   ckScreenSince = Date.now() - 61 * 1000; turnScreens();
   seen.moon = label();
+  await until(() => window.ckMoonImg, 8000);
+  seen.picture = !!window.ckMoonImg && ckMoonImg.naturalWidth;
   ckScreenSince = Date.now() - 21 * 1000; turnScreens();
   await until(() => label().startsWith('The sky'), 8000);
   seen.sky = label();
@@ -244,6 +310,7 @@ def in_a_browser():
         check("with a QTH, the map, the moon and the sky take turns", got.get("screens"), ["map", "moon", "sky"])
         check("  the map first", (got.get("first") or "").startswith("The world"), True)
         check("  then the moon, drawn and named", (got.get("moon") or "").startswith("The moon"), True)
+        check("  its face from the unit's own picture", got.get("picture"), 480)
         check("  then the sky", (got.get("sky") or "").startswith("The sky"), True)
         check("  then the map again", (got.get("back") or "").startswith("The world"), True)
         check("  and nothing asked of anywhere but the unit", got.get("away"), [])

@@ -201,6 +201,39 @@ def eme_view(lat, lon, partner=None, when=None):
     return out
 
 
+# The moon's screen comes up when there is a moon to look at or work: above
+# the horizon here, rising within the hour, or - with EME on and a sked
+# partner - the common window open or opening within the hour.
+MOON_SOON_S = 3600
+
+
+def moon_screen(moon, eme=None, when=None):
+    """Why the moon's screen is shown now - "up", "rising" or "sked" - or
+    None. `moon` is the clock's moon (eme_outlook's up and rise), `eme` the
+    clock's EME view, when it is on."""
+    when = when or datetime.now(timezone.utc)
+    if (moon or {}).get("up"):
+        return "up"
+
+    def soon(iso):
+        try:
+            at = datetime.fromisoformat(iso)
+        except (TypeError, ValueError):
+            return False
+        return 0 <= (at - when).total_seconds() <= MOON_SOON_S
+
+    if soon((moon or {}).get("rise")):
+        return "rising"
+    for start, end in ((eme or {}).get("partner") or {}).get("windows") or []:
+        try:
+            opened = datetime.fromisoformat(start) <= when <= datetime.fromisoformat(end)
+        except (TypeError, ValueError):
+            continue
+        if opened or soon(start):
+            return "sked"
+    return None
+
+
 EMISSION = {"CW": "cw", "SSB": "ssb", "USB": "ssb", "LSB": "ssb", "FT8": "ft8", "FT4": "ft8",
             "AM": "am", "FM": "fm"}
 

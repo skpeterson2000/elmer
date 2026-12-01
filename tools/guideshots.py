@@ -174,7 +174,9 @@ FIGURES = [
     # The screens that take the map's place in turn, each forced on and
     # photographed in the map's own place.
     {"name": "clock-moon", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
-     "seed": "clock", "setup": CLOCK_READY + "; ckShow('moon'); await new Promise(r => setTimeout(r, 800))",
+     "seed": "clock-moon", "setup": CLOCK_READY + "; ckShow('moon');"
+     " for (let i = 0; i < 40 && !window.ckMoonImg; i++) await new Promise(r => setTimeout(r, 250));"
+     " ckShow('moon'); await new Promise(r => setTimeout(r, 800))",
      "why": "The moon as it looks from here, with its phase, rise and set, and the next full and new moon."},
     {"name": "clock-sky", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
      "seed": "clock", "setup": CLOCK_READY + "; ckShow('sky');"
@@ -246,6 +248,22 @@ p["weather"] = {"US-0716": {"temperature_f": 41, "wind_mph": 9, "wind_from": "NW
 db.kv_set(conn, outing.KEY, p)
 """ % str(ROOT)
     subprocess.run([sys.executable, "-c", code], env=dict(os.environ, ELMER_STATE=str(state)), check=True)
+
+
+def _under_the_moon():
+    """A QTH with the moon well up as the figure is taken. The moon's screen
+    comes up only for a moon that is up or about to be, so the figure is
+    taken from a station that has one - placed thirty-five degrees west of
+    the point under the moon, where it stands about fifty-five degrees high
+    in the east. It is named as an example; it is not anybody's station."""
+    from datetime import datetime, timezone
+    sys.path.insert(0, str(ROOT))
+    from elmer import celestial, geocode
+    moon = celestial.moon_position(datetime.now(timezone.utc))
+    lat = max(-60.0, min(60.0, moon["dec"]))
+    lon = ((-moon["gha"] - 35.0 + 180.0) % 360.0) - 180.0
+    return {"location": {"lat": round(lat, 2), "lon": round(lon, 2), "grid": geocode.to_grid(lat, lon, 4),
+                         "short": "Example QTH"}}
 
 
 def _unit(state, settings=None, python=""):
@@ -322,6 +340,7 @@ SEEDS = {
     "clock-eme": lambda state: _unit(state, {"clock_eme": True, "clock_eme_partner": "JO62qm",
                                              "clock_local_first": True}),
     "clock-night": lambda state: _unit(state, {"clock_night": True}),
+    "clock-moon": lambda state: _unit(state, _under_the_moon()),
     "clock-stale": lambda state: (_unit(state), STALE)[1],
     "offline": lambda state: (_unit(state), OFFLINE)[1],
     # Two states' parks, held from POTA as a person would hold them.

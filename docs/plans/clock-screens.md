@@ -13,8 +13,14 @@ Scott's decisions (2026-11-30):
   each one fetches and from where before it is turned on. The local screens
   always run.
 - They **take the map's place in turn**, as the moon and the sky do.
-- First build: cloud cover, precipitation ("global weather"), D-RAP,
-  satellite passes. The sun's pictures (SDO) come after.
+- First build: cloud cover, D-RAP, satellite passes. The sun's pictures
+  (SDO) come after.
+- The answers to the questions (2026-11-30): D-RAP is skipped when the
+  sun is quiet; cloud cover is drawn with its gap over Europe and Africa,
+  and says why; precipitation is left out (six hours old is not weather);
+  every satellite in CelesTrak's amateur group.
+- The moon's screen shows only when the moon is up, rises within the
+  hour, or a sked window is open or opening within the hour (built).
 
 ## 1. What each one is, and where it comes from
 
