@@ -374,6 +374,19 @@ class _Browser:
 
 
 def _drive(page, url, out, w, h, js, settle, cookies, clip):
+    # Up to the page being loaded, a broken connection is the browser, not
+    # the test - Chromium under a busy machine now and then resets a page as
+    # it loads - and loading it again is what a reload does, with the test's
+    # own script not yet run. So it is a launch that did not take, and is
+    # tried again on a fresh browser. After this, a failure is the test's.
+    try:
+        _load(page, url, w, h, cookies)
+    except (PageSilent, OSError) as exc:
+        raise _LaunchFlake(f"the page did not load: {exc}") from None
+    return _after_load(page, url, out, js, settle, clip)
+
+
+def _load(page, url, w, h, cookies):
     page.call("Page.enable")
     page.call("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=False)
     # Signed in before the page is asked for. ELMER's own pages send a
@@ -400,6 +413,9 @@ def _drive(page, url, out, w, h, js, settle, cookies, clip):
             break
         time.sleep(0.1)
         waited += 0.1
+
+
+def _after_load(page, url, out, js, settle, clip):
     time.sleep(settle)
     value = None
     if js:

@@ -38,6 +38,10 @@ import _browser  # noqa: E402
 import runtests  # noqa: E402
 
 FAILS = []
+# The block past the last a worker can be given: this test runs inside a full
+# run of the suite, where every block below it belongs to a real worker, and
+# a stand-in that borrowed one reached another script's ELMER (a 404).
+SPARE = runtests.MOST_JOBS
 
 
 def check(label, got, want):
@@ -111,12 +115,12 @@ def hangs():
     script = where / "test_hangs.py"
     script.write_text(HANGS, encoding="utf-8")
     t0 = time.perf_counter()
-    name, rc, took, text = runtests.run_one(script, 1, 3, where)
+    name, rc, took, text = runtests.run_one(script, SPARE, 3, where)
     pid = int(next(line.split()[1] for line in text.splitlines() if line.startswith("child")))
     time.sleep(0.5)
     check("stopped at the timeout", (rc, time.perf_counter() - t0 < 20), ("timeout", True))
     check("  and the server it started is gone too", alive(pid), False)
-    lo = runtests.PORT_BASE + runtests.PORT_BLOCK
+    lo = runtests.PORT_BASE + SPARE * runtests.PORT_BLOCK
     check("  it was given its worker's block of ports",
           f"ports {lo}-{lo + runtests.PORT_BLOCK}" in text, True)
     check("  and what it printed is kept", (where / "test_hangs.log").exists(), True)
@@ -140,7 +144,7 @@ def shows_the_server():
     where = Path(tempfile.mkdtemp())
     script = where / "test_breaks.py"
     script.write_text(BREAKS % (str(ROOT / "tests"), str(ROOT)), encoding="utf-8")
-    name, rc, took, text = runtests.run_one(script, 2, 60, where)
+    name, rc, took, text = runtests.run_one(script, SPARE, 60, where)
     check("the end of the server's log is in what the runner reports",
           (rc, "which the test only saw as a number" in text), (1, True))
 
@@ -173,7 +177,7 @@ def shows_a_spawned_server():
     where = Path(tempfile.mkdtemp())
     script = where / "test_boom.py"
     script.write_text(SERVER_500 % (str(ROOT / "tests"), str(ROOT), str(ROOT)), encoding="utf-8")
-    name, rc, took, text = runtests.run_one(script, 4, 120, where)
+    name, rc, took, text = runtests.run_one(script, SPARE, 120, where)
     check("its traceback is in what the runner reports, though it never set up a log",
           (rc, "the reason behind the 500" in text), (1, True))
     if "the reason behind the 500" not in text:
