@@ -305,6 +305,15 @@
       bands from Excellent down to Closed go from bright red to dark.</p>
 
     <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
+      <input type="checkbox" id="setup-clock-cycle" {% if profile.settings.get('clock_cycle', True) %}checked{% endif %}>
+      The moon and the night sky in the map&rsquo;s place, in turn
+    </label>
+    <p class="tiny muted">The map gives way for a while to the moon as it looks
+      from here, then to the sky over the QTH: the navigational stars and
+      planets, where each is, and the three best placed for a fix. Then the map
+      comes back. Worked out on the unit; nothing is fetched.</p>
+
+    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
       <input type="checkbox" id="setup-clock-eme" {% if profile.settings.clock_eme %}checked{% endif %}>
       The moon for EME on the station clock
     </label>

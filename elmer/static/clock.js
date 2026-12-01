@@ -130,7 +130,9 @@ function nightLayer(dec, sunLon) {
 
 function tall() { return window.matchMedia('(max-aspect-ratio: 1/1)').matches; }
 
-function drawMap() {
+/* The canvas at the size the map's place has, which every screen shown in
+   that place shares, so the clocks and the panels never move as they turn. */
+function ckCanvas() {
   const box = document.getElementById('ck-map'), canvas = document.getElementById('ck-canvas');
   const left = document.getElementById('ck-left'), head = document.getElementById('ck-head');
   // The map is 2:1, as wide as its column allows and no taller than the room
@@ -147,6 +149,12 @@ function drawMap() {
   canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   const ctx = canvas.getContext('2d');
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return {ctx, w, h, canvas};
+}
+
+function drawMap() {
+  const {ctx, w, h, canvas} = ckCanvas();
+  canvas.setAttribute('aria-label', 'The world by day and night, with the gray line');
   const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
   if (ckRelief) ctx.drawImage(ckRelief, 0, 0, w, h);
   else {
@@ -171,6 +179,7 @@ function drawMap() {
     });
   }
   if (!ckClock) return;
+  if (ckClock.aurora) drawAurora(ctx, w, h, X, Y, ckClock.aurora);
   const size = Math.max(12, w / 38);
   const mark = (lat, lon, glyph, color) => {
     ctx.font = size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -201,6 +210,34 @@ function drawMap() {
   if (partner) mark(partner.lat, partner.lon, '◆', '#dbe4f0');
 }
 
+/* The aurora's edge for the Kp in hand, by NOAA's rule of thumb: overhead
+   poleward of the line (nightsky.aurora says why there is no second line). A
+   ring drawn on this map breaks where it crosses the date line, and is
+   drawn as separate strokes there rather than a line back across the world. */
+function drawAurora(ctx, w, h, X, Y, au) {
+  const ring = pts => {
+    ctx.beginPath();
+    pts.forEach(([lon, lat], n) => {
+      if (n && Math.abs(lon - pts[n - 1][0]) > 180) ctx.moveTo(X(lon), Y(lat));
+      else if (n) ctx.lineTo(X(lon), Y(lat));
+      else ctx.moveTo(X(lon), Y(lat));
+    });
+    ctx.stroke();
+  };
+  ctx.save();
+  ctx.strokeStyle = 'rgba(110,255,160,.8)'; ctx.lineWidth = Math.max(1, w / 650);
+  au.overhead.forEach(ring);
+  ctx.restore();
+  const size = Math.max(10, w / 80);
+  ctx.font = size + 'px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  const words = 'Aurora, Kp ' + (+au.kp).toFixed(au.kp % 1 ? 1 : 0) +
+    ': overhead poleward of the green line, by NOAA\'s rule of thumb';
+  const pad = size * 0.45, y = h - size * 1.1;
+  ctx.fillStyle = 'rgba(3,6,10,.72)';
+  ctx.fillRect(size * 0.4, y - size * 0.75, ctx.measureText(words).width + pad * 2, size * 1.5);
+  ctx.fillStyle = 'rgba(170,255,200,.95)'; ctx.fillText(words, size * 0.4 + pad, y);
+}
+
 /* Where the moon sits on the horizon, at a longitude: the latitude where
    sin(alt) = sin(lat) sin(dec) + cos(lat) cos(dec) cos(H) is nought, with H
    the moon's hour angle there - the line the EME page and celestial.py use. */
@@ -210,6 +247,252 @@ function ckFootprint(lon) {
   return Math.atan(-Math.cos((lon - m.lon) * D2R) / Math.tan(dec * D2R)) / D2R;
 }
 window.ckFootprint = ckFootprint;
+
+/* ---------- the map's place, in turn ---------- */
+
+/* The map holds its place for a minute, then the moon and the night sky
+   have it for twenty seconds each - worked out on the unit, nothing fetched.
+   Only with a QTH: both are the view from somewhere. The setting turns it
+   off, and the map stays. */
+const MAP_HOLD_S = 60, SCREEN_HOLD_S = 20;
+let ckScreen = 'map', ckScreenSince = Date.now(), ckSky = null, ckSkyAt = 0;
+
+function ckScreens() {
+  const list = ['map'];
+  if (CK.cycle && ckClock && ckClock.located) {
+    if (ckClock.moon_view) list.push('moon');
+    list.push('sky');
+  }
+  return list;
+}
+
+function drawScreen() {
+  if (ckScreen === 'moon' && ckClock && ckClock.moon_view) drawMoon();
+  else if (ckScreen === 'sky' && ckSky && ckSky.located) drawSky();
+  else drawMap();
+}
+
+async function loadSky() {
+  try {
+    const r = await fetch('/api/clock/sky');
+    if (!r.ok) throw new Error(r.status);
+    ckSky = await r.json();
+    ckSkyAt = Date.now();
+  } catch (e) {
+    console.warn('station clock: /api/clock/sky did not answer: ' + e);
+  }
+  if (ckScreen === 'sky') drawScreen();
+}
+
+function ckShow(name) {
+  ckScreen = name; ckScreenSince = Date.now();
+  if (name === 'sky' && Date.now() - ckSkyAt > 60 * 1000) loadSky();
+  drawScreen();
+}
+window.ckShow = ckShow;
+
+function turnScreens() {
+  const list = ckScreens();
+  if (!list.includes(ckScreen)) { ckShow('map'); return; }
+  const hold = (ckScreen === 'map' ? MAP_HOLD_S : SCREEN_HOLD_S) * 1000;
+  if (list.length < 2 || Date.now() - ckScreenSince < hold) return;
+  ckShow(list[(list.indexOf(ckScreen) + 1) % list.length]);
+}
+
+/* Lines of words beside a picture on the canvas: a title, then the rest. */
+function canvasWords(ctx, x, y, width, lines, size) {
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  let at = y;
+  lines.forEach(line => {
+    if (!line) { at += size * 0.6; return; }
+    // A plain string is a line of text. (Not line.big on it: strings carry
+    // the old HTML methods big() and small(), so that is always "true".)
+    const o = typeof line === 'string' ? {text: line} : line;
+    const big = !!o.big, small = !!o.small, text = o.text;
+    ctx.font = (big ? '600 ' + Math.round(size * 1.5) : '400 ' + Math.round(small ? size * 0.8 : size)) + 'px sans-serif';
+    ctx.fillStyle = o.color || (big ? '#f3f6ff' : small ? 'rgba(200,210,225,.7)' : 'rgba(225,232,242,.92)');
+    // Wrap at the column's width, a word at a time.
+    let row = '';
+    String(text).split(' ').forEach(word => {
+      const tryRow = row ? row + ' ' + word : word;
+      if (ctx.measureText(tryRow).width > width && row) {
+        ctx.fillText(row, x, at); at += (big ? size * 1.6 : size * 1.3); row = word;
+      } else row = tryRow;
+    });
+    if (row) { ctx.fillText(row, x, at); at += (big ? size * 1.7 : size * 1.35); }
+  });
+}
+
+const dayWords = iso => {
+  const d = iso ? new Date(iso) : null;
+  return d && !isNaN(d) ? d.toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'}) + ', ' + localTime(d) : '';
+};
+const compass = az => ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'][Math.round(az / 22.5) % 16];
+
+/* The moon as it looks from here: lit on the side the sun is, by as much as
+   it is, and tilted as the sky tilts it (nightsky.moon_view's limb angle,
+   counterclockwise from straight up, as somebody facing the moon sees it).
+   The dark part is drawn faintly, as earthshine shows it. */
+function drawMoon() {
+  const {ctx, w, h, canvas} = ckCanvas();
+  const m = ckClock.moon_view, sun = ckClock.moon || {};
+  canvas.setAttribute('aria-label', 'The moon as it looks from here, ' + Math.round(m.lit * 100) + ' percent lit');
+  ctx.fillStyle = '#05080c'; ctx.fillRect(0, 0, w, h);
+  const R = h * 0.36, cx = h * 0.5 + w * 0.04, cy = h * 0.5;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.beginPath(); ctx.arc(0, 0, R, 0, 2 * Math.PI);
+  ctx.fillStyle = '#1a2230'; ctx.fill();
+  ctx.rotate(-Math.PI / 2 - m.limb_angle * D2R);
+  // In this frame the bright limb is toward +x. The terminator is half an
+  // ellipse whose width follows the lit fraction: on the lit side for a
+  // crescent, past the middle for a gibbous moon.
+  const k = Math.max(0, Math.min(1, m.lit)), rx = R * Math.abs(2 * k - 1);
+  const glow = ctx.createRadialGradient(-R * 0.3, -R * 0.3, R * 0.1, 0, 0, R);
+  glow.addColorStop(0, '#fbfbf4'); glow.addColorStop(1, '#cfcfc4');
+  ctx.beginPath();
+  ctx.arc(0, 0, R, -Math.PI / 2, Math.PI / 2, false);
+  if (k >= 0.5) ctx.ellipse(0, 0, rx, R, 0, Math.PI / 2, 3 * Math.PI / 2, false);
+  else ctx.ellipse(0, 0, rx, R, 0, Math.PI / 2, -Math.PI / 2, true);
+  ctx.closePath();
+  ctx.fillStyle = glow; ctx.fill();
+  ctx.restore();
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI);
+  ctx.strokeStyle = 'rgba(220,228,240,.25)'; ctx.lineWidth = 1; ctx.stroke();
+
+  const size = Math.max(11, h / 24);
+  const where = m.alt > 0
+    ? 'Up now, ' + Math.round(m.alt) + '° high, ' + compass(m.az) + ' (' + Math.round(m.az) + '°)'
+    : 'Below the horizon now';
+  const name = m.name.charAt(0).toUpperCase() + m.name.slice(1);
+  const lines = [
+    {text: 'The moon', big: true},
+    name + ', ' + Math.round(m.lit * 100) + '% lit',
+    (m.waxing ? 'Waxing' : 'Waning') + (m.age_days != null ? ', ' + m.age_days.toFixed(1) + ' days since new' : ''),
+    where,
+    [sun.rise ? 'Rises ' + at(sun.rise) : '', sun.set ? 'sets ' + at(sun.set) : ''].filter(Boolean).join(' · '),
+    '',
+    'Full moon ' + dayWords(m.next_full),
+    'New moon ' + dayWords(m.next_new),
+    (m.distance != null ? m.distance.toLocaleString('en-US') + ' ' + CK.unit + ' away' : ''),
+    '',
+    {text: 'Seen from here and tilted as the sky tilts it; the dark side drawn faintly, as earthshine shows it.', small: true},
+  ];
+  const x0 = cx + R + w * 0.06;
+  canvasWords(ctx, x0, h * 0.1, w - x0 - w * 0.03, lines, size);
+}
+
+/* The sky over the QTH now, as a star finder draws it: the horizon is the
+   circle, straight up its middle, north at the top and east on the left -
+   the sky seen lying on your back with your head to the north. The
+   navigational stars are named, the three best placed for a fix ringed,
+   and the pointers to the pole drawn in. */
+function drawSky() {
+  const {ctx, w, h, canvas} = ckCanvas();
+  const s = ckSky;
+  canvas.setAttribute('aria-label', 'The sky over the QTH now, with the navigational stars');
+  ctx.fillStyle = s.dark === 'day' ? '#0b1626' : s.dark === 'dusk' ? '#081220' : '#03060b';
+  ctx.fillRect(0, 0, w, h);
+  const R = h * 0.45, cx = h * 0.5 + w * 0.02, cy = h * 0.5;
+  const P = (alt, az) => {
+    const r = R * (90 - alt) / 90;
+    return [cx - r * Math.sin(az * D2R), cy - r * Math.cos(az * D2R)];
+  };
+  ctx.beginPath(); ctx.arc(cx, cy, R, 0, 2 * Math.PI);
+  ctx.fillStyle = s.dark === 'night' ? '#050a14' : '#0a1424'; ctx.fill();
+  ctx.strokeStyle = 'rgba(200,215,235,.55)'; ctx.lineWidth = 1.2; ctx.stroke();
+  ctx.setLineDash([2, 4]); ctx.strokeStyle = 'rgba(200,215,235,.18)';
+  [30, 60].forEach(a => { ctx.beginPath(); ctx.arc(cx, cy, R * (90 - a) / 90, 0, 2 * Math.PI); ctx.stroke(); });
+  ctx.setLineDash([]);
+  const size = Math.max(10, h / 30);
+  ctx.font = 'bold ' + size + 'px sans-serif'; ctx.fillStyle = 'rgba(220,230,245,.85)';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(([t, az]) => {
+    const [x, y] = P(-6, az); ctx.fillText(t, x, y);
+  });
+  const faint = s.dark === 'day' ? 0.35 : s.dark === 'dusk' ? 0.6 : 1;
+  const dot = (x, y, mag, color) => {
+    const r = Math.max(0.6, (4.8 - mag) * R / 330);
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fillStyle = color; ctx.fill();
+    return r;
+  };
+  s.field.forEach(([alt, az, mag]) => { const [x, y] = P(alt, az); dot(x, y, mag, 'rgba(205,215,232,' + (0.75 * faint) + ')'); });
+  // The pointers: Merak through Dubhe to Polaris, and the long arm of the
+  // Southern Cross toward the south pole of the sky.
+  const g = s.guides || {}, byName = {};
+  s.stars.forEach(st => { byName[st.name] = st; });
+  ctx.setLineDash([4, 5]); ctx.strokeStyle = 'rgba(255,214,107,.45)'; ctx.lineWidth = 1;
+  const guide = (a, b, stretch) => {
+    if (!a || !b || a.alt < 0 || b.alt < 0) return;
+    const [x1, y1] = P(a.alt, a.az), [x2, y2] = P(b.alt, b.az);
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + (x2 - x1) * stretch, y1 + (y2 - y1) * stretch); ctx.stroke();
+  };
+  if (g.Merak && byName.Dubhe && byName.Polaris && byName.Polaris.alt > 0) {
+    guide(g.Merak, byName.Dubhe, 1);
+    guide(byName.Dubhe, byName.Polaris, 1);
+  }
+  guide(byName.Gacrux, byName.Acrux, 4.5);
+  ctx.setLineDash([]);
+  const pole = s.lat >= 0 ? {alt: s.lat, az: 0} : {alt: -s.lat, az: 180};
+  if (pole.alt > 0) {
+    const [x, y] = P(pole.alt, pole.az);
+    ctx.strokeStyle = 'rgba(255,214,107,.8)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke();
+  }
+  const fix = new Set(s.fix || []);
+  ctx.font = Math.round(size * 0.82) + 'px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  s.stars.filter(st => st.alt > 0).forEach(st => {
+    const [x, y] = P(st.alt, st.az);
+    const r = dot(x, y, st.mag, 'rgba(250,250,255,' + faint + ')');
+    if (fix.has(st.name)) {
+      ctx.beginPath(); ctx.arc(x, y, r + 4, 0, 2 * Math.PI);
+      ctx.strokeStyle = 'rgba(255,190,80,.95)'; ctx.lineWidth = 1.5; ctx.stroke();
+    }
+    if (st.mag <= 1.6 || fix.has(st.name) || st.name === 'Polaris') {
+      ctx.fillStyle = fix.has(st.name) ? 'rgba(255,205,120,.95)' : 'rgba(200,215,235,' + (0.85 * faint) + ')';
+      ctx.fillText(st.name, x + r + 3, y);
+    }
+  });
+  s.planets.filter(pl => pl.alt > 0).forEach(pl => {
+    const [x, y] = P(pl.alt, pl.az);
+    ctx.beginPath(); ctx.arc(x, y, Math.max(2.5, R / 90), 0, 2 * Math.PI);
+    ctx.fillStyle = '#ffd98a'; ctx.fill();
+    ctx.fillStyle = 'rgba(255,217,138,.95)'; ctx.fillText(pl.name, x + 6, y);
+  });
+  if (s.moon && s.moon.alt > 0) {
+    const [x, y] = P(s.moon.alt, s.moon.az);
+    ctx.beginPath(); ctx.arc(x, y, Math.max(5, R / 40), 0, 2 * Math.PI);
+    ctx.fillStyle = 'rgba(240,240,230,.9)'; ctx.fill();
+    ctx.fillStyle = 'rgba(240,240,230,.9)'; ctx.fillText('Moon', x + R / 30, y);
+  }
+
+  // Beside it, in words: the stars for a fix now, the windows to take them,
+  // and Polaris's height, which is the latitude near enough.
+  const lines = [{text: 'The sky over ' + (ckClock && ckClock.qth ? ckClock.qth : 'the QTH'), big: true}];
+  lines.push({text: s.dark === 'day' ? 'The sun is up: this is the sky behind it.'
+                   : s.dark === 'dusk' ? 'The sun is just down; the brightest stars first.'
+                   : s.dark === 'twilight' ? 'Twilight: the stars are out and the horizon is still a line - the time for star sights.'
+                   : 'Night.', small: true});
+  if (s.fix && s.fix.length) {
+    lines.push('', {text: 'For a fix now, well spread round the horizon:', small: true});
+    s.fix.forEach(name => {
+      const st = byName[name];
+      lines.push(name + ': ' + Math.round(st.alt) + '° up, ' + compass(st.az) + ' (' + Math.round(st.az) + '°)');
+    });
+  }
+  const tw = s.twilight || {};
+  const ev = tw.evening || {}, mo = tw.morning || {};
+  if (ev.civil && ev.nautical) lines.push('', 'Star sights, evening: ' + at(ev.civil) + ' to ' + at(ev.nautical));
+  if (mo.nautical && mo.civil) lines.push('Star sights, morning: ' + at(mo.nautical) + ' to ' + at(mo.civil));
+  const pol = byName.Polaris;
+  if (pol && pol.alt > 0) lines.push('', 'Polaris: ' + pol.alt.toFixed(1) + '° up - your latitude, within a degree');
+  else if (s.lat < 0 && byName.Acrux && byName.Acrux.alt > 0) lines.push('', 'The Southern Cross’s long arm points to the south pole of the sky.');
+  const up = s.planets.filter(pl => pl.alt > 0).map(pl => pl.name);
+  if (up.length) lines.push('Planets up: ' + up.join(', '));
+  lines.push('', {text: 'North at the top, east on the left, as the sky looks lying on your back. Stars to magnitude 4.5; the navigational stars named.', small: true});
+  const x0 = cx + R + w * 0.05;
+  canvasWords(ctx, x0, h * 0.05, w - x0 - w * 0.02, lines, Math.max(10, h / 28));
+}
 
 /* ---------- the panels ---------- */
 
@@ -492,7 +775,7 @@ function fit() {
   window.ckFitted = all.filter(p => !p.hidden).map(p => p.id);
 }
 
-function layout() { drawMap(); fit(); }
+function layout() { drawScreen(); fit(); }
 
 /* ---------- asking the server ---------- */
 
@@ -526,16 +809,17 @@ async function loadBands() {
   fit();
 }
 
-fetch('/static/maps/coast.json').then(r => r.json()).then(c => { ckCoast = c; drawMap(); }).catch(() => {});
-fetch('/static/maps/land.json').then(r => r.json()).then(l => { ckLand = l; if (!ckRelief) drawMap(); }).catch(() => {});
+fetch('/static/maps/coast.json').then(r => r.json()).then(c => { ckCoast = c; drawScreen(); }).catch(() => {});
+fetch('/static/maps/land.json').then(r => r.json()).then(l => { ckLand = l; if (!ckRelief) drawScreen(); }).catch(() => {});
 {
   const img = new Image();
-  img.onload = () => { ckRelief = img; drawMap(); };
+  img.onload = () => { ckRelief = img; drawScreen(); };
   img.src = '/static/maps/relief.jpg';
 }
 
 tick();
 setInterval(tick, 1000);
+setInterval(turnScreens, 1000);
 loadClock();
 loadBands();
 setInterval(loadClock, 60 * 1000);

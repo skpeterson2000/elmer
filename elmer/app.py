@@ -39,7 +39,7 @@ from . import (
     fieldreport, forecastlog, game, gating, geo, geocode, golf,
     golfmap, gps, groundwave, hall, host, ionosonde,
     landmarks, ledger, library, logbook, logs, mail, manuals, monitoring, nanovna,
-    netcontrol, netwatch, op25, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
+    netcontrol, netwatch, nightsky, op25, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
     paths, personal, phonegps, places, pota, prints, programs, provenance,
     palette, peeking, propagation, qr, ranks, reachout, references, regional,
     repeaters, rfexposure, rfpdf, runladder, show, smith, spotlog,
@@ -1166,6 +1166,7 @@ def clock_page():
                            local_first=bool(settings.get("clock_local_first")),
                            night=bool(settings.get("clock_night")),
                            eme=bool(settings.get("clock_eme")),
+                           cycle=settings.get("clock_cycle", True) is not False,
                            license_class=held, permitted=shackclock.permitted(held),
                            callsign=(profile.get("callsign") or "").strip().upper(),
                            d_layer_dip=round(propagation.D_LAYER_DIP, 3),
@@ -1226,6 +1227,15 @@ def api_clock():
         "geomag", "noise", "verdict", "fetched", "updated", "stale", "age_minutes", "muf",
         "refreshing", "failing_since", "tried", "try_error",
         "muf_source", "regime")}
+    # The aurora's edge for the Kp in hand, NOAA's rule of thumb, for the map.
+    out["aurora"] = nightsky.aurora(snap.get("k_index")) if snap.get("ok") else None
+    if out["located"]:
+        try:
+            out["moon_view"] = nightsky.moon_view(lat, lon, now)
+            out["moon_view"]["distance"] = round(units.from_km(out["moon_view"]["distance_km"],
+                                                               profile["settings"].get("units")))
+        except Exception:                          # never at the clock's expense
+            log.exception("station clock: the moon as it looks")
     live = spotlog.live()
     settings = profile["settings"]
     rated = shackclock.spots_from_here(live.get("spots"), lat, lon, snap, limit=12)
@@ -1242,6 +1252,21 @@ def api_clock():
                                                                         settings.get("units")))
         except Exception:                          # never at the clock's expense
             log.exception("station clock: the moon for EME")
+    return jsonify(out)
+
+
+@app.route("/api/clock/sky")
+def api_clock_sky():
+    """The night sky over the QTH now, for the station clock's sky screen:
+    the navigational stars, the planets and the moon, where each is, the
+    three best placed for a fix, and the star-sight twilight. Worked out
+    here from a clock and a place; nothing is fetched."""
+    connection = conn()
+    place = qth_for(connection, db.get_profile(connection)) or {}
+    if place.get("lat") is None:
+        return jsonify({"located": False})
+    out = nightsky.sky(float(place["lat"]), float(place["lon"]))
+    out["located"] = True
     return jsonify(out)
 
 
@@ -10270,6 +10295,10 @@ def api_settings():
         # The station clock in shades of red only, to keep the eyes' dark
         # adaptation in a shack at night.
         settings["clock_night"] = bool(body["clock_night"])
+    if "clock_cycle" in body:
+        # The map's place on the station clock shared with the moon and the
+        # night sky in turn. On unless switched off.
+        settings["clock_cycle"] = bool(body["clock_cycle"])
     if "clock_eme" in body:
         # The moon for moonbounce on the station clock: its footprint on the
         # map and a panel of its own. Off unless asked; few operators bounce.

@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-11-30
 
+- The station clock's map gives way in turn to the moon as it looks from here and to the night sky over the QTH, with the navigational stars, the planets, three stars placed for a fix and the star-sight times, and the map carries the aurora's edge for the K index by NOAA's rule of thumb.
 - TowerWitch follows the QTH typed into ELMER when its own receiver has no fix, ELMER no longer reads TowerWitch's Minneapolis default or its built-in Brainerd repeater list as real, and where ELMER has no repeaters for a place it says to import a RepeaterBook export instead of promising TowerWitch will look them up.
 - The station clock names the station at its top right, the callsign over the QTH and grid, the way a station ID reads, so a screen left up says whose station it is from across the room.
 - A test page that breaks while it is still loading, before the test's own script has run, is loaded again on a fresh browser rather than failing the test, and the runner's own test no longer borrows a port block a real script is using.

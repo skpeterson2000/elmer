@@ -3282,6 +3282,38 @@ grid, and anything that is not one is refused rather than guessed at. The
 panel is ranked third, under the sky: an operator who switched it on wants
 it before the sun and the parks.
 
+**The moon and the night sky take the map's place in turn** (`clock_cycle`,
+on as it comes): a minute of the map, twenty seconds of each, then the map
+again, and only with a QTH, because both are the view from somewhere. They
+share the map's canvas at the map's size, so the clocks and the panels never
+move as the screens turn, and night vision reddens them with everything
+else. `nightsky.py` does the arithmetic and nothing is fetched for either.
+The moon is `celestial.moon_position` with Meeus's bright-limb angle (48.5)
+turned by the parallactic angle, so it lies in the picture as it lies in the
+sky; its next full and new moon are found by bisecting the elongation, and
+the test holds them to the Naval Observatory's times. The sky is the Yale
+Bright Star Catalogue to magnitude 4.5, bundled as `data/sky/stars.json` by
+`tools/skystars.py` (fetched once by whoever builds it, never by a unit),
+carried to the date by proper motion and precession; the planets are JPL's
+approximate elements for 1800-2050, held by the test to Horizons within a
+few arcminutes. Nutation and aberration are left out: it is a chart to
+find a star by. The three stars ringed for a fix are the trio between 15
+and 70 degrees up whose smallest gap in bearing is widest, brightest on a
+tie, which is the choice a navigator makes with a star finder. The chart
+is north up and east left, as the sky is seen lying on your back.
+
+**The aurora's edge** is drawn on the map for the K index in hand, by NOAA
+SWPC's rule of thumb ("Tips on viewing the aurora"): the oval's equatorward
+edge near 66 degrees of geomagnetic latitude at Kp 0, two degrees toward
+the equator for each step, measured from the IGRF-14 dipole pole for 2025
+(80.79 N, 72.76 W, geocentric). Only the edge is drawn. The same page says
+a bright aurora can be seen from as much as 1000 km further, and a second
+line drawn at that distance for every Kp put "aurora on the horizon" over
+northern Minnesota at Kp 0.7 - the best night presented as every night.
+NOAA's measured OVATION forecast would replace the rule when a unit is
+allowed to fetch it; that is in docs/plans/clock-screens.md with the other
+fetched screens.
+
 **The map** is the relief the reach map uses, with the night laid over it
 from a 360 by 180 grid of sun altitudes scaled up - a 4K screen does not
 need four million suns, and once a minute a Pi can afford this one. The

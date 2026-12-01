@@ -171,6 +171,16 @@ FIGURES = [
     {"name": "clock-night", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0,
      "seed": "clock-night", "setup": CLOCK_READY,
      "why": "Night vision: the whole clock in shades of red."},
+    # The screens that take the map's place in turn, each forced on and
+    # photographed in the map's own place.
+    {"name": "clock-moon", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
+     "seed": "clock", "setup": CLOCK_READY + "; ckShow('moon'); await new Promise(r => setTimeout(r, 800))",
+     "why": "The moon as it looks from here, with its phase, rise and set, and the next full and new moon."},
+    {"name": "clock-sky", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
+     "seed": "clock", "setup": CLOCK_READY + "; ckShow('sky');"
+     " for (let i = 0; i < 40 && !document.getElementById('ck-canvas').getAttribute('aria-label').startsWith('The sky');"
+     " i++) await new Promise(r => setTimeout(r, 250)); await new Promise(r => setTimeout(r, 500))",
+     "why": "The night sky over the QTH: the navigational stars, the planets, three for a fix and the star-sight times."},
     {"name": "clock-stale", "chapter": "clock", "url": "/clock", "region": ["#ck-head", "#ck-map"], "settle": 6.0,
      "seed": "clock-stale", "setup": CLOCK_READY,
      "why": "The strip that says the readings have stopped, and since when."},
