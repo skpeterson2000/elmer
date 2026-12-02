@@ -3303,7 +3303,10 @@ is as bright at its limb as in its middle, which is why a full moon looks
 flat. Its next full and new moon are found by bisecting the elongation,
 held to the Naval Observatory's times. The moon has its turn only when
 there is a moon to see or work (`shackclock.moon_screen`): up, rising
-within the hour, or a sked window open or opening within the hour. The sky is the Yale
+within the hour, or a sked window open or opening within the hour. The sky
+has its turn only once the sun is down at the QTH (`ckScreens`, the clock's
+own sun altitude): it took its turn at noon, with bearings to stars nobody
+could see, and a chart of the sky behind the sun is no use either. The sky is the Yale
 Bright Star Catalogue to magnitude 4.5, bundled as `data/sky/stars.json` by
 `tools/skystars.py` (fetched once by whoever builds it, never by a unit),
 carried to the date by proper motion and precession; the planets are JPL's
@@ -3311,8 +3314,12 @@ approximate elements for 1800-2050, held by the test to Horizons within a
 few arcminutes. Nutation and aberration are left out: it is a chart to
 find a star by. The three stars ringed for a fix are the trio between 15
 and 70 degrees up whose smallest gap in bearing is widest, brightest on a
-tie, which is the choice a navigator makes with a star finder. The chart
-is north up and east left, as the sky is seen lying on your back.
+tie, which is the choice a navigator makes with a star finder. None is
+offered until the sun is six degrees down, the end of civil twilight, and
+nor is Polaris's height: at dusk only the brightest stars and the planets
+show, so the screen gives the chart, the planets and the star-sight times,
+and says when the fix stars come. Nothing that cannot be used is shown. The
+chart is north up and east left, as the sky is seen lying on your back.
 
 **Pictures from outside** (`clock_fetch`, off as it comes) are the clock's
 screens that need the internet. The switch lists each source before it is

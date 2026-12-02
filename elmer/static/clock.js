@@ -253,8 +253,9 @@ window.ckFootprint = ckFootprint;
 
 /* The map holds its place for a minute, then the moon and the night sky
    have it for twenty seconds each - worked out on the unit, nothing fetched.
-   Only with a QTH: both are the view from somewhere. The setting turns it
-   off, and the map stays. */
+   Only with a QTH: both are the view from somewhere. The night sky only once
+   the sun is down: a chart of stars the sun hides is no use to anybody. The
+   setting turns it off, and the map stays. */
 const MAP_HOLD_S = 60, SCREEN_HOLD_S = 20;
 let ckScreen = 'map', ckScreenSince = Date.now(), ckSky = null, ckSkyAt = 0;
 let ckMoonImg = null, ckMoonKey = '';
@@ -283,7 +284,8 @@ function ckScreens() {
     // The moon only when there is one to look at or work: up, rising
     // within the hour, or a sked window open or opening (moon_screen).
     if (ckClock.moon_view && ckClock.moon_view.show) list.push('moon');
-    list.push('sky');
+    // The stars only once the sun is down, at the QTH.
+    if (ckClock.sun && ckClock.sun.altitude < 0) list.push('sky');
   }
   return list;
 }
@@ -536,7 +538,7 @@ function drawSky() {
   const {ctx, w, h, canvas} = ckCanvas();
   const s = ckSky;
   canvas.setAttribute('aria-label', 'The sky over the QTH now, with the navigational stars');
-  ctx.fillStyle = s.dark === 'day' ? '#0b1626' : s.dark === 'dusk' ? '#081220' : '#03060b';
+  ctx.fillStyle = s.dark === 'dusk' ? '#081220' : '#03060b';
   ctx.fillRect(0, 0, w, h);
   const R = h * 0.45, cx = h * 0.5 + w * 0.02, cy = h * 0.5;
   const P = (alt, az) => {
@@ -555,7 +557,7 @@ function drawSky() {
   [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(([t, az]) => {
     const [x, y] = P(-6, az); ctx.fillText(t, x, y);
   });
-  const faint = s.dark === 'day' ? 0.35 : s.dark === 'dusk' ? 0.6 : 1;
+  const faint = s.dark === 'dusk' ? 0.6 : 1;
   const dot = (x, y, mag, color) => {
     const r = Math.max(0.6, (4.8 - mag) * R / 330);
     ctx.beginPath(); ctx.arc(x, y, r, 0, 2 * Math.PI); ctx.fillStyle = color; ctx.fill();
@@ -612,26 +614,34 @@ function drawSky() {
   }
 
   // Beside it, in words: the stars for a fix now, the windows to take them,
-  // and Polaris's height, which is the latitude near enough.
+  // and Polaris's height, which is the latitude near enough. It is shown only
+  // once the sun is down (ckScreens); at dusk the stars for a fix and Polaris
+  // wait for the sun to be six degrees down, when they can be seen.
   const lines = [{text: 'The sky over ' + (ckClock && ckClock.qth ? ckClock.qth : 'the QTH'), big: true}];
-  lines.push({text: s.dark === 'day' ? 'The sun is up: this is the sky behind it.'
-                   : s.dark === 'dusk' ? 'The sun is just down; the brightest stars first.'
+  lines.push({text: s.dark === 'dusk' ? 'The sun is just down; the brightest stars first.'
                    : s.dark === 'twilight' ? 'Twilight: the stars are out and the horizon is still a line - the time for star sights.'
                    : 'Night.', small: true});
+  const tw = s.twilight || {};
+  const ev = tw.evening || {}, mo = tw.morning || {};
   if (s.fix && s.fix.length) {
     lines.push('', {text: 'For a fix now, well spread round the horizon:', small: true});
     s.fix.forEach(name => {
       const st = byName[name];
       lines.push(name + ': ' + Math.round(st.alt) + '° up, ' + compass(st.az) + ' (' + Math.round(st.az) + '°)');
     });
+  } else if (s.dark === 'dusk') {
+    // No bearings to stars the sun hides: the server offers none until it
+    // is six degrees down (nightsky.CIVIL).
+    const from = ev.civil && new Date(ev.civil) > new Date() ? ', at ' + at(ev.civil) : '';
+    lines.push('', {text: 'Stars for a fix are named once the sun is six degrees down' + from + '.', small: true});
   }
-  const tw = s.twilight || {};
-  const ev = tw.evening || {}, mo = tw.morning || {};
   if (ev.civil && ev.nautical) lines.push('', 'Star sights, evening: ' + at(ev.civil) + ' to ' + at(ev.nautical));
   if (mo.nautical && mo.civil) lines.push('Star sights, morning: ' + at(mo.nautical) + ' to ' + at(mo.civil));
   const pol = byName.Polaris;
-  if (pol && pol.alt > 0) lines.push('', 'Polaris: ' + pol.alt.toFixed(1) + '° up - your latitude, within a degree');
-  else if (s.lat < 0 && byName.Acrux && byName.Acrux.alt > 0) lines.push('', 'The Southern Cross’s long arm points to the south pole of the sky.');
+  if (s.dark !== 'dusk') {
+    if (pol && pol.alt > 0) lines.push('', 'Polaris: ' + pol.alt.toFixed(1) + '° up - your latitude, within a degree');
+    else if (s.lat < 0 && byName.Acrux && byName.Acrux.alt > 0) lines.push('', 'The Southern Cross’s long arm points to the south pole of the sky.');
+  }
   const up = s.planets.filter(pl => pl.alt > 0).map(pl => pl.name);
   if (up.length) lines.push('Planets up: ' + up.join(', '));
   lines.push('', {text: 'North at the top, east on the left, as the sky looks lying on your back. Stars to magnitude 4.5; the navigational stars named.', small: true});

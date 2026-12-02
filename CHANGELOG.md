@@ -5,6 +5,10 @@ which in this repository is written as a sentence about what changed for
 the person using it. `git log` has the rest. The build a unit runs is the
 short commit id on its dashboard and in every problem report.
 
+## 2026-12-01
+
+- The station clock's night sky takes its turn only after sunset, and names stars for a fix, with their bearings, and Polaris's height only once the sun is six degrees down and the stars can be seen; just after sunset it gives the chart, the planets and the star-sight times, and says when the fix stars will come.
+
 ## 2026-11-30
 
 - A seeded round of golf feels the same wind every time it is played on Python 3.11, as Raspberry Pi OS runs it, so the golf tests no longer pass or fail by the run.

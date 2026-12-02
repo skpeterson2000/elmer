@@ -1303,7 +1303,8 @@ def api_clock_moon_png():
 def api_clock_sky():
     """The night sky over the QTH now, for the station clock's sky screen:
     the navigational stars, the planets and the moon, where each is, the
-    three best placed for a fix, and the star-sight twilight. Worked out
+    three best placed for a fix once the stars are out, and the star-sight
+    twilight. Worked out
     here from a clock and a place; nothing is fetched."""
     connection = conn()
     place = qth_for(connection, db.get_profile(connection)) or {}

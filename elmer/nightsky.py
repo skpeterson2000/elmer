@@ -23,7 +23,9 @@ does not show.
 **Which stars for a fix.** Three well up and well spread round the horizon,
 because circles of position that cross at wide angles fix a place and
 circles that cross at shallow ones smear it along their line. The choice is
-the one a navigator makes with a star finder.
+the one a navigator makes with a star finder. None is offered until the sun
+is six degrees down, the end of civil twilight, when the stars are out: a
+bearing to a star nobody can see is no help to anybody.
 
 **The aurora.** NOAA SWPC's rule of thumb (spaceweather.gov, "Tips on
 viewing the aurora"): the oval's equatorward edge sits near 66 degrees of
@@ -241,7 +243,8 @@ def sky(lat, lon, when=None):
         "stars": [s for s in stars if s["alt"] > -1.0],
         "field": dots, "guides": guides, "planets": planets,
         "moon": {"alt": round(malt, 2), "az": round(maz, 2), "lit": celestial.moon_phase(when)["lit"]},
-        "fix": choose_fix(stars),
+        # Only once the stars are out: in the day and at dusk, none.
+        "fix": choose_fix(stars) if sun_alt < CIVIL else [],
         "twilight": twilight(lat, lon, when),
         "source": catalogue()["source"],
     }

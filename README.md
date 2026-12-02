@@ -251,8 +251,8 @@ beacons - fits whatever screen it is on, with UTC or local time as the
 large clock, in shades of red to protect night vision, and with the moon's
 footprint and a sked partner's window for EME; the aurora's edge for the K index
 is on its map, and the map gives way in turn to the moon as it looks from
-here and to the night sky over the QTH, with the navigational stars, the
-planets and three stars placed for a fix, and - with its pictures from
+here and, after sunset, to the night sky over the QTH, with the navigational stars, the
+planets and, once the stars are out, three placed for a fix, and - with its pictures from
 outside switched on - to NOAA's map of HF absorption when the sun is
 swallowing a band; it comes up over an idle kiosk after ten quiet minutes, never
 over an exam, a net or CW, and the clocks in the top bar open it on any

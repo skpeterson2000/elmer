@@ -26,6 +26,8 @@ What is being proved, and why:
   rises tomorrow.
 - The three stars offered for a fix are well up and spread round the
   horizon, never bunched where their circles would cross at a shallow angle.
+  None is offered in the day or at dusk, until the sun is six degrees down:
+  bearings to stars the sun hides are no help to anybody.
 - The aurora's edge is NOAA's rule: every point of the ring 90 - (66 - 2 Kp)
   degrees of arc from the geomagnetic pole, both hemispheres; a Kp that is
   not a number draws nothing.
@@ -36,6 +38,8 @@ What is being proved, and why:
 - In a real browser, the map's place turns to the moon and the sky and
   back, each drawn and named; with the setting off it stays the map; and
   nothing is asked of anywhere but the unit.
+- The sky takes its turn only once the sun is down: with the sun up it is
+  left out of the turn, and a sky showing at sunrise gives way to the map.
 
 Nothing here touches the network.
 """
@@ -179,7 +183,7 @@ def arithmetic():
     check("a sked window six hours off: not yet", shackclock.moon_screen({"up": False}, win, now), None)
 
     print("\n-- three stars for a fix, spread round the horizon --")
-    for hour in (3, 9, 15):
+    for hour in (3, 9, 12):
         s = nightsky.sky(46.6, -94.3, datetime(2026, 12, 1, hour, tzinfo=timezone.utc))
         trio = [x for x in s["stars"] if x["name"] in s["fix"]]
         check(f"{hour:02d}Z: three named", len(trio), 3)
@@ -188,6 +192,12 @@ def arithmetic():
         az = sorted(x["az"] for x in trio)
         gaps = [az[1] - az[0], az[2] - az[1], 360 - az[2] + az[0]]
         check(f"{hour:02d}Z: no two within 60 degrees of bearing", min(min(g, 360 - g) for g in gaps) >= 60, True)
+    # 15Z is nine in the morning there, 18Z noon, 22:45Z a quarter hour
+    # after sunset and 23Z the sun five degrees down, the stars not yet out.
+    for hour, minute in ((15, 0), (18, 0), (22, 45), (23, 0)):
+        s = nightsky.sky(46.6, -94.3, datetime(2026, 12, 1, hour, minute, tzinfo=timezone.utc))
+        check(f"{hour:02d}{minute:02d}Z, the sun {s['sun_alt']} degrees: {s['dark']}, no stars offered for a fix",
+              (s["dark"] in ("day", "dusk"), s["fix"]), (True, []))
 
     print("\n-- the aurora's edge is NOAA's rule --")
     for kp in (0, 3, 9):
@@ -210,7 +220,7 @@ def arithmetic():
 
 
 def routes():
-    from elmer import app as appmod, propagation
+    from elmer import app as appmod, nightsky, propagation
     print("\n-- the routes --")
     propagation.snapshot = lambda *a, **k: dict(SNAP)
     client = appmod.app.test_client()
@@ -228,7 +238,10 @@ def routes():
     km = d["moon_view"]["distance_km"]
     check("  its distance in the operator's miles", d["moon_view"]["distance"], round(km / 1.609344))
     s = client.get("/api/clock/sky").get_json()
-    check("with a QTH, the sky answers", (s.get("located"), len(s.get("fix", []))), (True, 3))
+    # Three for a fix at night, none while the sun hides them - whichever
+    # this run is.
+    check("with a QTH, the sky answers", (s.get("located"), len(s.get("fix", []))),
+          (True, 3 if s.get("sun_alt", 0) < nightsky.CIVIL else 0))
     page = client.get("/clock").get_data(as_text=True)
     check("the cycle is on as it comes", '"cycle": true' in page, True)
     client.post("/api/settings", json={"clock_cycle": False})
@@ -255,6 +268,8 @@ new Promise(async resolve => {
   // The real moon may be down; this proves the turn, so it is declared up.
   // (moon_screen's own rule is held above, without a browser.)
   ckClock.moon_view.show = 'up';
+  // And the real sun may be up; the sky's turn is after sunset.
+  ckClock.sun.altitude = -20;
   const seen = {screens: ckScreens(), first: label()};
   // A minute on the map, then the moon; twenty seconds, then the sky.
   ckScreenSince = Date.now() - 61 * 1000; turnScreens();
@@ -266,6 +281,13 @@ new Promise(async resolve => {
   seen.sky = label();
   ckScreenSince = Date.now() - 21 * 1000; turnScreens();
   seen.back = label();
+  // The sun up: no sky in the turn, and one showing gives way to the map.
+  ckShow('sky');
+  await until(() => label().startsWith('The sky'), 8000);
+  ckClock.sun.altitude = 10;
+  seen.day = ckScreens();
+  ckScreenSince = Date.now() - 21 * 1000; turnScreens();
+  seen.sunrise = label();
   seen.away = performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin));
   resolve(JSON.stringify(seen));
 })
@@ -313,6 +335,8 @@ def in_a_browser():
         check("  its face from the unit's own picture", got.get("picture"), 480)
         check("  then the sky", (got.get("sky") or "").startswith("The sky"), True)
         check("  then the map again", (got.get("back") or "").startswith("The world"), True)
+        check("with the sun up, the sky has no turn", got.get("day"), ["map", "moon"])
+        check("  and a sky showing at sunrise gives way to the map", (got.get("sunrise") or "").startswith("The world"), True)
         check("  and nothing asked of anywhere but the unit", got.get("away"), [])
         post({"clock_cycle": False})
         got = json.loads(_browser.evaluate(base + "/clock", STAY, width=1280, height=720, settle=1.0,
