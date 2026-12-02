@@ -18,7 +18,9 @@ What is being proved, and why:
 - With the browser on this machine, whatever it is: its profile has files
   in it, seen from here, while it runs, and is gone when it is closed. On a
   snap that is the leak closed; on CI's Chrome and a Pi's chromium it is
-  how it always was.
+  how it always was. On Windows it caught the same leak another way: the
+  browser's children still hold the profile's files a moment after it
+  closes, and one try at removing it left it in %TEMP%.
 
 Nothing here touches the network.
 """

@@ -367,7 +367,16 @@ class _Browser:
                 self.proc.wait(timeout=5)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
-        shutil.rmtree(self.profile, ignore_errors=True)
+        # On Windows the browser's own children hold files in the profile
+        # for a moment after it has gone, and a file in use cannot be
+        # removed there, so one try left the profile in %TEMP% - which
+        # test_browser_profile caught on CI's Windows runner. Tried again
+        # for a few seconds, until it is gone.
+        for _ in range(40):
+            shutil.rmtree(self.profile, ignore_errors=True)
+            if not os.path.exists(self.profile):
+                break
+            time.sleep(0.25)
 
     def drive(self, url, out, w, h, js, settle, cookies, clip):
         # A context of its own for this call - cookies, storage and cache as

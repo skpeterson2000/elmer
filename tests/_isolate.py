@@ -117,6 +117,30 @@ def _hook(event, args):
 sys.addaudithook(_hook)
 
 
+def nothing_outside():
+    """Stop every one of the station clock's pictures from outside from
+    asking anybody, for a test that switches them on to test one of them:
+    each source it does not stub itself is simply not in hand, as with the
+    source not answering. Call it after importing elmer, then put back the
+    one under test. Every source in shackclock.FETCHED is here; one added
+    there and not here fails the check below, rather than a test asking
+    NOAA quietly - test_drap did, once the radar and the rest arrived, and
+    on CI's Windows runner the page waited on them past a minute."""
+    from elmer import clouds, drap, lightning, nwr, ovation, radar, shackclock, wxalerts
+
+    def not_in_a_test(*a, **k):
+        raise OSError("nothing is asked of anybody in a test")
+
+    fetchers = {"drap": (drap, "_fetch"), "ovation": (ovation, "_fetch"), "radar": (radar, "_get"),
+                "lightning": (lightning, "_get"), "clouds": (clouds, "_get"), "warnings": (wxalerts, "_fetch"),
+                "nwr": (nwr, "_fetch")}
+    missing = [f["key"] for f in shackclock.FETCHED if f["key"] not in fetchers]
+    if missing:
+        raise RuntimeError("_isolate.nothing_outside does not know how to stop: " + ", ".join(missing))
+    for module, name in fetchers.values():
+        setattr(module, name, not_in_a_test)
+
+
 @atexit.register
 def _guard():
     if _touched:

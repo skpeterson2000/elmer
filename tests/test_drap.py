@@ -161,7 +161,11 @@ def routes():
 
 SERVE = (
     "import sys; sys.path.insert(0, %r); sys.path.insert(0, %r)\n"
+    "import _isolate\n"
     "from elmer import app as appmod, drap, places, propagation, spotlog\n"
+    # The clock asks for every picture from outside once they are on: none
+    # but D-RAP is asked of anybody here.
+    "_isolate.nothing_outside()\n"
     "drap._fetch = lambda: open(%r).read()\n"
     "propagation.snapshot = lambda *a, **k: {'ok': True, 'k_index': 2, 'sfi': 150, 'xray': 'M5.0', 'fetched': None}\n"
     "spotlog.live = lambda now=None: {'as_of': None, 'stale': False, 'spots': []}\n"
