@@ -188,6 +188,8 @@
       if (fetchBox) body.clock_fetch = fetchBox.checked;
       const drapBox = document.getElementById('setup-clock-drap');
       if (drapBox) body.clock_drap = drapBox.checked;
+      const bandSpotsBox = document.getElementById('setup-clock-band-spots');
+      if (bandSpotsBox) body.clock_band_spots = bandSpotsBox.checked;
       const cycleBox = document.getElementById('setup-clock-cycle');
       if (cycleBox) body.clock_cycle = cycleBox.checked;
       const emeBox = document.getElementById('setup-clock-eme');

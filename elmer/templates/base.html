@@ -6,7 +6,7 @@
 <title>{% block title %}ELMER{% endblock %}</title>
 <link rel="stylesheet" href="{{ asset('elmer.css') }}">
 {# One color a band, everywhere - from palette.py, the only copy. #}
-<style>:root { {% for b in band_palette %}--{{ b.css }}: {{ b.color }}; --{{ b.css }}-rgb: {{ b.rgb }}; {% endfor %}--attention: {{ attention.color }}; --attention-rgb: {{ attention.rgb }}; }</style>
+<style>:root { {% for b in band_palette %}--{{ b.css }}: {{ b.color }}; --{{ b.css }}-rgb: {{ b.rgb }}; {% endfor %}--attention: {{ attention.color }}; --attention-rgb: {{ attention.rgb }}; --park: {{ park.color }}; --park-rgb: {{ park.rgb }}; }</style>
 {% if icon_file %}<link rel="icon" href="{{ url_for('static', filename=icon_file) }}?v={{ icon_v }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename=icon_file) }}?v={{ icon_v }}">
 {% else %}<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>📻</text></svg>">
@@ -303,6 +303,16 @@
       the map alike, with no white, green or blue in it, so it does not spoil the
       eyes&rsquo; dark adaptation in a shack at night. Brighter is better: the
       bands from Excellent down to Closed go from bright red to dark.</p>
+
+    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
+      <input type="checkbox" id="setup-clock-band-spots" {% if profile.settings.clock_band_spots %}checked{% endif %}>
+      Spots per band on the station clock
+    </label>
+    <p class="tiny muted">Beside each band, in small boxes: how many stations WSJT-X or
+      JTDX on this unit has decoded there in the last fifteen minutes, in the
+      band&rsquo;s own color, and how many POTA activators are on it, in green.
+      Nothing is fetched for it: WSJT-X is heard on the unit, and the parks are
+      the sample the unit takes anyway.</p>
 
     <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
       <input type="checkbox" id="setup-clock-cycle" {% if profile.settings.get('clock_cycle', True) %}checked{% endif %}>

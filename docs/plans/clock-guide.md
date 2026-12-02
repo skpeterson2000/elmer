@@ -79,7 +79,8 @@ page, and the gear says where they went.
    its own, which the reach map had already settled; the dedicated color
    is the POTA box's, in 4.
 4. **Spots per band**: the boxes, WSJT-X's count in the band's color and
-   POTA's in its own, behind their switch.
+   POTA's in its own, behind their switch. Built. The POTA box follows the
+   parks panel's switch, once 5 gives it one.
 5. **The Station clock page**: the topics, the pictures, the switches
    moved there from the gear, the links home, and a tap on a panel by the
    button opening its topic.
@@ -87,7 +88,8 @@ page, and the gear says where they went.
 Until 5, a new switch lives in the gear's station settings with the
 clock's others, and moves with them.
 
-## 3. Open
+## 3. Settled
 
-- The colors for the POTA box and the WSJT-X box's border, beside the band
-  palette: chosen from palette.py's families so neither reads as a band.
+- The colors: WSJT-X's box is filled in the band's own color; the POTA box
+  in `palette.PARK`, #3c9a3c, a forest green at least 32 CIELAB units from
+  every band, mode and class color, 5.3:1 on the dark panel.

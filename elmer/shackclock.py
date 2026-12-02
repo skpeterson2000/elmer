@@ -26,6 +26,7 @@ Band Plan's own outlook, the spots are `spotlog`'s sample, the log is
   far on this sky at a hundred watts - which is the reach map's own model
   asked once rather than over a grid.
 """
+import time
 from datetime import datetime, timezone
 
 from . import geo, propagation
@@ -144,6 +145,38 @@ def spots_from_here(spots, lat, lon, snap, limit=None):
     else:
         rows.sort(key=lambda r: r.get("spotted") or "", reverse=True)
     return rows[:limit] if limit else rows
+
+
+HEARD_WINDOW_S = 15 * 60
+
+
+def per_band(pota_spots, heard, last_packet, now=None):
+    """Spots per band, for the station clock's bands panel, worked out on the
+    unit from what it already holds - nothing is fetched for it:
+
+    - pota: the POTA activators on each band in the unit's latest sample of
+      the feed (spotlog.live), the same sample the parks panel lists from;
+    - heard: the stations this unit's own WSJT-X or JTDX decoded on each band
+      in the last fifteen minutes, each counted once however often it was
+      decoded - only those whose decode carried a grid square, which is all
+      wsjtx.Heard keeps;
+    - hearing: whether WSJT-X has been heard from at all in that time, so a
+      unit with no WSJT-X running shows no boxes rather than a row of noughts.
+
+    Keyed by band_key(), as the page compares bands."""
+    now = now or time.time()
+    pota, counted = {}, {}
+    for spot in pota_spots or []:
+        if spot.get("band"):
+            key = band_key(spot["band"])
+            pota[key] = pota.get(key, 0) + 1
+    hearing = bool(last_packet and now - last_packet <= HEARD_WINDOW_S)
+    if hearing:
+        for entry in heard or []:
+            if entry.get("band") and entry.get("at", 0) >= now - HEARD_WINDOW_S:
+                key = band_key(entry["band"])
+                counted[key] = counted.get(key, 0) + 1
+    return {"pota": pota, "heard": counted, "hearing": hearing, "minutes": HEARD_WINDOW_S // 60}
 
 
 def band_key(name):

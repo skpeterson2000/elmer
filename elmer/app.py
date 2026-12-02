@@ -297,11 +297,12 @@ def _clock_sources_for_pages():
 # no stylesheet or script carries a copy of its own. Worked out once.
 _BAND_PALETTE = bandplan.band_palette()
 _ATTENTION = {"color": palette.ATTENTION, "rgb": palette.rgb(palette.ATTENTION)}
+_PARK = {"color": palette.PARK, "rgb": palette.rgb(palette.PARK)}
 
 
 @app.context_processor
 def _band_palette_for_pages():
-    return {"band_palette": _BAND_PALETTE, "attention": _ATTENTION}
+    return {"band_palette": _BAND_PALETTE, "attention": _ATTENTION, "park": _PARK}
 
 
 @app.after_request
@@ -1176,6 +1177,7 @@ def clock_page():
                            cycle=settings.get("clock_cycle", True) is not False,
                            fetch=bool(settings.get("clock_fetch")),
                            drap=bool(settings.get("clock_drap")),
+                           band_spots=bool(settings.get("clock_band_spots")),
                            license_class=held, permitted=shackclock.permitted(held),
                            callsign=(profile.get("callsign") or "").strip().upper(),
                            d_layer_dip=round(propagation.D_LAYER_DIP, 3),
@@ -1253,6 +1255,14 @@ def api_clock():
             row["distance"] = round(units.from_km(row["km"], settings.get("units")))
     out["spots"] = {"as_of": live.get("as_of"), "stale": live.get("stale"), "rows": rated,
                     "count": len(live.get("spots") or [])}
+    if settings.get("clock_band_spots"):
+        # Spots per band, beside each band: the POTA sample above, and what
+        # WSJT-X on this unit has decoded. The listener's own list is asked
+        # for its half hour, as the reach map asks, and cut to fifteen
+        # minutes in per_band: asking it for less would drop what the map keeps.
+        hearer = wsjtx.listener()
+        out["per_band"] = shackclock.per_band(live.get("spots"), hearer.heard.recent(),
+                                              hearer.state.get("last_packet"))
     if settings.get("clock_eme") and out["located"]:
         try:
             out["eme"] = shackclock.eme_view(lat, lon, settings.get("clock_eme_partner"), now)
@@ -10541,6 +10551,10 @@ def api_settings():
         # The station clock's pictures from outside (shackclock.FETCHED):
         # off unless switched on, with what each asks listed on the switch.
         settings["clock_fetch"] = bool(body["clock_fetch"])
+    if "clock_band_spots" in body:
+        # Spots per band on the station clock: beside each band, the stations
+        # WSJT-X decoded here and the POTA activators on it. Off as it comes.
+        settings["clock_band_spots"] = bool(body["clock_band_spots"])
     if "clock_drap" in body:
         # HF absorption (D-RAP) as a screen of the clock's, in turn, on a
         # plain map. Off as it comes: three kinds of "darker here" on one map

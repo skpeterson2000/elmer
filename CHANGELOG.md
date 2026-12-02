@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-02
 
+- The station clock can show spots per band, switched on in the station settings: beside each band, how many stations WSJT-X on the unit decoded there in the last fifteen minutes, in the band's color, and how many POTA activators are on it, in a green of its own, with a key; nothing is fetched for it. And the clock's column beside the map no longer runs a line past the screen's foot when the parks list is cut short on a first fit.
 - The parks the station clock lists are marked on its map, each as the reach map marks a park - a small tree in the color of its band - with its callsign, and the same tree is beside each call in the panel; when the screen has room for fewer rows, only those are marked.
 - The CW lesson's test waits for the next character to sound before it counts, rather than three seconds: on CI's Windows runner, busy with the rest of the suite, three seconds was short, and it looked one send behind and failed every check after it.
 - The station clock's HF absorption screen has a switch of its own in the station settings, off as it comes, and is drawn on a plain map - no night, no gray line, no aurora, the day-night edge as one thin line - so the absorption is the only thing shaded and is not mistaken for the gray line.

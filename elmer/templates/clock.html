@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="{{ asset('elmer.css') }}">
 {# A band's color, as on every other page (palette.py), so a band reads the
    same here as on the band plan, the reach map and the outlook. #}
-<style>:root { {% for b in band_palette %}--{{ b.css }}: {{ b.color }}; --{{ b.css }}-rgb: {{ b.rgb }}; {% endfor %} }</style>
+<style>:root { {% for b in band_palette %}--{{ b.css }}: {{ b.color }}; --{{ b.css }}-rgb: {{ b.rgb }}; {% endfor %}--park: {{ park.color }}; }</style>
 <style>
 /* Read from across a room, on whatever screen the unit has: a 7-inch Pi
    display, a laptop, a television. Nothing here has a fixed size. The root
@@ -118,6 +118,15 @@ html.night #ck-canvas { filter: brightness(.45); }
 .ck-band { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; gap: .5rem;
            align-items: center; font-size: .9rem; line-height: 1.5; }
 .ck-band.not-yours { opacity: .45; }
+/* Spots per band: two fixed slots at the row's end, so the boxes line up
+   down the panel - WSJT-X's in the band's color, the parks' in theirs. */
+.ck-band.counted { grid-template-columns: 3.4rem minmax(0, 1fr) auto 3.3rem; }
+.ck-counts { display: grid; grid-template-columns: 1fr 1fr; gap: .2rem; }
+.ck-n { font: 600 .72rem/1.15rem var(--mono); min-width: 1.5rem; padding: 0 .15rem; border-radius: 3px;
+        text-align: center; color: #0d1117; }
+.ck-n.heard { background: var(--band, #9aa5b1); }
+.ck-n.pota { background: var(--park); }
+.ck-n.none { visibility: hidden; }
 .ck-band .name { font-family: var(--mono); }
 .ck-band .word { color: var(--q); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ck-strip { display: flex; gap: 2px; }
@@ -139,7 +148,7 @@ html.night #ck-canvas { filter: brightness(.45); }
    asking, and the station's class so the bands it may not use are dimmed. #}
 <script type="application/json" id="ck-data">{{ {"clock24": clock24, "local_first": local_first, "license_class": license_class, "callsign": callsign,
   "unit": unit, "beacons": beacons, "beacon_khz": beacon_khz, "permitted": permitted,
-  "d_layer_dip": d_layer_dip, "eme": eme, "cycle": cycle, "fetch": fetch, "drap": drap,
+  "d_layer_dip": d_layer_dip, "eme": eme, "cycle": cycle, "fetch": fetch, "drap": drap, "band_spots": band_spots,
   "palette": band_palette}|tojson }}</script>
 <div class="ck" id="ck">
   <div id="ck-left">

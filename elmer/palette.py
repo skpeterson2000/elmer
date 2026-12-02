@@ -99,6 +99,16 @@ CLASS_COLOR = {
 # The attention color: ANSI Z535 safety orange. One thing a screen.
 ATTENTION = "#ff7900"
 
+# The parks color, for Parks on the Air where a park is counted rather than
+# placed: the station clock's box of activators beside each band, set
+# beside a box in the band's own color for what WSJT-X hears here. (On a
+# map a park is the reach map's tree, in its band's color.) One color for an
+# activity rather than a family: a forest green, deeper than any band's
+# green, at least 32 CIELAB units from every band, mode and class color
+# above (10 is plainly different), and 5.3:1 on the dark panel. Scott,
+# 2026-12-02: a dedicated color, so the parks' count is never read as a band.
+PARK = "#3c9a3c"
+
 BAND_COLOR = {name: pair[0] for name, pair in BANDS.items()}
 BAND_INK = {name: pair[1] for name, pair in BANDS.items()}
 

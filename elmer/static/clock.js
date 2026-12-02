@@ -1349,6 +1349,27 @@ function calibrationWords(st) {
   return '';
 }
 
+/* Spots per band, at a band row's end: the stations WSJT-X decoded here in
+   the last fifteen minutes, in the band's color, and the POTA activators on
+   it, in the parks color - each slot kept when empty, so the boxes line up. */
+function bandCounts(name) {
+  const c = CK.band_spots && ckClock && ckClock.per_band;
+  if (!c) return '';
+  const key = bandKey(name), heard = c.hearing ? c.heard[key] || 0 : 0, pota = c.pota[key] || 0;
+  const css = BAND_CSS[key];
+  return '<span class="ck-counts">' +
+    (heard ? '<b class="ck-n heard"' + (css ? ' style="--band:var(--' + css + ')"' : '') + '>' + heard + '</b>'
+           : '<b class="ck-n none"></b>') +
+    (pota ? '<b class="ck-n pota">' + pota + '</b>' : '<b class="ck-n none"></b>') + '</span>';
+}
+
+/* What the boxes are, under the bands. */
+function countsKey(c) {
+  return (c.hearing ? 'Boxes: stations WSJT-X decoded here in the last ' + c.minutes + ' minutes, in the band\'s color'
+                    : 'Boxes: WSJT-X has not been heard from in ' + c.minutes + ' minutes') +
+    '; <b class="ck-n pota" style="display:inline-block">n</b> POTA activators.';
+}
+
 function paintBands(o) {
   if (!o || !o.ok) {
     body('ck-bands').innerHTML = '<span class="muted">No outlook without a reading of the sky.</span>';
@@ -1357,14 +1378,15 @@ function paintBands(o) {
   }
   // Above about 30 MHz the model has nothing to say, so 6 m is left to the
   // Band Plan, which says what the network is reporting instead.
+  const counts = CK.band_spots && ckClock && ckClock.per_band;
   const rows = (o.bands || []).filter(b => b.mhz < 30).map(b => {
     const score = (b.now && b.now.score) || 0;
     const cells = (b.hours || []).slice(0, 7).map(h => '<i class="' + QUALITY(h.score) + '" title="' +
       at(h.at) + ' ' + h.score + '/100"></i>').join('');
     const mine = !CK.permitted || CK.permitted.indexOf(bandKey(b.band)) >= 0;
-    return '<div class="ck-band ' + QUALITY(score) + (mine ? '' : ' not-yours') + '">' +
+    return '<div class="ck-band ' + QUALITY(score) + (mine ? '' : ' not-yours') + (counts ? ' counted' : '') + '">' +
       bandName(b.band) + '<span class="word">' + esc((b.now && b.now.label) || '') +
-      '</span><span class="ck-strip">' + cells + '</span></div>';
+      '</span><span class="ck-strip">' + cells + '</span>' + bandCounts(b.band) + '</div>';
   }).join('');
   // How good the outlook has been, from this unit's own record, with the
   // count beside it - said only once there is a record to say. Until then
@@ -1384,7 +1406,8 @@ function paintBands(o) {
   const sky = (ckClock && ckClock.sky) || {};
   const from = sky.stale && sky.fetched ? 'From the sky as read ' + when(sky.fetched) + '. ' : '';
   body('ck-bands').innerHTML = rows + '<div class="tiny muted" style="margin-top:.2rem">' +
-    (from ? '<span class="ck-old">' + esc(from) + '</span>' : '') + 'Now and the next six hours. ' + record + '</div>';
+    (from ? '<span class="ck-old">' + esc(from) + '</span>' : '') + 'Now and the next six hours. ' + record +
+    (counts ? '<br>' + countsKey(counts) : '') + '</div>';
   show('ck-bands', true);
 }
 
@@ -1411,6 +1434,15 @@ function fit() {
   const trims = Array.from(spots.querySelectorAll('[data-trim]'));
   trims.forEach(r => { r.hidden = false; });
   let shown = trims.length;
+  // The line under a trimmed list ("3 of 88 activators...") is written in
+  // before anything is measured, so the trimming leaves room for it; written
+  // after, as it was, it added a line to a column just measured as full, and
+  // the column overflowed by that line on a first fit. Taken away again at
+  // the end if nothing was trimmed, which can only make room.
+  const foot = document.getElementById('ck-spots-foot');
+  const total = +body('ck-spots').dataset.total || trims.length;
+  const footWords = n => n < total ? n + ' of ' + total + ' activators, the best placed from here first' : '';
+  if (foot) foot.textContent = footWords(Math.min(trims.length, total - 1));
   const trim = area => { while (spots.parentNode === area && !spots.hidden && over(area) && shown > 3) trims[--shown].hidden = true; };
   const ranked = area => all.filter(p => p.parentNode === area && !p.hidden);
   trim(side);
@@ -1437,11 +1469,7 @@ function fit() {
       if (over(side)) { p.hidden = true; break; }
     }
   }
-  const foot = document.getElementById('ck-spots-foot');
-  if (foot) {
-    const total = +body('ck-spots').dataset.total || trims.length;
-    foot.textContent = shown < total ? shown + ' of ' + total + ' activators, the best placed from here first' : '';
-  }
+  if (foot) foot.textContent = footWords(shown);
   window.ckFitted = all.filter(p => !p.hidden).map(p => p.id);
   // The parks on the map are the ones the panel shows, now that it is
   // known which those are: none when the panel is left out.

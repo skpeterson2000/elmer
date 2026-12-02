@@ -3520,6 +3520,31 @@ network sees instead. Under the bands, the forecast's own record: its mean
 MUF error six hours ahead with the count of readings, from the unit's
 ledger, or that there are not yet 24 readings to say.
 
+**Spots per band** (`clock_band_spots`, off as it comes; Scott, 2026-12-02:
+"the count in small, color-specific boxes, and ... an additional box with
+a dedicated color") are two fixed slots at each band row's end, kept when
+empty so the boxes line up down the panel. The first, in the band's color,
+counts the stations WSJT-X decoded here on that band in the last fifteen
+minutes, once each (`shackclock.per_band`, from `wsjtx.Heard`, which keeps
+only decodes that carry a grid). The listener keeps half an hour for the
+reach map and drops what is older when asked, so the clock asks it for
+its half hour and cuts its own fifteen minutes; asking for fifteen would
+have taken the rest off the map. A WSJT-X silent for fifteen minutes is
+not hearing, and gets no boxes rather than noughts that would read as dead
+bands. The second counts the POTA activators on the band in the same sample
+the parks panel lists from, in `palette.PARK`, a forest green at least 32
+CIELAB units from every band, mode and class color: on a map a park is the
+reach map's tree in its band's color, but beside a band the band is
+already said, and the parks' box needed to be told from WSJT-X's.
+Nothing is fetched for either. The key under the bands says what they are.
+
+Writing the key in made the bands panel two lines taller and so showed a
+fault in `fit()` that had been there all along: the "3 of 88 activators"
+line under the parks was written after the column was measured, so on a
+first fit it added a line to a column just measured as full. It is now
+written in before anything is measured, and taken away afterward if
+nothing was trimmed, which can only make room.
+
 **It comes up by itself, over the page rather than instead of it.** On the
 unit's own screen - the kiosk, a loopback request - a page carries the
 operator's quiet minutes (`body data-rest`, ten unless changed, and the

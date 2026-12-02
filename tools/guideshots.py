@@ -159,6 +159,9 @@ FIGURES = [
     {"name": "clock", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0, "seed": "clock",
      "setup": CLOCK_READY,
      "why": "The station clock as it comes: UTC large, the gray line, the bands, the sky and the rest."},
+    {"name": "clock-counts", "chapter": "clock", "url": "/clock", "where": "#ck-bands", "settle": 6.0,
+     "seed": "clock-counts", "setup": CLOCK_READY,
+     "why": "Spots per band: what WSJT-X heard here in each band's color, and the parks in theirs."},
     # The settings are a dialog that scrolls inside itself, and a shot cropped
     # to part of one lands somewhere else; so the clock's part is copied out
     # onto the page, in the dialog's own styling, and photographed there.
@@ -366,6 +369,22 @@ for _m, _f in ((clouds, "_get"), (drap, "_fetch"), (lightning, "_get"), (nwr, "_
 # tests, with an example flare written in - 22 MHz under the sun as it is
 # when the figure is taken, falling as cos(zenith)^0.75 to nothing at the
 # terminator - and the X-ray line saying it is an example. NOAA is not asked.
+# What a WSJT-X on the unit might have decoded in the last quarter hour on
+# a winter afternoon, for the spots-per-band figure: example stations, of
+# which the figure shows only how many on each band, never a call. The parks
+# beside them are the real feed's, as in every clock figure.
+HEARD_HERE = """
+import time as _t
+from elmer import wsjtx as _w
+_L, _now = _w.listener(), _t.time()
+_L.state["last_packet"] = _now
+for _band, _n in (("40 m", 6), ("30 m", 3), ("20 m", 14), ("17 m", 4), ("15 m", 7), ("12 m", 2)):
+    for _i in range(_n):
+        _L.heard.stations[("EX%d%s" % (_i, _band), _band)] = {
+            "call": "EX%d" % _i, "grid": "FN31", "lat": 41.5, "lon": -73.0, "snr": -10, "mhz": None,
+            "band": _band, "mode": "FT8", "at": _now - 40 * _i}
+"""
+
 DRAP_FLARE = """
 import math
 from datetime import datetime, timezone
@@ -451,6 +470,7 @@ installreport.record(False, "System packages needed", "sudo apt-get install -y p
 SEEDS = {
     "field": seed_field,
     "clock": lambda state: _unit(state),
+    "clock-counts": lambda state: (_unit(state, {"clock_band_spots": True}), HEARD_HERE)[1],
     "clock-eme": lambda state: _unit(state, {"clock_eme": True, "clock_eme_partner": "JO62qm",
                                              "clock_local_first": True}),
     "clock-night": lambda state: _unit(state, {"clock_night": True}),
