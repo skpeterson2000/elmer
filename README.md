@@ -250,7 +250,8 @@ line, the sky, the bands from here, the parks on the air and the NCDXF
 beacons - fits whatever screen it is on, with UTC or local time as the
 large clock, in shades of red to protect night vision, and with the moon's
 footprint and a sked partner's window for EME; the aurora's edge for the K index
-is on its map, and the map gives way in turn to the moon as it looks from
+is on its map - NOAA's own OVATION forecast in its place with the pictures
+from outside on - and the map gives way in turn to the moon as it looks from
 here and, after sunset, to the night sky over the QTH, with the navigational stars, the
 planets and, once the stars are out, three placed for a fix, and - with its pictures from
 outside switched on - to NOAA's map of HF absorption when the sun is

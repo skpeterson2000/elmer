@@ -39,7 +39,7 @@ from . import (
     fieldreport, forecastlog, game, gating, geo, geocode, golf,
     golfmap, gps, groundwave, hall, host, ionosonde,
     landmarks, ledger, library, lightning, logbook, logs, mail, manuals, monitoring, nanovna,
-    netcontrol, netwatch, nightsky, nwr, op25, drap, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
+    netcontrol, netwatch, nightsky, nwr, op25, drap, ovation, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
     paths, personal, phonegps, places, pota, prints, programs, provenance,
     palette, peeking, propagation, qr, radar, ranks, reachout, references, regional,
     repeaters, rfexposure, rfpdf, runladder, show, smith, spotlog,
@@ -1362,6 +1362,37 @@ def api_clock_radar_png():
     if not when:
         return ("", 404)
     response = app.response_class(radar.view(region, here[0], here[1], when)["png"], mimetype="image/png")
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.route("/api/clock/aurora")
+def api_clock_aurora():
+    """NOAA SWPC's OVATION aurora forecast for the station clock's map, in
+    place of the K index's rule of thumb - only when the operator has
+    switched on the clock's pictures from outside. The whole world's is
+    asked for, at most every thirty minutes (ovation.current); its layer is
+    /api/clock/aurora.png, and the chance at the QTH is read here."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    if not profile["settings"].get("clock_fetch"):
+        return jsonify({"on": False})
+    out = ovation.current()
+    out["on"] = True
+    here = _clock_place(connection, profile)
+    if out["ok"] and here:
+        out["here"] = ovation.at(ovation._load()["data"], *here)
+    return jsonify(out)
+
+
+@app.route("/api/clock/aurora.png")
+def api_clock_aurora_png():
+    """The held OVATION forecast as a layer for the map. Nothing is asked
+    of NOAA here."""
+    profile = db.get_profile(conn())
+    if not profile["settings"].get("clock_fetch") or not ovation._load()["data"]:
+        return ("", 404)
+    response = app.response_class(ovation.layer(), mimetype="image/png")
     response.headers["Cache-Control"] = "no-cache"
     return response
 

@@ -125,7 +125,9 @@ old.
 2. **D-RAP** - built (`drap.py`); parser held to a captured file
    (tests/data/drap_quiet.txt), the asking rules, the screen.
 3. **OVATION** in place of the Kp rule - parser held to a captured file;
-   the rule comes back when it does not answer.
+   the rule comes back when it does not answer. Built (`ovation.py`,
+   2026-12-02): every thirty minutes rather than ten, for the jeeps'
+   cellular; the rule comes back once a forecast is half an hour past.
 4. **Cloud cover** - the three layers composited, the gap drawn and named.
 5. **Precipitation** - the same, labelled with its age.
 6. **SGP4 and the passes** - the published test vectors; CelesTrak's rules

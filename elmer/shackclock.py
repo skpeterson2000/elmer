@@ -208,6 +208,9 @@ def eme_view(lat, lon, partner=None, when=None):
 FETCHED = [
     {"key": "drap", "what": "HF absorption (D-RAP)", "who": "NOAA SWPC, services.swpc.noaa.gov",
      "every": "every ten minutes"},
+    {"key": "ovation", "what": "The aurora forecast (OVATION), in place of the K index's rule of thumb",
+     "who": "NOAA SWPC, services.swpc.noaa.gov - the whole world's, about 150 KB",
+     "every": "every thirty minutes"},
     {"key": "radar", "what": "Weather radar",
      "who": "NOAA nowCOAST, nowcoast.noaa.gov - the whole region's picture (the lower 48, Alaska, Hawaii, "
             "the Caribbean or Guam), about 250 KB, only when there is a newer one, and the QTH's part "

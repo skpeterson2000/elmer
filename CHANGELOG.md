@@ -5,6 +5,10 @@ which in this repository is written as a sentence about what changed for
 the person using it. `git log` has the rest. The build a unit runs is the
 short commit id on its dashboard and in every problem report.
 
+## 2026-12-02
+
+- The station clock's map shows NOAA's OVATION aurora forecast in place of the K index's rule of thumb once its pictures from outside are switched on: the chance of seeing it overhead everywhere, as a green glow, with the forecast's time and the chance at the QTH, asked for every thirty minutes; an old forecast gives way to the rule again, and says so.
+
 ## 2026-12-01
 
 - The station clock marks the last fifteen minutes' lightning on its radar, and says in the sky panel when it is within 100 miles of the QTH and which way, from NOAA's grid of Vaisala's lightning networks; a reading too old to trust is said to be old, never shown as a clear sky. The guide's radar figure is a real storm over Phoenix, radar, lightning and warnings taken together.

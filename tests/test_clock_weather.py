@@ -40,6 +40,13 @@ What is being proved, and why:
   over Phoenix (tests/data/lightning_conus.png, 2026-12-02 05:15Z) it is
   27 miles west, as it was that night. A reading past 45 minutes old says
   it is old: an old reading is never shown as a clear sky.
+- The aurora is NOAA SWPC's OVATION forecast (tests/data/
+  ovation_latest.json.gz, the real one of 2026-12-02 05:52Z, a quiet night
+  at Kp 0.67): the whole world's grid read as NOAA writes it, at most every
+  thirty minutes; a forecast whose own time is past by half an hour is not
+  drawn - the map goes back to the rule, and says so - and its layer is the
+  grid, north first and 180 west first, so Fairbanks's chance is where
+  Fairbanks is.
 - Cloud cover is NOAA's global infrared mosaic, asked for the whole world
   (tests/data/clouds_mosaic.jpg, the real one of 2026-12-02 04:00Z, as
   ELMER asks for it): every twenty minutes at most, and the 160 KB picture
@@ -112,6 +119,19 @@ def lightning_png(strikes=True):
     out = io.BytesIO()
     im.save(out, "PNG")
     return out.getvalue()
+
+
+def ovation_text(now=None):
+    """The real OVATION file, as text; with `now`, its times moved so it is
+    a current forecast: observed five minutes ago, for an hour ahead."""
+    import gzip
+    text = gzip.decompress((DATA / "ovation_latest.json.gz").read_bytes()).decode("utf-8")
+    if now is not None:
+        d = json.loads(text)
+        d["Observation Time"] = (now - timedelta(minutes=5)).strftime("%Y-%m-%dT%H:%M:00Z")
+        d["Forecast Time"] = (now + timedelta(minutes=60)).strftime("%Y-%m-%dT%H:%M:00Z")
+        text = json.dumps(d)
+    return text
 
 
 def radar_png(rain=True, speck=True):
@@ -425,6 +445,55 @@ def forget_lightning():
         f.unlink()
 
 
+def aurora_asking():
+    from elmer import ovation
+    import numpy as np
+    from PIL import Image
+    print("\n-- the aurora: NOAA's OVATION forecast --")
+    data = ovation.parse(ovation_text())
+    check("read as NOAA writes it: the whole world a degree a point, a quiet night's 19 percent at most",
+          (len(data["grid"]), len(data["grid"][0]), data["observed"], data["forecast"], data["max"]),
+          (181, 360, "2026-12-02T05:52:00Z", "2026-12-02T07:09:00Z", 19))
+    check("  the chance overhead: Pequot Lakes, Fairbanks, Tromso",
+          [ovation.at(data, *p) for p in (PEQUOT, (64.8, -147.7), (69.6, 18.9))], [0, 6, 1])
+    check("  what is not OVATION's grid is refused", [ovation.parse(x) for x in ("{}", '{"coordinates": [[0, 0, 5]]}', "<html>")],
+          [None, None, None])
+    check("  the whole world is asked for: the address names nothing", ovation.URL,
+          "https://services.swpc.noaa.gov/json/ovation_aurora_latest.json")
+    asked = []
+    ovation._fetch = lambda: asked.append(1) or ovation_text()
+    made = datetime(2026, 12, 2, 5, 52, tzinfo=timezone.utc).timestamp()
+    got = ovation.current(made + 5 * 60)
+    check("asked, and a forecast for 07:09 in hand", (len(asked), got["ok"], got["stale"], got["forecast"]),
+          (1, True, False, "2026-12-02T07:09:00Z"))
+    ovation.current(made + 20 * 60)
+    check("  not again within thirty minutes", len(asked), 1)
+    ovation._fetch = lambda: (_ for _ in ()).throw(OSError("timed out"))
+    kept = ovation.current(made + 40 * 60)
+    check("  a failure keeps the forecast while it is still ahead", (kept["ok"], kept["failing_since"] is not None), (True, True))
+    late = ovation.current(made + 120 * 60)
+    check("  past its time by half an hour, it is not drawn: the rule instead", (late["ok"], late["stale"]), (False, True))
+
+    layer = np.asarray(Image.open(io.BytesIO(ovation.layer())))
+    grid = np.asarray(data["grid"])
+    check("its layer: a pixel a degree, green", (layer.shape, tuple(int(c) for c in layer[0, 0, :3])), ((181, 360, 4), (90, 255, 140)))
+    row, col = lambda lat: 90 - int(round(lat)), lambda lon: (int(round(lon)) + 180) % 360
+    check("  north first and 180 west first: Fairbanks's cell is Fairbanks's",
+          (int(layer[row(64.8), col(-147.7), 3]), int(grid[65 + 90, 212])),
+          (int(round((6 / 100) ** 0.6 * 0.85 * 255)), 6))
+    check("  clear under 5 percent, and nowhere opaque on a quiet night",
+          (int(layer[:, :, 3][np.roll(grid[::-1], 180, axis=1) < 5].max()), int(layer[:, :, 3].max()) < 120), (0, True))
+    forget_aurora()
+
+
+def forget_aurora():
+    from elmer import ovation
+    ovation._state.update(data=None, fetched=0.0, tried=0.0, error=None, failing_since=None, loaded=False)
+    ovation._layer.clear()
+    if ovation.STORE.exists():
+        ovation.STORE.unlink()
+
+
 def clouds_asking():
     from elmer import clouds
     import numpy as np
@@ -484,9 +553,10 @@ def forget_clouds():
 
 
 def routes():
-    from elmer import app as appmod, clouds, lightning, nwr, radar, shackclock, wxalerts
+    from elmer import app as appmod, clouds, lightning, nwr, ovation, radar, shackclock, wxalerts
     print("\n-- the routes, and the switch --")
     asked = []
+    ovation._fetch = lambda: asked.append("ovation") or ovation_text(datetime.now(timezone.utc))
     lightning._get = lambda url, gzip_ok=False: asked.append(url) or (
         ('<Dimension name="time" default="%s">' % datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:00Z")).encode()
         if "GetCapabilities" in url else lightning_png())
@@ -501,14 +571,16 @@ def routes():
     client.post("/api/settings", json={"location": {"lat": LA[0], "lon": LA[1], "short": "Los Angeles", "grid": "DM04"}})
     off = (client.get("/api/clock/radar").get_json(), client.get("/api/clock/warnings").get_json(),
            client.get("/api/clock/clouds").get_json(), client.get("/api/clock/lightning").get_json(),
-           client.get("/api/clock/radar.png").status_code, client.get("/api/clock/clouds.png").status_code)
-    check("off, as it comes: nothing", off, ({"on": False}, {"on": False}, {"on": False}, {"on": False}, 404, 404))
+           client.get("/api/clock/aurora").get_json(), client.get("/api/clock/radar.png").status_code,
+           client.get("/api/clock/clouds.png").status_code, client.get("/api/clock/aurora.png").status_code)
+    check("off, as it comes: nothing", off,
+          ({"on": False}, {"on": False}, {"on": False}, {"on": False}, {"on": False}, 404, 404, 404))
     check("  and nothing was asked of anybody", asked, [])
     from markupsafe import escape
     page = client.get("/").get_data(as_text=True)
     check("the switch lists each source before it is on",
           [f["key"] for f in shackclock.FETCHED if str(escape(f["what"] + ": " + f["who"])) in page],
-          ["drap", "radar", "lightning", "clouds", "warnings", "nwr"])
+          ["drap", "ovation", "radar", "lightning", "clouds", "warnings", "nwr"])
     client.post("/api/settings", json={"clock_fetch": True})
     r = client.get("/api/clock/radar").get_json()
     check("on: the radar, wet, the nearest rain NE", (r["ok"], r["covered"], r["region"], r["wet"], 30 <= r["nearest"]["bearing"] <= 60),
@@ -523,6 +595,10 @@ def routes():
     lt = client.get("/api/clock/lightning").get_json()
     check("  the lightning: three cells, the nearest NE, fresh", (lt["ok"], len(lt["cells"]), lt["stale"],
                                                                    30 <= lt["nearest"]["bearing"] <= 70), (True, 3, False, True))
+    au = client.get("/api/clock/aurora").get_json()
+    check("  the aurora: a current forecast, and the chance at the QTH", (au["ok"], au["here"]), (True, 0))
+    pic = client.get("/api/clock/aurora.png")
+    check("  and its layer from the unit", (pic.status_code, pic.data[:4]), (200, b"\x89PNG"))
     c = client.get("/api/clock/clouds").get_json()
     check("  the clouds, the hour's picture", (c["on"], c["ok"], c["time"]), (True, True, "2026-12-02T04:00:00Z"))
     pic = client.get("/api/clock/clouds.png")
@@ -541,6 +617,7 @@ def routes():
     forget_radar()
     forget_clouds()
     forget_lightning()
+    forget_aurora()
     wxalerts._state.clear()
     nwr._cache.update(listing=None, stamp=None)
 
@@ -550,7 +627,7 @@ import io, json, sys
 sys.path.insert(0, %(root)r); sys.path.insert(0, %(tests)r)
 from datetime import datetime, timezone
 import test_clock_weather as T            # the fixtures; it isolates the state first, as it must
-from elmer import app as appmod, clouds, drap, lightning, nwr, places, propagation, radar, spotlog, wxalerts
+from elmer import app as appmod, clouds, drap, lightning, nwr, ovation, places, propagation, radar, spotlog, wxalerts
 drap._fetch = lambda: open(%(quiet)r).read()
 propagation.snapshot = lambda *a, **k: {'ok': True, 'k_index': 2, 'sfi': 150, 'fetched': None}
 spotlog.live = lambda now=None: {'as_of': None, 'stale': False, 'spots': []}
@@ -565,6 +642,7 @@ nwr._fetch = lambda: (_ for _ in ()).throw(OSError('not in a test'))
 _bolts = T.lightning_png(strikes=%(wet)r)
 lightning._get = lambda url, gzip_ok=False: (T.CAPS %% datetime.now(timezone.utc).strftime('%%Y-%%m-%%dT%%H:%%M:00Z')).encode() \
     if 'GetCapabilities' in url else _bolts
+ovation._fetch = lambda: T.ovation_text(datetime.now(timezone.utc))
 _mosaic = open(%(mosaic)r, 'rb').read()
 clouds._get = lambda url, gzip_ok=False: b'<Dimension name="time" default="2026-12-02T04:00:00Z">' \
     if 'GetCapabilities' in url else _mosaic
@@ -575,8 +653,10 @@ LOOK = """
 new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 150));
   const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
-  await until(() => window.ckFitted && ckClock && ckRadar && ckWarn && ckLightning && (!ckRadar.wet || ckRadarImg) && ckCloudImg, 15000);
-  const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).innerText || ''};
+  await until(() => window.ckFitted && ckClock && ckRadar && ckWarn && ckLightning && (!ckRadar.wet || ckRadarImg) && ckCloudImg
+                    && ckAuroraImg, 15000);
+  const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).innerText || '',
+               aurora: !!(ckAurora && ckAurora.ok && ckAuroraImg && ckAuroraImg.naturalWidth === 360)};
   const label = () => document.getElementById('ck-canvas').getAttribute('aria-label');
   if (out.screens.includes('radar')) { ckShow('radar'); out.label = label(); }
   if (out.screens.includes('clouds')) { ckShow('clouds'); out.clouds = label(); }
@@ -618,6 +698,7 @@ def in_a_browser():
                 check("  drawn and named", (got.get("label") or "").startswith("Weather radar"), True)
                 check("  the world's cloud takes its turn too, drawn and named", (got.get("clouds") or "").startswith("Cloud cover"),
                       True)
+                check("  and the map has NOAA's aurora forecast in hand, in place of the rule", got.get("aurora"), True)
                 check("  and the lightning, in a line of its own", bool(re.search(r"Lightning \d+ mi (NE|ENE|NNE), the last 15 minutes", sky)),
                       True)
                 check("  the sky panel says the warning over the QTH, and the transmitter to listen on",
@@ -640,6 +721,7 @@ def main():
     warnings()
     radar_asking()
     lightning_asking()
+    aurora_asking()
     clouds_asking()
     routes()
     in_a_browser()

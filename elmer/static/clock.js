@@ -180,6 +180,9 @@ function drawMap() {
     ctx.imageSmoothingEnabled = true;
     ctx.globalAlpha = 0.92; ctx.drawImage(ckCloudImg, 0, 0, w, h); ctx.globalAlpha = 1;
   }
+  // NOAA's aurora forecast, when it is on and current: under the coasts.
+  const ovation = ckAurora && ckAurora.ok && ckAuroraImg;
+  if (ovation) { ctx.imageSmoothingEnabled = true; ctx.drawImage(ckAuroraImg, 0, 0, w, h); }
   if (ckCoast) {
     ctx.strokeStyle = 'rgba(235,240,245,.45)'; ctx.lineWidth = Math.max(0.6, w / 1600);
     ckCoast.forEach(line => {
@@ -189,7 +192,9 @@ function drawMap() {
     });
   }
   if (!ckClock) return;
-  if (ckClock.aurora) drawAurora(ctx, w, h, X, Y, ckClock.aurora);
+  if (ovation) auroraWords(ctx, w, h, 'Aurora: NOAA\'s OVATION forecast for ' + at(ckAurora.forecast) +
+                             (ckAurora.here != null ? ', ' + ckAurora.here + '% chance overhead at the QTH' : ''));
+  else if (ckClock.aurora) drawAurora(ctx, w, h, X, Y, ckClock.aurora);
   const size = Math.max(12, w / 38);
   const mark = (lat, lon, glyph, color) => {
     ctx.font = size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -238,10 +243,15 @@ function drawAurora(ctx, w, h, X, Y, au) {
   ctx.strokeStyle = 'rgba(110,255,160,.8)'; ctx.lineWidth = Math.max(1, w / 650);
   au.overhead.forEach(ring);
   ctx.restore();
+  auroraWords(ctx, w, h, 'Aurora, Kp ' + (+au.kp).toFixed(au.kp % 1 ? 1 : 0) +
+    ': overhead poleward of the green line, by NOAA\'s rule of thumb' + (ckAurora && ckAurora.stale
+      ? ' (the forecast is ' + ageWords(Math.round((Date.now() - new Date(ckAurora.forecast)) / 60000)) + ' past)' : ''));
+}
+
+/* The aurora's words, at the map's foot: the rule's, or NOAA's forecast. */
+function auroraWords(ctx, w, h, words) {
   const size = Math.max(10, w / 80);
   ctx.font = size + 'px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-  const words = 'Aurora, Kp ' + (+au.kp).toFixed(au.kp % 1 ? 1 : 0) +
-    ': overhead poleward of the green line, by NOAA\'s rule of thumb';
   const pad = size * 0.45, y = h - size * 1.1;
   ctx.fillStyle = 'rgba(3,6,10,.72)';
   ctx.fillRect(size * 0.4, y - size * 0.75, ctx.measureText(words).width + pad * 2, size * 1.5);
@@ -280,6 +290,7 @@ let ckDrap = null;
 let ckRadar = null, ckRadarImg = null, ckRadarKey = '', ckWarn = null;
 let ckClouds = null, ckCloudImg = null, ckCloudKey = '';
 let ckLightning = null;
+let ckAurora = null, ckAuroraImg = null, ckAuroraKey = '';
 
 /* The moon's face from the unit (/api/clock/moon.png): NASA's LRO map on a
    sphere turned to tonight's libration and lit from the sun's side, renewed
@@ -603,6 +614,26 @@ async function loadRadar() {
 
 /* Lightning in the last fifteen minutes (lightning.py): marks on the radar
    and a line in the sky panel. Every five minutes; the steps are fifteen. */
+/* NOAA's aurora forecast (ovation.py), in place of the rule of thumb on the
+   map while it is current. Every thirty minutes. */
+async function loadAurora() {
+  if (!CK.fetch) return;
+  try {
+    const r = await fetch('/api/clock/aurora');
+    if (!r.ok) throw new Error(r.status);
+    ckAurora = await r.json();
+  } catch (e) {
+    console.warn('station clock: /api/clock/aurora did not answer: ' + e);
+    return;
+  }
+  if (ckAurora.ok && ckAurora.forecast !== ckAuroraKey) {
+    const img = new Image();
+    img.onload = () => { ckAuroraImg = img; ckAuroraKey = ckAurora.forecast; drawScreen(); };
+    img.src = '/api/clock/aurora.png?at=' + encodeURIComponent(ckAurora.forecast);
+  }
+  drawScreen();
+}
+
 async function loadLightning() {
   if (!CK.fetch) return;
   try {
@@ -1374,6 +1405,8 @@ loadWarnings();
 setInterval(loadWarnings, 2 * 60 * 1000);
 loadLightning();
 setInterval(loadLightning, 5 * 60 * 1000);
+loadAurora();
+setInterval(loadAurora, 30 * 60 * 1000);
 loadClouds();
 setInterval(loadClouds, 20 * 60 * 1000);
 setInterval(loadClock, 60 * 1000);

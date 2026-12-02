@@ -210,9 +210,10 @@ FIGURES = [
      "why": "Radar and lightning round the QTH from NOAA nowCOAST, and the warnings its NOAA Weather Radio would sound, in the sky panel."},
     {"name": "clock-clouds", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
      "seed": "clock-clouds", "setup": CLOCK_READY + ";"
-     " for (let i = 0; i < 60 && !ckCloudImg; i++) await new Promise(r => setTimeout(r, 250));"
+     " for (let i = 0; i < 60 && !(ckCloudImg && ckAurora && (!ckAurora.ok || ckAuroraImg)); i++)"
+     " await new Promise(r => setTimeout(r, 250));"
      " ckShow('clouds'); await new Promise(r => setTimeout(r, 800))",
-     "why": "The world's cloud from NOAA's global infrared mosaic, on the clock's own map, over the night."},
+     "why": "The world's cloud from NOAA's global infrared mosaic, and NOAA's aurora forecast, on the clock's own map."},
     {"name": "clock-stale", "chapter": "clock", "url": "/clock", "region": ["#ck-head", "#ck-map"], "settle": 6.0,
      "seed": "clock-stale", "setup": CLOCK_READY,
      "why": "The strip that says the readings have stopped, and since when."},
@@ -353,10 +354,11 @@ propagation.snapshot = _stale
 # in a figure: each picture a seed does not bring itself is simply not in
 # hand, as it would be with the source not answering.
 NOTHING_OUTSIDE = """
-from elmer import clouds, drap, lightning, nwr, radar, wxalerts
+from elmer import clouds, drap, lightning, nwr, ovation, radar, wxalerts
 def _not_for_the_figure(*a, **k):
     raise OSError("not for the figure")
-for _m, _f in ((clouds, "_get"), (drap, "_fetch"), (lightning, "_get"), (nwr, "_fetch"), (radar, "_get"), (wxalerts, "_fetch")):
+for _m, _f in ((clouds, "_get"), (drap, "_fetch"), (lightning, "_get"), (nwr, "_fetch"), (ovation, "_fetch"),
+               (radar, "_get"), (wxalerts, "_fetch")):
     setattr(_m, _f, _not_for_the_figure)
 """
 # A flare, for the HF absorption screen: the sun is usually quiet, and a
@@ -389,11 +391,15 @@ def _example():
 drap._fetch = _example
 """.replace("ROOT_DIR", repr(str(ROOT)))
 # The world's cloud: NOAA's real global infrared mosaic, as ELMER asks for
-# it (tests/data/clouds_mosaic.jpg, with its time), and D-RAP's quiet file.
+# it (tests/data/clouds_mosaic.jpg, with its time), and D-RAP's quiet file;
+# and the aurora, NOAA's real OVATION forecast of the same night, under its
+# own times - so a figure taken more than half an hour past 07:09Z on
+# 2026-12-02 shows the rule of thumb instead, as a unit would.
 CLOUDS = """
-import json
+import gzip, json
 from pathlib import Path
-from elmer import clouds, drap
+from elmer import clouds, drap, ovation
+ovation._fetch = lambda: gzip.decompress((Path(ROOT_DIR) / "tests" / "data" / "ovation_latest.json.gz").read_bytes()).decode()
 _d = Path(ROOT_DIR) / "tests" / "data"
 _made = json.loads((_d / "clouds_mosaic.json").read_text(encoding="utf-8"))["time"]
 clouds._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">' % _made).encode()

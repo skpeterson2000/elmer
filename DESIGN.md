@@ -128,7 +128,8 @@ release ELMER does not know - and, when you press **Pack for the day** on
 a day out, each stop's record from its program and the weather at each
 stop's coordinates and hour from the National Weather Service - and, when
 you switch on the station clock's pictures from outside, NOAA SWPC's
-D-region absorption map (D-RAP), at most every ten minutes; NOAA nowCOAST's
+D-region absorption map (D-RAP), at most every ten minutes; its OVATION
+aurora forecast, the whole world's, at most every thirty minutes; NOAA nowCOAST's
 radar picture for the whole region the QTH is in (the lower 48, Alaska,
 Hawaii, the Caribbean or Guam), at most every ten minutes and only when
 there is a newer one; its lightning strike density for the same region, at
@@ -3434,6 +3435,19 @@ and nowCOAST has had outages of this layer: past 45 minutes the clock says
 how old the reading is, draws nothing from it, and does not say "no
 lightning". The guide's radar figure is Phoenix, where the radar, the
 lightning and the warnings were all taken together the same night.
+**The aurora** (`ovation.py`) is NOAA SWPC's OVATION forecast in place of
+the K index's rule of thumb on the map, when the pictures from outside are
+on: the chance of seeing it overhead on a 1-degree grid of the world, half
+an hour to an hour and a half ahead. Each is 150 KB, so it is asked every
+thirty minutes, not the ten the plan had - at ten, a clock up all day would
+take 22 MB, as much as the radar, on a jeep's cellular - and a forecast
+still reaches past the next ask. The grid becomes a 360 by 181 green layer
+on the unit, its opacity scaled to the whole of 0 to 100 percent: scaled
+to 60 at first, a quiet night's 19 percent looked like a storm. Under the
+coasts and the gray line, with the forecast's time and the chance at the
+QTH where the rule's words were. Once its own time is half an hour past,
+the forecast is not drawn and the rule comes back, saying the forecast is
+past: an old forecast is not a forecast.
 The screens' words now share one placement (`wordsClear`):
 the corner that hides least of what is drawn and keeps the QTH in sight.
 The rest of the fetched screens are planned in docs/plans/clock-screens.md.
