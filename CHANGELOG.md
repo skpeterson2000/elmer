@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-02
 
+- The CW lesson's test waits for the next character to sound before it counts, rather than three seconds: on CI's Windows runner, busy with the rest of the suite, three seconds was short, and it looked one send behind and failed every check after it.
 - The station clock's HF absorption screen has a switch of its own in the station settings, off as it comes, and is drawn on a plain map - no night, no gray line, no aurora, the day-night edge as one thin line - so the absorption is the only thing shaded and is not mistaken for the gray line.
 - The station clock's bands carry their own colors, with the swatch beside each name, as they do on the band plan, the reach map and every other page, rather than plain white.
 - On Windows the tests' browser profile is removed when the browser closes, tried again for a few seconds while the browser's own processes still hold its files: one try left it in the temporary folder, every time.

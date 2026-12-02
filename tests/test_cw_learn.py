@@ -80,6 +80,17 @@ LESSON_JS = r"""(async () => {
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const $ = id => document.getElementById(id);
   const chip = c => [...$('cw-lesson-chars').children].find(b => b.dataset.char === c);
+  // The next character sounded and waiting for its answer: the count moved
+  // on from what it was, and Again is offered. Waited for, up to fifteen
+  // seconds, not slept on: three seconds was enough on a quiet machine and
+  // short on CI's Windows runner busy with the rest of the suite, which
+  // looked one send behind and failed every check after it (2026-12-02).
+  const sounded = async before => {
+    for (let t = 0; t < 150; t++) {
+      if ($('cw-learn-count').textContent !== before && !$('cw-learn-again').hidden) return;
+      await sleep(100);
+    }
+  };
   const out = {};
   $('cw-qsay').click();                       // no Q keying before each press
   // The slider is pushed up on purpose. The lesson must ignore it: a fresh
@@ -122,20 +133,22 @@ LESSON_JS = r"""(async () => {
   out.again_same = {count: $('cw-learn-count').textContent, sent: learnCur === sent};
 
   // Right this time, by clicking it.
+  let before = $('cw-learn-count').textContent;
   chip(sent).click();
   await sleep(600);
   out.got = {shown: letter.textContent, green: letter.classList.contains('right'),
              red: letter.classList.contains('wrong'), word: $('cw-teach-word').textContent};
-  await sleep(3000);
+  await sounded(before);
   out.moved_on = {count: $('cw-learn-count').textContent,
                   waiting: !$('cw-learn-again').hidden};
 
   // And by typing it, for anybody with a keyboard under their hands.
   const second = learnCur;
+  before = $('cw-learn-count').textContent;
   document.dispatchEvent(new KeyboardEvent('keydown', {key: second, bubbles: true}));
   await sleep(600);
   out.typed = {shown: letter.textContent, green: letter.classList.contains('right')};
-  await sleep(3000);
+  await sounded(before);
   out.after_typed = $('cw-learn-count').textContent;
 
   // The character missed earlier is owed a return within a few sends,
@@ -146,8 +159,9 @@ LESSON_JS = r"""(async () => {
     const now = learnCur;
     out.recycle.seen.push(now);
     if (now === sent && out.recycle.came_back_at === null) { out.recycle.came_back_at = i + 2; break; }
+    before = $('cw-learn-count').textContent;
     chip(now).click();
-    await sleep(3200);
+    await sounded(before);
   }
 
   $('cw-learn-stop').click();
