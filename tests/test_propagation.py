@@ -11,6 +11,7 @@ but the things about the ionosphere that must never come out backwards.
 Nothing here touches the network. The model is arithmetic over a flux figure, a
 sun angle and a K index; the fetching is somebody else's job.
 """
+# runtests: alone - it times the reach map against a budget, so it runs by itself after the rest.
 import math
 import sys
 from datetime import datetime, timedelta, timezone

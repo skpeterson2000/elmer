@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-01
 
+- The band-quality test runs by itself after the rest, because it times the reach map, and a Windows runner busy with other scripts made it more than a second.
 - The station clock opened by the Station clock button is a page to look at rather than a screen saver: a bar on the map steps between the map, the moon, the sky and HF absorption by name, arrow, swipe or arrow key, holds the one chosen, resumes the turn, and returns, and a touch no longer sends it away. Opened by the clocks in the top bar, or by itself after the quiet spell, it is the screen saver as before.
 - A test whose Chromium quits before it answers starts another, up to three times, as a slow one does, rather than failing with an error about a variable never set.
 - The station clock's night sky takes its turn only after sunset, and names stars for a fix, with their bearings, and Polaris's height only once the sun is six degrees down and the stars can be seen; just after sunset it gives the chart, the planets and the star-sight times, and says when the fix stars will come.
