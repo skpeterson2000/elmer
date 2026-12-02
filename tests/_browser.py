@@ -22,6 +22,7 @@ with nothing printed.
 """
 import atexit, base64, contextlib, functools, http.server, json, os, shutil, socket, struct, subprocess
 import re, tempfile, threading, time, urllib.request
+from pathlib import Path
 
 ANSWER_S = 60.0             # the longest the browser may be silent before the test fails
 
@@ -296,6 +297,26 @@ class _Socket:
                 return msg.get("result", msg)
 
 
+def _profile_base(chromium):
+    """Where a throwaway profile goes: the system's temporary folder, except
+    for a browser that is a snap (Ubuntu's chromium is), which has a /tmp of
+    its own, private, under /tmp/snap-private-tmp. A profile made in our /tmp
+    was written into the snap's: ours stayed empty, our rmtree removed the
+    empty folder, and the profile - about 280 files - stayed in the snap's
+    until a reboot. A suite run left some 20,000 there, and the runs of a
+    few weeks filled /tmp's million inodes on 2026-12-02, so that nothing
+    could be made in /tmp at all. A snap can write in ~/snap/<name>/common,
+    and so can we, so the profile goes there and is thrown away whole."""
+    if chromium and (str(chromium).startswith("/snap/") or os.path.realpath(chromium) == "/usr/lib/snapd/snapd"):
+        base = Path.home() / "snap" / Path(chromium).name / "common"
+        try:
+            base.mkdir(parents=True, exist_ok=True)
+            return str(base)
+        except OSError:
+            pass
+    return None
+
+
 class _Browser:
     """A headless Chromium, and the pages it is asked to drive."""
 
@@ -303,8 +324,9 @@ class _Browser:
         self.port = port
         # A profile of its own, thrown away after: a headless browser sharing
         # the profile of the one the person is using would be a tab in their
-        # face on Windows, and a locked profile elsewhere.
-        self.profile = tempfile.mkdtemp(prefix="elmer-browser-")
+        # face on Windows, and a locked profile elsewhere. Made where we can
+        # see it to throw it away (_profile_base).
+        self.profile = tempfile.mkdtemp(prefix="elmer-browser-", dir=_profile_base(chromium))
         self.proc = subprocess.Popen(
             [chromium, "--headless=new", "--disable-gpu", "--no-sandbox",
              "--disable-dev-shm-usage", f"--remote-debugging-port={port}",

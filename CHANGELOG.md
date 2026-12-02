@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-02
 
+- The tests' browser, when it is Ubuntu's snap chromium, keeps its throwaway profile where the tests can throw it away: in /tmp the snap wrote it into a /tmp of its own that the cleanup could not see, about 20,000 files a suite run, until the computer's /tmp ran out of room for files.
 - The station clock's map shows NOAA's OVATION aurora forecast in place of the K index's rule of thumb once its pictures from outside are switched on: the chance of seeing it overhead everywhere, as a green glow, with the forecast's time and the chance at the QTH, asked for every thirty minutes; an old forecast gives way to the rule again, and says so.
 
 ## 2026-12-01
