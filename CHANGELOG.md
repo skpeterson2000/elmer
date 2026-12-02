@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-02
 
+- The station clock's bands carry their own colors, with the swatch beside each name, as they do on the band plan, the reach map and every other page, rather than plain white.
 - On Windows the tests' browser profile is removed when the browser closes, tried again for a few seconds while the browser's own processes still hold its files: one try left it in the temporary folder, every time.
 - The D-RAP test no longer asks NOAA for the station clock's radar, lightning, cloud, aurora and warnings: with the pictures from outside switched on its page asked for all of them, which a test must never do, and on CI's Windows runner the page waited on them past a minute. Every test that switches them on now stops all but its own, and a new source that is not stopped fails the test rather than reaching the network.
 - The tests' browser, when it is Ubuntu's snap chromium, keeps its throwaway profile where the tests can throw it away: in /tmp the snap wrote it into a /tmp of its own that the cleanup could not see, about 20,000 files a suite run, until the computer's /tmp ran out of room for files.

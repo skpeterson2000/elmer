@@ -28,6 +28,15 @@ const pad = n => String(n).padStart(2, '0');
 // "20 m" in the band plan, "20m" in the model: compared as written they never
 // matched (shackclock.band_key says the same on the server).
 const bandKey = name => String(name || '').replace(/\s+/g, '').toLowerCase();
+/* A band's name in its own color with its swatch, as every other page
+   prints it (elmer.js bandTag; the colors are palette.py's). */
+const BAND_CSS = {};
+(CK.palette || []).forEach(b => { BAND_CSS[b.key] = b.css; });
+function bandName(name) {
+  const css = BAND_CSS[bandKey(name)];
+  return css ? '<span class="name band-tag" style="--band:var(--' + css + ')"><i class="band-swatch"></i>' + esc(name) + '</span>'
+             : '<span class="name">' + esc(name) + '</span>';
+}
 
 function localTime(d, seconds) {
   if (CK.clock24) return pad(d.getHours()) + ':' + pad(d.getMinutes()) + (seconds ? ':' + pad(d.getSeconds()) : '');
@@ -1268,7 +1277,7 @@ function paintBands(o) {
       at(h.at) + ' ' + h.score + '/100"></i>').join('');
     const mine = !CK.permitted || CK.permitted.indexOf(bandKey(b.band)) >= 0;
     return '<div class="ck-band ' + QUALITY(score) + (mine ? '' : ' not-yours') + '">' +
-      '<span class="name">' + esc(b.band) + '</span><span class="word">' + esc((b.now && b.now.label) || '') +
+      bandName(b.band) + '<span class="word">' + esc((b.now && b.now.label) || '') +
       '</span><span class="ck-strip">' + cells + '</span></div>';
   }).join('');
   // How good the outlook has been, from this unit's own record, with the

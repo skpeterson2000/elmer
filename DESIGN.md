@@ -3487,9 +3487,12 @@ its place - so the one on band b in slot s is (s - b) mod 18. That day
 three were marked off the air. A status changes and a schedule does not,
 so the panel is the schedule and says so.
 
-**The bands panel** dims the bands the station's class may not use (11 m,
-CB, never), and with no class on the record dims nothing - the clock is not
-the place to tell anybody what is not theirs. 6 m is left out: above about
+**The bands panel** names each band in its own color with its swatch, as
+every page does (palette.py): the clock is a page of its own and never
+loaded the palette, so its bands were plain white until Scott asked for
+them to match (2026-12-02). It dims the bands the station's class may not
+use (11 m, CB, never), and with no class on the record dims nothing - the
+clock is not the place to tell anybody what is not theirs. 6 m is left out: above about
 30 MHz the model has nothing to say, and the band plan reports what the
 network sees instead. Under the bands, the forecast's own record: its mean
 MUF error six hours ahead with the count of readings, from the unit's
