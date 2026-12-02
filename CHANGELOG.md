@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-01
 
+- A test whose Chromium quits before it answers starts another, up to three times, as a slow one does, rather than failing with an error about a variable never set.
 - The station clock's night sky takes its turn only after sunset, and names stars for a fix, with their bearings, and Polaris's height only once the sun is six degrees down and the stars can be seen; just after sunset it gives the chart, the planets and the star-sight times, and says when the fix stars will come.
 
 ## 2026-11-30

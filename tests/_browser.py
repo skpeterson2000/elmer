@@ -312,6 +312,11 @@ class _Browser:
              f"--window-size={w},{h}", *flags, "about:blank"],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.sock = None
+        # Unset until it answers. A Chromium that quits before answering
+        # leaves the loop by its break, not its end, and that was an
+        # UnboundLocalError, which the caller does not retry, rather than a
+        # launch flake, which it does.
+        version = None
         for _ in range(200):          # a cold Chromium on a Pi can take 30 s to answer
             try:
                 version = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json/version"))
@@ -320,11 +325,11 @@ class _Browser:
                 if self.proc.poll() is not None:
                     break
                 time.sleep(0.2)
-        else:
-            version = None
         if not version:
+            quit_early = self.proc.poll() is not None
             self.close()
-            raise _LaunchFlake("chromium never answered on the debugging port")
+            raise _LaunchFlake("chromium quit before it answered on the debugging port" if quit_early
+                               else "chromium never answered on the debugging port")
         self.sock = _Socket(port, version["webSocketDebuggerUrl"].split(f":{port}", 1)[1])
 
     def alive(self):
