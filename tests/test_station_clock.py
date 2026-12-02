@@ -19,7 +19,9 @@ What is being proved, and why:
   the snapshot every page reads), and awards nothing: the Propagation
   page's medal is for somebody looking at the sky.
 - In a real browser at 800x480, 1280x720, 1920x1080 and 3840x2160, and
-  on a tall 600x1024: nothing overflows; the clocks and the map are always
+  on a tall 600x1024: nothing overflows; the parks pinned on the map are
+  the ones the panel lists - its rows trimmed to fit, or the panel left out,
+  and the pins follow - each a tree in its band's color, as on the reach map; the clocks and the map are always
   there; panels are left out whole and only from the lowest rank; the sky
   carries its age; the bands say what their strip is, and the forecast's
   score only once there is one, with its count; and the page asks nothing of
@@ -288,6 +290,18 @@ new Promise(async resolve => {
     bands: (document.querySelector('#ck-bands .body') || {}).textContent || '',
     dimmed: [...document.querySelectorAll('#ck-bands .ck-band.not-yours .name')].map(e => e.textContent),
     rated: [...document.querySelectorAll('#ck-spots .ck-spot .how')].length,
+    // The parks the panel shows, and the parks pinned on the map.
+    listed: (() => { const s = document.getElementById('ck-spots');
+                     return s.hidden ? [] : [...s.querySelectorAll('.ck-spot')].filter(r => !r.hidden)
+                       .map(r => r.querySelector('b').textContent); })(),
+    pins: typeof ckPins === 'undefined' ? null : ckPins.map(r => r.call),
+    pin_color: (() => {
+      if (typeof ckPins === 'undefined' || !ckPins.length) return null;
+      ckShow('map');
+      const p = ckPins[0], c = document.getElementById('ck-canvas'), k = c.width / parseFloat(c.style.width);
+      const d = c.getContext('2d').getImageData(Math.round((p.lon + 180) / 360 * parseFloat(c.style.width) * k),
+                                                Math.round((90 - p.lat) / 180 * parseFloat(c.style.height) * k), 1, 1).data;
+      return {band: p.band, rgb: [d[0], d[1], d[2]]}; })(),
     eme: (document.querySelector('#ck-eme .body') || {}).textContent || '',
     now: ckClock && ckClock.now,
     edge: typeof CK !== 'undefined' && CK.eme && window.ckFootprint ? [-150, -90, -30, 30, 90, 150].map(l => [l, ckFootprint(l)]) : null,
@@ -403,6 +417,8 @@ def in_a_browser():
                   ("Now and the next six hours" in got.get("bands", ""), "Not yet enough" in got.get("bands", "")),
                   (True, False))
             check(name + ":   nothing asked of anywhere but the unit", got.get("away"), [])
+            check(name + ":   the parks on the map are the ones the panel shows (%d)" % len(got.get("listed") or []),
+                  got.get("pins"), got.get("listed"))
             room = got.get("room")
             check(name + ":   no panel left out while the column beside the map has room for it",
                   bool(room and room.get("fits") and w > h), False)
@@ -424,6 +440,13 @@ def in_a_browser():
                 check("on a full HD screen, all six panels", fitted, RANK)
                 check("a General's bands are none of them dimmed", got.get("dimmed"), [])
                 check("the parks on show are rated, each with its word", (got.get("rated") or 0) >= 3, True)
+                from elmer import palette
+                pin = got.get("pin_color") or {}
+                want = palette.band_color(pin.get("band") or "") or "#000000"
+                want = [int(want[i:i + 2], 16) for i in (1, 3, 5)]
+                check("  and each a tree on the map in its band's color, as on the reach map (%s, %s)"
+                      % (pin.get("band"), pin.get("rgb")),
+                      all(abs(a - b) <= 12 for a, b in zip(pin.get("rgb") or [0, 0, 0], want)), True)
         post("/api/settings", {"license_class": "Technician"})
         got = json.loads(_browser.evaluate(base + "/clock", PAGE, width=1920, height=1080, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")

@@ -3490,6 +3490,18 @@ that far on this sky, at a hundred watts in its mode - and the ones the sky
 carries come first. It is the reach map's model asked once instead of over
 a grid, and it answers "inside the skip zone" for the park down the road.
 
+**The parks the panel lists are marked on the map**, and only those (Scott,
+2026-12-02), so the map and the panel agree: when the panel gives up rows
+to fit the screen, or is left out, the trees go with them. `fit()` decides
+which rows are shown, so it is `fit()` that hands the map its pins and
+redraws it when they change. Each is the reach map's own mark for a park,
+an evergreen in the color of the band the activator is on (`spotTree` in
+bandplan.js, `parkTree` here), and the same tree is beside the call in the
+panel, so a park reads the same on every map in ELMER and its band is seen
+before it is read. Calls are labeled in the panel's order, right, left,
+above or below the tree, whichever is free first; parks close together
+keep their trees and leave the call to the panel rather than pile labels.
+
 **The beacons** are NCDXF's schedule, read from ncdxf.org on 2026-11-29:
 eighteen beacons, five frequencies, ten seconds each, a three-minute cycle
 from the top of the hour, each beacon stepping up a band as the next takes

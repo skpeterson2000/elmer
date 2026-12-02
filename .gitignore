@@ -170,3 +170,11 @@ ELMER.exe
 data/golf/.golftraxx/
 data/fieldreport.json
 data/golf/.osm/
+# The station clock's pictures from outside, kept between starts: each
+# unit's own, renewed from NOAA while the clock shows.
+data/drap.json
+data/ovation.json
+data/radar/
+data/lightning/
+data/clouds/
+data/nwr.json

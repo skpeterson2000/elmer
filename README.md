@@ -246,7 +246,7 @@ gives the map's own score at that spot, for the switch and the panel as set.
 An update shows its steps under a bar that counts them, and installs a
 package the new version needs where ELMER may; Repair sets edits aside
 rather than throwing them away. A station clock - the time, the gray
-line, the sky, the bands from here, the parks on the air and the NCDXF
+line, the sky, the bands from here, the parks on the air, marked on its map, and the NCDXF
 beacons - fits whatever screen it is on, with UTC or local time as the
 large clock, in shades of red to protect night vision, and with the moon's
 footprint and a sked partner's window for EME; the aurora's edge for the K index

@@ -30,8 +30,8 @@ const pad = n => String(n).padStart(2, '0');
 const bandKey = name => String(name || '').replace(/\s+/g, '').toLowerCase();
 /* A band's name in its own color with its swatch, as every other page
    prints it (elmer.js bandTag; the colors are palette.py's). */
-const BAND_CSS = {};
-(CK.palette || []).forEach(b => { BAND_CSS[b.key] = b.css; });
+const BAND_CSS = {}, BAND_COLOR = {};
+(CK.palette || []).forEach(b => { BAND_CSS[b.key] = b.css; BAND_COLOR[b.key] = b.color; });
 function bandName(name) {
   const css = BAND_CSS[bandKey(name)];
   return css ? '<span class="name band-tag" style="--band:var(--' + css + ')"><i class="band-swatch"></i>' + esc(name) + '</span>'
@@ -236,11 +236,63 @@ function drawMap() {
     ctx.strokeStyle = 'rgba(200,222,255,.75)'; ctx.lineWidth = Math.max(1, w / 900); ctx.stroke();
     ctx.setLineDash([]);
   }
+  if (ckScreen === 'map' && ckPins.length) drawPins(ctx, w, h, X, Y);
   mark(ckClock.sun.lat, ckClock.sun.lon, '☀', '#ffd66b');
   mark(ckClock.moon.lat, ckClock.moon.lon, '☽', '#f3f6ff');
   if (ckClock.located) mark(ckClock.lat, ckClock.lon, '◯', '#ffffff');
   const partner = CK.eme && ckClock.eme && ckClock.eme.partner;
   if (partner) mark(partner.lat, partner.lon, '◆', '#dbe4f0');
+}
+
+/* The parks the panel lists, on the map, as the reach map marks a park: an
+   evergreen, its point on the place, in the color of the band the
+   activator is on (spotTree in bandplan.js), and its callsign beside it.
+   Labeled in the panel's order, so the best placed from here come first. A
+   label goes to the right of its park, or the left, above or below,
+   whichever is free first; where none is - parks close together, as they
+   often are - the park keeps its tree and the panel has its call. */
+function parkTree(ctx, x, y, s, fill) {
+  const k = s / 7;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 2.1 * s); ctx.lineTo(x - s, y - 0.2 * s); ctx.lineTo(x - 0.45 * s, y - 0.2 * s);
+  ctx.lineTo(x - 1.25 * s, y + 0.9 * s); ctx.lineTo(x + 1.25 * s, y + 0.9 * s); ctx.lineTo(x + 0.45 * s, y - 0.2 * s);
+  ctx.lineTo(x + s, y - 0.2 * s); ctx.closePath();
+  ctx.save();
+  ctx.fillStyle = 'rgba(13,17,23,.95)'; ctx.fillRect(x - 0.32 * s - k, y + 0.9 * s, 0.64 * s + 2 * k, 0.55 * s + k);
+  ctx.fillStyle = '#c9b18a'; ctx.fillRect(x - 0.32 * s, y + 0.9 * s, 0.64 * s, 0.5 * s);
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.2 * k; ctx.strokeStyle = 'rgba(13,17,23,.95)'; ctx.stroke();
+  ctx.fillStyle = fill; ctx.fill();
+  ctx.lineWidth = 1.1 * k; ctx.strokeStyle = 'rgba(255,255,255,.9)'; ctx.stroke();
+  ctx.restore();
+}
+
+function drawPins(ctx, w, h, X, Y) {
+  const s = Math.max(4, w / 160), size = Math.max(10, w / 72);
+  const taken = ckPins.map(p => [X(p.lon) - 1.25 * s, Y(p.lat) - 2.1 * s, X(p.lon) + 1.25 * s, Y(p.lat) + 1.45 * s]);
+  if (ckClock.located) {
+    const q = Math.max(12, w / 38) / 2;
+    taken.push([X(ckClock.lon) - q, Y(ckClock.lat) - q, X(ckClock.lon) + q, Y(ckClock.lat) + q]);
+  }
+  const clear = box => box[0] >= 0 && box[2] <= w && box[1] >= 0 && box[3] <= h &&
+    !taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+  // The last in the panel drawn first, so the best placed is on top.
+  ckPins.slice().reverse().forEach(p => parkTree(ctx, X(p.lon), Y(p.lat), s, BAND_COLOR[bandKey(p.band)] || '#dbe4f0'));
+  ctx.save();
+  ctx.font = '600 ' + size + 'px ' + (getComputedStyle(document.body).getPropertyValue('--mono') || 'monospace');
+  ctx.textBaseline = 'middle';
+  ckPins.forEach(p => {
+    const x = X(p.lon), y = Y(p.lat) - 0.5 * s, tw = ctx.measureText(p.call).width, gap = 1.6 * s, half = size * 0.6;
+    const box = [[x + gap, y - half, x + gap + tw, y + half], [x - gap - tw, y - half, x - gap, y + half],
+                 [x - tw / 2, y - 2.3 * s - 2 * half, x + tw / 2, y - 2.3 * s],
+                 [x - tw / 2, y + 2.1 * s, x + tw / 2, y + 2.1 * s + 2 * half]].find(clear);
+    if (!box) return;
+    taken.push(box);
+    const ty = (box[1] + box[3]) / 2;
+    ctx.fillStyle = 'rgba(0,0,0,.7)'; ctx.fillText(p.call, box[0] + 1, ty + 1);
+    ctx.fillStyle = '#eef6ee'; ctx.fillText(p.call, box[0], ty);
+  });
+  ctx.restore();
 }
 
 /* The day-night edge as one thin line, for the plain map under HF
@@ -326,6 +378,7 @@ let ckRadar = null, ckRadarImg = null, ckRadarKey = '', ckWarn = null;
 let ckClouds = null, ckCloudImg = null, ckCloudKey = '';
 let ckLightning = null;
 let ckAurora = null, ckAuroraImg = null, ckAuroraKey = '';
+let ckPins = [], ckPinKey = '';   // the parks the panel shows, marked on the map (fit)
 
 /* The moon's face from the unit (/api/clock/moon.png): NASA's LRO map on a
    sphere turned to tonight's libration and lit from the sun's side, renewed
@@ -1221,11 +1274,17 @@ function paintSpots(sp) {
     show('ck-spots', true);
     return;
   }
-  const html = rows.map(r => {
+  const html = rows.map((r, i) => {
     let how = esc(r.band || '') + ' ' + esc(r.mode || '');
     if (r.distance != null) how += ' · ' + r.distance + ' ' + esc(CK.unit) + ' ' + r.bearing + '°';
     const word = r.rated ? '<div class="how ' + (r.works ? QUALITY(r.score || 0) : 'q0') + '">' + esc(r.label || '') + '</div>' : '';
-    return '<div class="ck-spot" data-trim="1"><div class="who"><b>' + esc(r.call) + '</b> ' + esc(r.ref) +
+    // The park's mark, as on the map: a tree in its band's color.
+    const css = BAND_CSS[bandKey(r.band)];
+    const pin = r.lat != null && r.lon != null
+      ? '<svg class="pin" viewBox="-1.4 -2.3 2.8 3.9" aria-hidden="true"' + (css ? ' style="--band:var(--' + css + ')"' : '') +
+        '><rect x="-.32" y=".9" width=".64" height=".5" fill="#c9b18a"/><path d="M0 -2.1L-1 -.2L-.45 -.2L-1.25 .9L1.25 .9' +
+        'L.45 -.2L1 -.2Z" fill="currentColor" stroke="rgba(255,255,255,.9)" stroke-width=".16" stroke-linejoin="round"/></svg>' : '';
+    return '<div class="ck-spot" data-trim="1" data-i="' + i + '"><div class="who">' + pin + '<b>' + esc(r.call) + '</b> ' + esc(r.ref) +
       ' <span class="muted">' + esc(r.name || '') + '</span><div class="tiny muted">' + how + '</div></div>' + word + '</div>';
   }).join('');
   body('ck-spots').innerHTML = html + '<div class="tiny muted" id="ck-spots-foot"></div>';
@@ -1384,6 +1443,16 @@ function fit() {
     foot.textContent = shown < total ? shown + ' of ' + total + ' activators, the best placed from here first' : '';
   }
   window.ckFitted = all.filter(p => !p.hidden).map(p => p.id);
+  // The parks on the map are the ones the panel shows, now that it is
+  // known which those are: none when the panel is left out.
+  const rows = (ckClock && ckClock.spots && ckClock.spots.rows) || [];
+  const pins = spots.hidden ? [] : trims.filter(r => !r.hidden).map(r => rows[+r.dataset.i])
+    .filter(r => r && r.lat != null && r.lon != null);
+  const key = pins.map(r => r.call + '@' + r.ref).join(' ');
+  if (key !== ckPinKey) {
+    ckPins = pins; ckPinKey = key;
+    if (ckScreen === 'map') drawScreen();
+  }
 }
 
 function layout() { drawScreen(); fit(); }
