@@ -213,6 +213,10 @@ FETCHED = [
             "the Caribbean or Guam), about 250 KB, only when there is a newer one, and the QTH's part "
             "cut out here",
      "every": "every ten minutes"},
+    {"key": "lightning", "what": "Lightning",
+     "who": "NOAA nowCOAST, nowcoast.noaa.gov - the Ocean Prediction Center's strike density from Vaisala's "
+            "networks, for the radar's region, about 3 KB, only when there is a newer one",
+     "every": "every five minutes"},
     {"key": "clouds", "what": "Cloud cover",
      "who": "NOAA nowCOAST, nowcoast.noaa.gov - the whole world's infrared picture, about 160 KB, only when "
             "there is a newer one, which is hourly",

@@ -279,6 +279,7 @@ let ckMoonImg = null, ckMoonKey = '';
 let ckDrap = null;
 let ckRadar = null, ckRadarImg = null, ckRadarKey = '', ckWarn = null;
 let ckClouds = null, ckCloudImg = null, ckCloudKey = '';
+let ckLightning = null;
 
 /* The moon's face from the unit (/api/clock/moon.png): NASA's LRO map on a
    sphere turned to tonight's libration and lit from the sun's side, renewed
@@ -301,7 +302,7 @@ function ckScreens() {
   if (CK.cycle && ckDrap && ckDrap.ok && !ckDrap.quiet) list.push('drap');
   // Radar round the QTH, when there is rain or snow on it: a clear sky is a
   // line in the sky panel instead (loadRadar, paintSky).
-  if (CK.cycle && ckRadar && ckRadar.ok && ckRadar.wet && ckRadarImg) list.push('radar');
+  if (CK.cycle && ckRadar && ckRadar.ok && (ckRadar.wet || ckStrikes().length) && ckRadarImg) list.push('radar');
   // The world's cloud, whenever there is a picture: there is always cloud.
   if (CK.cycle && ckClouds && ckClouds.ok && ckCloudImg) list.push('clouds');
   if (CK.cycle && ckClock && ckClock.located) {
@@ -600,6 +601,24 @@ async function loadRadar() {
   if (ckScreen === 'radar') drawScreen();
 }
 
+/* Lightning in the last fifteen minutes (lightning.py): marks on the radar
+   and a line in the sky panel. Every five minutes; the steps are fifteen. */
+async function loadLightning() {
+  if (!CK.fetch) return;
+  try {
+    const r = await fetch('/api/clock/lightning');
+    if (!r.ok) throw new Error(r.status);
+    ckLightning = await r.json();
+  } catch (e) {
+    console.warn('station clock: /api/clock/lightning did not answer: ' + e);
+    return;
+  }
+  if (ckClock) { paintSky(ckClock.sky); fit(); }
+  if (ckScreen === 'radar') drawScreen();
+}
+// The strikes to draw: none from a reading too old to stand for now.
+function ckStrikes() { return ckLightning && ckLightning.ok && !ckLightning.stale ? ckLightning.cells || [] : []; }
+
 async function loadWarnings() {
   if (!CK.fetch) return;
   try {
@@ -671,6 +690,20 @@ function drawRadar() {
     ctx.closePath();
     ctx.strokeStyle = a.over ? 'rgba(255,90,90,.95)' : 'rgba(255,190,80,.9)'; ctx.lineWidth = 2; ctx.stroke();
   }));
+  // Lightning in the last fifteen minutes: a mark, bigger as it is heavier,
+  // bright on a dark edge so it reads over any color of rain. The cells are
+  // 8 km and touch in a busy storm, where a mark each made a hatched block:
+  // the heaviest are marked first, and none within two marks of another,
+  // so a storm reads as a field of strikes and a lone strike keeps its own.
+  const unit = Math.max(1, h / 400), kept = [];
+  ckStrikes().slice().sort((a, b) => b[2] - a[2]).forEach(([lat, lon, lvl]) => {
+    const x = X(lon), y = Y(lat), r = (1.6 + lvl) * unit;
+    if (kept.some(([kx, ky]) => Math.hypot(kx - x, ky - y) < 4.4 * unit + 2 * r)) return;
+    kept.push([x, y]);
+    ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r);
+    ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 3.2; ctx.stroke();
+    ctx.strokeStyle = '#fff36b'; ctx.lineWidth = 1.6; ctx.stroke();
+  });
   // Rings round the QTH in the operator's units, and the QTH.
   const qx = X(d.lon), qy = Y(d.lat), perMi = h / ((d.north - d.south) * 110.57 / MI_KM);
   const rings = CK.unit === 'km' ? [100, 200].map(k => [k / MI_KM, k + ' km']) : [[50, '50 mi'], [100, '100 mi']];
@@ -688,12 +721,20 @@ function drawRadar() {
 
   const n = d.nearest, over = n && n.mi <= 3;
   const old = d.age_minutes > 20;
+  const lt = ckLightning && ckLightning.ok && !ckLightning.stale ? ckLightning.nearest : null;
   const words = [{text: 'Radar', big: true},
     over ? 'Rain or snow over the QTH now' : n ? 'Nearest rain or snow: ' + distWords(n.mi) + ' ' + compass(n.bearing) : null,
-    ...((ckWarn && ckWarn.alerts) || []).slice(0, 2).map(a => a.event + (a.over ? ', over the QTH' : '')),
+    lt ? 'Lightning, the last 15 minutes: ' + distWords(lt.mi) + ' ' + compass(lt.bearing) + ' (+)' : null,
+    // A line a kind of warning, with how many when there are several.
+    ...Object.entries(((ckWarn && ckWarn.alerts) || []).reduce((kinds, a) => {
+      const k = kinds[a.event] || (kinds[a.event] = {n: 0, over: false});
+      k.n += 1; k.over = k.over || a.over === true;
+      return kinds;
+    }, {})).slice(0, 2).map(([event, k]) => event + (k.n > 1 ? ' (' + k.n + ')' : '') + (k.over ? ', over the QTH' : '')),
     {text: 'NOAA nowCOAST, ' + at(d.time) + (old ? ' (' + ageWords(d.age_minutes) + ' old' +
            (d.failing_since ? '; nowCOAST has not answered since ' + when(d.failing_since) : '') + ')' : ''), small: true},
-    {text: 'Light echoes blue and green, heavy yellow to red. Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
+    {text: 'Light echoes blue and green, heavy yellow to red.' + (lt ? ' Lightning from Vaisala\'s networks, gridded by NOAA\'s Ocean Prediction Center.' : '') +
+           ' Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
   wordsClear(ctx, w, h, words, ckRadarImg, qx, qy);
 }
 
@@ -1005,24 +1046,37 @@ function paintSky(sky) {
    sound, each on a line of its own, and its transmitter, which is the
    frequency to listen on; with none, one line, and the radar's clear sky
    in it when there is no rain to give the radar a turn. */
+function lightningLine() {
+  const lg = ckLightning;
+  if (!lg || !lg.on || !lg.covered || !lg.ok) return null;
+  if (lg.stale) return {old: 'lightning reading ' + ageWords(lg.age_minutes) + ' old' +
+                             (lg.failing_since ? ', nowCOAST not answering since ' + when(lg.failing_since) : '')};
+  const n = lg.nearest;
+  if (n && n.mi <= lg.near_mi) return {near: 'Lightning ' + distWords(n.mi) + ' ' + compass(n.bearing) + ', the last 15 minutes'};
+  return {clear: 'no lightning within ' + distWords(lg.near_mi)};
+}
+
 function weatherLines() {
-  const wn = ckWarn, rd = ckRadar;
+  const wn = ckWarn, rd = ckRadar, lt = lightningLine();
+  const bolt = lt && lt.near ? '<div class="ck-warn"><b>' + esc(lt.near) + '</b></div>' : '';
+  const stale = lt && lt.old ? '<div class="tiny ck-old">' + esc(lt.old) + '</div>' : '';
   if (!wn || !wn.on || !wn.covered) {
-    return rd && rd.on && rd.ok && !rd.wet ? '<div class="tiny">Radar: no rain or snow within ' + distWords(170) + '</div>' : '';
+    return bolt + (rd && rd.on && rd.ok && !rd.wet ? '<div class="tiny">Radar: no rain or snow within ' + distWords(170) +
+                   (lt && lt.clear ? ', ' + lt.clear : '') + '</div>' : '') + stale;
   }
   const tx = wn.tx, radio = 'NWR ' + esc(tx.call) + ' ' + esc(tx.site) + ', ' + esc(tx.freq) + ' MHz';
   const silent = wn.failing_since ? '; the NWS has not answered since ' + when(wn.failing_since) : '';
-  if (!wn.ok) return '<div class="tiny ck-old">Weather warnings not in hand yet' + silent + ' (' + radio + ')</div>';
+  if (!wn.ok) return bolt + '<div class="tiny ck-old">Weather warnings not in hand yet' + silent + ' (' + radio + ')</div>' + stale;
   const alerts = wn.alerts || [];
   if (!alerts.length) {
-    const clear = rd && rd.ok && !rd.wet ? ', radar clear' : '';
-    return '<div class="tiny">No weather warnings' + clear + ' (' + radio + ')' +
-           (silent ? '<span class="ck-old">' + silent + '</span>' : '') + '</div>';
+    const clear = (rd && rd.ok && !rd.wet ? ', radar clear' : '') + (lt && lt.clear ? ', ' + lt.clear : '');
+    return bolt + '<div class="tiny">No weather warnings' + clear + ' (' + radio + ')' +
+           (silent ? '<span class="ck-old">' + silent + '</span>' : '') + '</div>' + stale;
   }
-  return alerts.slice(0, 3).map(a => '<div class="ck-warn"><b>' + esc(a.event) + '</b>' +
+  return bolt + alerts.slice(0, 3).map(a => '<div class="ck-warn"><b>' + esc(a.event) + '</b>' +
       (a.ends ? ' until ' + at(a.ends) : '') + (a.over ? ', over the QTH' : '') + '</div>').join('') +
     (alerts.length > 3 ? '<div class="tiny">and ' + (alerts.length - 3) + ' more</div>' : '') +
-    '<div class="tiny muted">' + radio + (silent ? '<span class="ck-old">' + silent + '</span>' : '') + '</div>';
+    '<div class="tiny muted">' + radio + (silent ? '<span class="ck-old">' + silent + '</span>' : '') + '</div>' + stale;
 }
 
 function paintSun(d) {
@@ -1318,6 +1372,8 @@ loadRadar();
 setInterval(loadRadar, 10 * 60 * 1000);
 loadWarnings();
 setInterval(loadWarnings, 2 * 60 * 1000);
+loadLightning();
+setInterval(loadLightning, 5 * 60 * 1000);
 loadClouds();
 setInterval(loadClouds, 20 * 60 * 1000);
 setInterval(loadClock, 60 * 1000);

@@ -131,7 +131,8 @@ you switch on the station clock's pictures from outside, NOAA SWPC's
 D-region absorption map (D-RAP), at most every ten minutes; NOAA nowCOAST's
 radar picture for the whole region the QTH is in (the lower 48, Alaska,
 Hawaii, the Caribbean or Guam), at most every ten minutes and only when
-there is a newer one; the National Weather Service's alerts for the state
+there is a newer one; its lightning strike density for the same region, at
+most every five minutes and only when there is a newer one; the National Weather Service's alerts for the state
 or states of the QTH's NOAA Weather Radio transmitter, at most every two
 minutes; NOAA's global infrared cloud mosaic, the whole world's, at most
 every twenty minutes and the picture only when the hourly one has turned;
@@ -3417,7 +3418,23 @@ down by half: under the night, half the world's cloud was dark, and the
 infrared sees it as well as by day. NOAA's own description gives the
 mosaic a latency of two to three hours, and the screen says so with its
 age. It takes its turn whenever there is a picture, because there is
-always cloud. The screens' words now share one placement (`wordsClear`):
+always cloud. **Lightning** came fourth (`lightning.py`), and waited first on whose it
+is: nowCOAST's layer is the NWS Ocean Prediction Center's 8 km grid of
+Vaisala's NLDN and GLD360 networks, whose own data is licensed, and OPC's
+product description says the grid "is considered a derived product and is
+therefore acceptable for distribution to the public". It is asked for the
+radar's region at the grid's grain - the lower 48 is 1000 by 500, 3 KB - at
+most every five minutes, a new step every fifteen, about eight minutes
+behind; lightning changes fastest and costs least. The cells are read by
+color into light, moderate and heavy, marked on the radar heaviest first
+with none within two marks of another (a cross a cell made a hatched block
+of a busy storm), and the nearest within 100 miles is a line in the sky
+panel. The one thing it must never do is call an old reading a clear sky,
+and nowCOAST has had outages of this layer: past 45 minutes the clock says
+how old the reading is, draws nothing from it, and does not say "no
+lightning". The guide's radar figure is Phoenix, where the radar, the
+lightning and the warnings were all taken together the same night.
+The screens' words now share one placement (`wordsClear`):
 the corner that hides least of what is drawn and keeps the QTH in sight.
 The rest of the fetched screens are planned in docs/plans/clock-screens.md.
 

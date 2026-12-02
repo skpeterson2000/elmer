@@ -38,7 +38,7 @@ from . import (
     diagnostics, difficulty, discovery, exams, explain, fieldkit,
     fieldreport, forecastlog, game, gating, geo, geocode, golf,
     golfmap, gps, groundwave, hall, host, ionosonde,
-    landmarks, ledger, library, logbook, logs, mail, manuals, monitoring, nanovna,
+    landmarks, ledger, library, lightning, logbook, logs, mail, manuals, monitoring, nanovna,
     netcontrol, netwatch, nightsky, nwr, op25, drap, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
     paths, personal, phonegps, places, pota, prints, programs, provenance,
     palette, peeking, propagation, qr, radar, ranks, reachout, references, regional,
@@ -1318,6 +1318,33 @@ def api_clock_radar():
             out.update({k: v[k] for k in ("west", "east", "south", "north", "echoes", "nearest")})
             out["wet"] = v["nearest"] is not None
             out["lat"], out["lon"] = here
+    return jsonify(out)
+
+
+@app.route("/api/clock/lightning")
+def api_clock_lightning():
+    """Lightning round the QTH in the last fifteen minutes, NOAA OPC's
+    strike density of Vaisala's networks from nowCOAST, for the station
+    clock - only when the operator has switched on the clock's pictures
+    from outside. The radar's region is asked for, never the QTH, at most
+    every five minutes (lightning.current); the strikes in the radar's view
+    and the nearest are found here."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    if not profile["settings"].get("clock_fetch"):
+        return jsonify({"on": False})
+    here = _clock_place(connection, profile)
+    region = radar.region_for(*here) if here else None
+    if region is None:
+        return jsonify({"on": True, "covered": False, "located": here is not None})
+    out = lightning.current(region)
+    out.update(on=True, covered=True, near_mi=lightning.LIGHTNING_NEAR_MI)
+    if out["ok"]:
+        try:
+            out.update(lightning.near(region, out["time"], here[0], here[1]))
+        except Exception:
+            log.exception("Lightning: the strikes round the QTH could not be found")
+            out["ok"] = False
     return jsonify(out)
 
 

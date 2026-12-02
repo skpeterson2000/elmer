@@ -190,6 +190,13 @@ def current(region, now=None):
     return out
 
 
+def view_box(lat, lon):
+    """The view round the QTH as (west, east, south, north), before it is
+    cut to the picture's pixels: what lightning.py keeps its marks to."""
+    half_lon = VIEW_HALF_LAT * 2 / max(0.2, math.cos(math.radians(lat)))
+    return lon - half_lon, lon + half_lon, lat - VIEW_HALF_LAT, lat + VIEW_HALF_LAT
+
+
 def held(region):
     """When the picture held for a region was made, or None. Asks nothing."""
     return _load(region["key"])["time"]
@@ -224,11 +231,11 @@ def view(region, lat, lon, when):
     arr = _pixels(region, when)
     height, width = arr.shape[:2]
     w, e, s, n = region["box"]
-    half_lon = VIEW_HALF_LAT * 2 / max(0.2, math.cos(math.radians(lat)))
-    x0 = int(round((lon - half_lon - w) / (e - w) * width))
-    x1 = int(round((lon + half_lon - w) / (e - w) * width))
-    y0 = int(round((n - (lat + VIEW_HALF_LAT)) / (n - s) * height))
-    y1 = int(round((n - (lat - VIEW_HALF_LAT)) / (n - s) * height))
+    vw, ve, vs, vn = view_box(lat, lon)
+    x0 = int(round((vw - w) / (e - w) * width))
+    x1 = int(round((ve - w) / (e - w) * width))
+    y0 = int(round((n - vn) / (n - s) * height))
+    y1 = int(round((n - vs) / (n - s) * height))
     cut = np.zeros((y1 - y0, x1 - x0, 4), dtype=np.uint8)
     sx0, sx1, sy0, sy1 = max(0, x0), min(width, x1), max(0, y0), min(height, y1)
     if sx1 > sx0 and sy1 > sy0:

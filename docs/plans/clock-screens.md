@@ -297,7 +297,11 @@ Pillow cuts and recolors on the server once per fetch.
    the transmitter that cover its QTH, and none where none does.
 8. **Lightning's source.** nowCOAST's layer does not name its detection
    network. To be found out before it is built: whose data it is and on
-   what terms, since some lightning networks are licensed.
+   what terms, since some lightning networks are licensed. - Found
+   (2026-12-02): the NWS Ocean Prediction Center's 8 km grid of Vaisala's
+   NLDN and GLD360, which OPC's product description
+   (ocean.weather.gov/lightning/lightning_pdd.php) calls "a derived product
+   and ... therefore acceptable for distribution to the public". Built.
 9. **The fronts.** Leave out (suggested), or show WPC's chart as a picture?
 
 **Order of work, after the D-RAP and OVATION items in section 5:**
@@ -315,5 +319,7 @@ Pillow cuts and recolors on the server once per fetch.
 11. **Clouds** - the global mosaic in place of GIBS (section 1), held the
     same way. Built: a JPEG on black, turned into a white layer on the
     unit, laid over the night; test_clock_weather.
-12. **Lightning** - once question 8 is settled.
+12. **Lightning** - once question 8 is settled. Built (`lightning.py`):
+    marks on the radar, a line in the sky panel within 100 miles, and an
+    old reading said to be old, never a clear sky; test_clock_weather.
 

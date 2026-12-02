@@ -32,6 +32,14 @@ What is being proved, and why:
 - The view round the QTH is cut at the right place: the nearest rain is
   where it was put, a speck is not weather, and the part of the view past
   the region's edge is empty, not filled with somebody else's radar.
+- Lightning is NOAA's Ocean Prediction Center's strike density of
+  Vaisala's networks, asked for the radar's region at its own 8 km grid,
+  every five minutes at most and the picture only when a newer fifteen
+  minutes is out. Its cells are read by color as light, moderate or heavy;
+  the nearest to the QTH is where it was put, and from the real reading
+  over Phoenix (tests/data/lightning_conus.png, 2026-12-02 05:15Z) it is
+  27 miles west, as it was that night. A reading past 45 minutes old says
+  it is old: an old reading is never shown as a clear sky.
 - Cloud cover is NOAA's global infrared mosaic, asked for the whole world
   (tests/data/clouds_mosaic.jpg, the real one of 2026-12-02 04:00Z, as
   ELMER asks for it): every twenty minutes at most, and the 160 KB picture
@@ -87,6 +95,23 @@ def check(label, got, want):
     if not ok:
         print("        wanted: " + repr(want))
         FAILS.append(label)
+
+
+BOLT = (34.30, -118.00)            # lightning: three cells, about 20 miles north-east of LA
+
+
+def lightning_png(strikes=True):
+    """A lower-48 lightning picture as nowCOAST sends one - 1000 by 500 at
+    the 8 km grid - with a light, a moderate and a heavy cell at BOLT."""
+    from PIL import Image
+    im = Image.new("RGBA", (1000, 500), (0, 0, 0, 0))
+    if strikes:
+        x, y = int((BOLT[1] + 130) / 70 * 1000), int((55 - BOLT[0]) / 35 * 500)
+        for dx, color in ((0, (255, 255, 204, 255)), (1, (255, 164, 0, 255)), (2, (255, 0, 0, 255))):
+            im.putpixel((x + dx, y), color)
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()
 
 
 def radar_png(rain=True, speck=True):
@@ -340,6 +365,66 @@ def forget_radar():
         f.unlink()
 
 
+def lightning_asking():
+    from elmer import lightning, radar
+    print("\n-- lightning: the radar's region, at its own grid --")
+    check("the picture for each region at 8 km: the lower 48, Alaska, Hawaii, the Caribbean, Guam",
+          [lightning.size(r) for r in radar.REGIONS], [(1000, 500), (714, 314), (186, 157), (429, 214), (143, 129)])
+    check("its colors as light, moderate, heavy: pale yellow, yellow, orange, red, magenta",
+          [lightning.level(c) for c in ((255, 255, 204), (255, 255, 0), (255, 164, 0), (255, 0, 0), (204, 0, 102))],
+          [1, 1, 2, 3, 3])
+    urls, newest, png = [], ["2026-12-02T05:15:00Z"], lightning_png()
+
+    def get(url, gzip_ok=False):
+        urls.append(url)
+        return ('<Dimension name="time" default="%s">' % newest[0]).encode() if "GetCapabilities" in url else png
+
+    lightning._get = get
+    conus = radar.region_for(*LA)
+    made = datetime(2026, 12, 2, 5, 15, tzinfo=timezone.utc).timestamp()
+    now = made + 8 * 60
+    got = lightning.current(conus, now)
+    check("asked: the time, then the picture", (got["ok"], got["age_minutes"], got["stale"], len(urls)), (True, 8, False, 2))
+    check("  the region's, 1000 by 500, at the newest time, and nothing of the QTH",
+          (all(s in urls[1] for s in ("bbox=20.0,-130.0,55.0,-60.0", "width=1000", "height=500", "time=2026-12-02T05:15:00Z")),
+           [u for u in urls if str(LA[0]) in u or str(LA[1]) in u]), (True, []))
+    lightning.current(conus, now + 120)
+    check("  not again within five minutes", len(urls), 2)
+    lightning.current(conus, now + 310)
+    check("  five minutes on, the time is asked; the same fifteen minutes is not", ["GetMap" in u for u in urls[2:]], [False])
+    near = lightning.near(conus, "2026-12-02T05:15:00Z", *LA)
+    dx = (BOLT[1] - LA[1]) * math.cos(math.radians(LA[0])) * 111.32
+    dy = (BOLT[0] - LA[0]) * 110.57
+    check("the strikes in view, and the nearest where they were put, NE, the light one nearest",
+          (len(near["cells"]), abs(near["nearest"]["mi"] - math.hypot(dx, dy) / 1.609344) <= 4,
+           30 <= near["nearest"]["bearing"] <= 70, near["nearest"]["level"]), (3, True, True, 1))
+    check("  none from London's view of them, which is no view", lightning.near(conus, "2026-12-02T05:15:00Z", 51.5, -0.1),
+          {"cells": [], "nearest": None})
+    lightning._get = lambda url, gzip_ok=False: (_ for _ in ()).throw(OSError("timed out"))
+    old = lightning.current(conus, made + 50 * 60)
+    check("an hour gone without an answer: kept, but said to be old - never a clear sky",
+          (old["ok"], old["stale"], old["failing_since"] is not None), (True, True, True))
+    forget_lightning()
+
+    print("\n-- lightning: the real reading over Phoenix --")
+    real = (DATA / "lightning_conus.png").read_bytes()
+    lightning._get = lambda url, gzip_ok=False: (b'<Dimension name="time" default="2026-12-02T05:15:00Z">'
+                                                 if "GetCapabilities" in url else real)
+    lightning.current(conus, made + 11 * 60)
+    phx = lightning.near(conus, "2026-12-02T05:15:00Z", 33.45, -112.07)
+    check("the nearest strike that night: 27 miles west of Phoenix, light", phx["nearest"], {"mi": 27, "bearing": 274, "level": 1})
+    check("  among 262 cells in view", len(phx["cells"]), 262)
+    forget_lightning()
+
+
+def forget_lightning():
+    from elmer import lightning
+    lightning._state.clear()
+    lightning._cells.clear()
+    for f in lightning.STORE.glob("*"):
+        f.unlink()
+
+
 def clouds_asking():
     from elmer import clouds
     import numpy as np
@@ -399,9 +484,12 @@ def forget_clouds():
 
 
 def routes():
-    from elmer import app as appmod, clouds, nwr, radar, shackclock, wxalerts
+    from elmer import app as appmod, clouds, lightning, nwr, radar, shackclock, wxalerts
     print("\n-- the routes, and the switch --")
     asked = []
+    lightning._get = lambda url, gzip_ok=False: asked.append(url) or (
+        ('<Dimension name="time" default="%s">' % datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:00Z")).encode()
+        if "GetCapabilities" in url else lightning_png())
     mosaic = (DATA / "clouds_mosaic.jpg").read_bytes()
     clouds._get = lambda url, gzip_ok=False: asked.append(url) or (
         b'<Dimension name="time" default="2026-12-02T04:00:00Z">' if "GetCapabilities" in url else mosaic)
@@ -412,15 +500,15 @@ def routes():
     client.set_cookie("elmer_user", "1")
     client.post("/api/settings", json={"location": {"lat": LA[0], "lon": LA[1], "short": "Los Angeles", "grid": "DM04"}})
     off = (client.get("/api/clock/radar").get_json(), client.get("/api/clock/warnings").get_json(),
-           client.get("/api/clock/clouds").get_json(), client.get("/api/clock/radar.png").status_code,
-           client.get("/api/clock/clouds.png").status_code)
-    check("off, as it comes: nothing", off, ({"on": False}, {"on": False}, {"on": False}, 404, 404))
+           client.get("/api/clock/clouds").get_json(), client.get("/api/clock/lightning").get_json(),
+           client.get("/api/clock/radar.png").status_code, client.get("/api/clock/clouds.png").status_code)
+    check("off, as it comes: nothing", off, ({"on": False}, {"on": False}, {"on": False}, {"on": False}, 404, 404))
     check("  and nothing was asked of anybody", asked, [])
     from markupsafe import escape
     page = client.get("/").get_data(as_text=True)
     check("the switch lists each source before it is on",
           [f["key"] for f in shackclock.FETCHED if str(escape(f["what"] + ": " + f["who"])) in page],
-          ["drap", "radar", "clouds", "warnings", "nwr"])
+          ["drap", "radar", "lightning", "clouds", "warnings", "nwr"])
     client.post("/api/settings", json={"clock_fetch": True})
     r = client.get("/api/clock/radar").get_json()
     check("on: the radar, wet, the nearest rain NE", (r["ok"], r["covered"], r["region"], r["wet"], 30 <= r["nearest"]["bearing"] <= 60),
@@ -432,6 +520,9 @@ def routes():
           (w["tx"]["call"], [(a["event"], a["over"]) for a in w["alerts"]]),
           ("KWO37", [("Flood Advisory", True), ("High Surf Advisory", None)]))
     check("  asked of the NWS for California only", [a for a in asked if not a.startswith("http")], ["CA"])
+    lt = client.get("/api/clock/lightning").get_json()
+    check("  the lightning: three cells, the nearest NE, fresh", (lt["ok"], len(lt["cells"]), lt["stale"],
+                                                                   30 <= lt["nearest"]["bearing"] <= 70), (True, 3, False, True))
     c = client.get("/api/clock/clouds").get_json()
     check("  the clouds, the hour's picture", (c["on"], c["ok"], c["time"]), (True, True, "2026-12-02T04:00:00Z"))
     pic = client.get("/api/clock/clouds.png")
@@ -449,6 +540,7 @@ def routes():
     client.post("/api/settings", json={"clock_fetch": False, "clock_nwr": ""})
     forget_radar()
     forget_clouds()
+    forget_lightning()
     wxalerts._state.clear()
     nwr._cache.update(listing=None, stamp=None)
 
@@ -458,7 +550,7 @@ import io, json, sys
 sys.path.insert(0, %(root)r); sys.path.insert(0, %(tests)r)
 from datetime import datetime, timezone
 import test_clock_weather as T            # the fixtures; it isolates the state first, as it must
-from elmer import app as appmod, clouds, drap, nwr, places, propagation, radar, spotlog, wxalerts
+from elmer import app as appmod, clouds, drap, lightning, nwr, places, propagation, radar, spotlog, wxalerts
 drap._fetch = lambda: open(%(quiet)r).read()
 propagation.snapshot = lambda *a, **k: {'ok': True, 'k_index': 2, 'sfi': 150, 'fetched': None}
 spotlog.live = lambda now=None: {'as_of': None, 'stale': False, 'spots': []}
@@ -470,6 +562,9 @@ radar._get = lambda url, gzip_ok=False: (T.CAPS %% datetime.now(timezone.utc).st
 _alerts = T.ALERTS if %(wet)r else {'features': [f for f in T.ALERTS['features'] if 'Small Craft' in f['properties']['event']]}
 wxalerts._fetch = lambda area: T.shifted(_alerts, datetime.now(timezone.utc))
 nwr._fetch = lambda: (_ for _ in ()).throw(OSError('not in a test'))
+_bolts = T.lightning_png(strikes=%(wet)r)
+lightning._get = lambda url, gzip_ok=False: (T.CAPS %% datetime.now(timezone.utc).strftime('%%Y-%%m-%%dT%%H:%%M:00Z')).encode() \
+    if 'GetCapabilities' in url else _bolts
 _mosaic = open(%(mosaic)r, 'rb').read()
 clouds._get = lambda url, gzip_ok=False: b'<Dimension name="time" default="2026-12-02T04:00:00Z">' \
     if 'GetCapabilities' in url else _mosaic
@@ -480,7 +575,7 @@ LOOK = """
 new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 150));
   const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
-  await until(() => window.ckFitted && ckClock && ckRadar && ckWarn && (!ckRadar.wet || ckRadarImg) && ckCloudImg, 15000);
+  await until(() => window.ckFitted && ckClock && ckRadar && ckWarn && ckLightning && (!ckRadar.wet || ckRadarImg) && ckCloudImg, 15000);
   const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).innerText || ''};
   const label = () => document.getElementById('ck-canvas').getAttribute('aria-label');
   if (out.screens.includes('radar')) { ckShow('radar'); out.label = label(); }
@@ -523,13 +618,16 @@ def in_a_browser():
                 check("  drawn and named", (got.get("label") or "").startswith("Weather radar"), True)
                 check("  the world's cloud takes its turn too, drawn and named", (got.get("clouds") or "").startswith("Cloud cover"),
                       True)
+                check("  and the lightning, in a line of its own", bool(re.search(r"Lightning \d+ mi (NE|ENE|NNE), the last 15 minutes", sky)),
+                      True)
                 check("  the sky panel says the warning over the QTH, and the transmitter to listen on",
                       ("Flood Advisory" in sky and "over the QTH" in sky, "NWR KWO37 Los Angeles, 162.550 MHz" in sky),
                       (True, True))
             else:
                 check("a clear sky: no radar screen", "radar" in (got.get("screens") or ["radar"]), False)
                 check("  one line in the sky panel says so, with the transmitter",
-                      bool(re.search(r"No weather warnings, radar clear \(NWR KWO37 Los Angeles, 162\.550 MHz\)", sky)), True)
+                      bool(re.search(r"No weather warnings, radar clear, no lightning within 100 mi \(NWR KWO37 Los Angeles, 162\.550 MHz\)",
+                                     sky)), True)
             check("  nothing asked of anywhere but the unit, by the page", got.get("away"), [])
         finally:
             server.terminate()
@@ -541,6 +639,7 @@ def main():
     refreshing()
     warnings()
     radar_asking()
+    lightning_asking()
     clouds_asking()
     routes()
     in_a_browser()

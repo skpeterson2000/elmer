@@ -1,0 +1,943 @@
+{
+ "radar_time": "2026-12-02T05:16:11Z",
+ "lightning_time": "2026-12-02T05:15:00Z",
+ "pixels": [
+  457,
+  800,
+  1600,
+  1657
+ ],
+ "qth": [
+  33.45,
+  -112.07
+ ],
+ "note": "NOAA nowCOAST's radar for the lower 48 at radar_time, cut to the south-west, its lightning strike density for the lower 48 at lightning_time (lightning_conus.png, whole), and the NWS alerts for the counties of the QTH's NOAA Weather Radio transmitter, asked a minute later: real, all taken together, for the guide's radar figure.",
+ "alerts": {
+  "type": "FeatureCollection",
+  "features": [
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.5be1f6fa58a3c226ee86cd1f7d0bb05125a74809.001.1",
+    "type": "Feature",
+    "geometry": {
+     "type": "Polygon",
+     "coordinates": [
+      [
+       [
+        -112.44,
+        32.51
+       ],
+       [
+        -112.68,
+        32.99
+       ],
+       [
+        -112.61,
+        33.49
+       ],
+       [
+        -112.03,
+        33.24
+       ],
+       [
+        -112.17,
+        32.68
+       ],
+       [
+        -112.2,
+        32.68
+       ],
+       [
+        -112.2,
+        32.55
+       ],
+       [
+        -112.22,
+        32.51
+       ],
+       [
+        -112.44,
+        32.51
+       ]
+      ]
+     ]
+    },
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.5be1f6fa58a3c226ee86cd1f7d0bb05125a74809.001.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.5be1f6fa58a3c226ee86cd1f7d0bb05125a74809.001.1",
+     "areaDesc": "Maricopa, AZ; Pinal, AZ",
+     "geocode": {
+      "SAME": [
+       "004013",
+       "004021"
+      ],
+      "UGC": [
+       "AZC013",
+       "AZC021"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/county/AZC013",
+      "https://api.weather.gov/zones/county/AZC021"
+     ],
+     "references": [],
+     "sent": "2026-12-01T22:16:00-07:00",
+     "effective": "2026-12-01T22:16:00-07:00",
+     "onset": "2026-12-01T22:16:00-07:00",
+     "expires": "2026-12-01T23:00:00-07:00",
+     "ends": "2026-12-01T23:00:00-07:00",
+     "status": "Actual",
+     "messageType": "Alert",
+     "category": "Met",
+     "severity": "Severe",
+     "certainty": "Observed",
+     "urgency": "Immediate",
+     "event": "Severe Thunderstorm Warning",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Phoenix AZ",
+     "headline": "Severe Thunderstorm Warning issued December 1 at 10:16PM MST until December 1 at 11:00PM MST by NWS Phoenix AZ",
+     "description": "SVRPSR\n\nThe National Weather Service in Phoenix has issued a\n\n* Severe Thunderstorm Warning for...\nMaricopa County in south central Arizona...\nPinal County in southeastern Arizona...\n\n* Until 1100 PM MST.\n\n* At 1016 PM MST, a severe thunderstorm was located 7 miles southwest\nof Big Horn, or 17 miles southeast of Gila Bend, moving north at 60\nmph.\n\nHAZARD...60 mph wind gusts.\n\nSOURCE...Radar indicated.\n\nIMPACT...Expect damage to roofs, siding, and trees.\n\n* Locations impacted include...\nAvondale, Goodyear, Buckeye, Estrella, Sonoran National Monument,\nBig Horn, Freeman, Bosque, Estrella Sailport, Cotton Center,\nEstrella Mountain Park, Estrella Mountain Ranch, Liberty,\nPerryville, Kaka, Mobile, Rainbow Valley and Ak-Chin Village.",
+     "instruction": "Seek shelter inside a well-built structure and stay away from\nwindows. This storm is capable of producing damaging winds.",
+     "response": "Shelter",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "SVRPSR"
+      ],
+      "WMOidentifier": [
+       "WUUS55 KPSR 020516"
+      ],
+      "eventMotionDescription": [
+       "2026-12-02T05:15:00-00:00...storm...190DEG...55KT...32.79,-112.5"
+      ],
+      "windThreat": [
+       "RADAR INDICATED"
+      ],
+      "maxWindGust": [
+       "60 MPH"
+      ],
+      "hailThreat": [
+       "RADAR INDICATED"
+      ],
+      "maxHailSize": [
+       "0.00"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "EAS-ORG": [
+       "WXR"
+      ],
+      "VTEC": [
+       "/O.NEW.KPSR.SV.W.0163.261202T0516Z-261202T0600Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-01T23:00:00-07:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "SVR"
+      ],
+      "NationalWeatherService": [
+       "SVW"
+      ]
+     }
+    }
+   },
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6ce2bc1f51a353e8fa6f50184e566a5cee20d069.001.1",
+    "type": "Feature",
+    "geometry": {
+     "type": "Polygon",
+     "coordinates": [
+      [
+       [
+        -112.39,
+        31.93
+       ],
+       [
+        -112.64,
+        32.5
+       ],
+       [
+        -112.36,
+        32.51
+       ],
+       [
+        -112.2,
+        32.51
+       ],
+       [
+        -112.2,
+        32.56
+       ],
+       [
+        -111.75,
+        32.55
+       ],
+       [
+        -111.88,
+        32.05
+       ],
+       [
+        -112.39,
+        31.93
+       ]
+      ]
+     ]
+    },
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.6ce2bc1f51a353e8fa6f50184e566a5cee20d069.001.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.6ce2bc1f51a353e8fa6f50184e566a5cee20d069.001.1",
+     "areaDesc": "Pima, AZ; Pinal, AZ",
+     "geocode": {
+      "SAME": [
+       "004019",
+       "004021"
+      ],
+      "UGC": [
+       "AZC019",
+       "AZC021"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/county/AZC019",
+      "https://api.weather.gov/zones/county/AZC021"
+     ],
+     "references": [
+      {
+       "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.84c5b08c2bf49ed4c62bc668accf5f4f8e684fb3.001.1",
+       "identifier": "urn:oid:2.49.0.1.840.0.84c5b08c2bf49ed4c62bc668accf5f4f8e684fb3.001.1",
+       "sender": "w-nws.webmaster@noaa.gov",
+       "sent": "2026-12-01T21:41:00-07:00"
+      }
+     ],
+     "sent": "2026-12-01T22:11:00-07:00",
+     "effective": "2026-12-01T22:11:00-07:00",
+     "onset": "2026-12-01T22:11:00-07:00",
+     "expires": "2026-12-01T22:45:00-07:00",
+     "ends": "2026-12-01T22:45:00-07:00",
+     "status": "Actual",
+     "messageType": "Update",
+     "category": "Met",
+     "severity": "Severe",
+     "certainty": "Observed",
+     "urgency": "Immediate",
+     "event": "Severe Thunderstorm Warning",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Tucson AZ",
+     "headline": "Severe Thunderstorm Warning issued December 1 at 10:11PM MST until December 1 at 10:45PM MST by NWS Tucson AZ",
+     "description": "At 1011 PM MST, severe thunderstorms were located along a line from\n10 miles northwest of Kaka to 8 miles east of Pisinemo, moving\nnortheast at 45 mph.\n\nHAZARD...60 mph wind gusts.\n\nSOURCE...Radar indicated.\n\nIMPACT...Expect damage to roofs, siding, and trees.\n\nLocations impacted include...\nSanta Rosa, Pisinemo, Hickiwan, Covered Wells, Anegam, San Simon,\nNorth Komelik, Palo Verde Stand, Ak Chin, Ventana, No:ligk, Vaya\nChin, Cababi, San Luis - Sells District, Santa Cruz, Mountain\nVillage, San Luis, Rincon, Sikul Himathk and San Simon West.\n\nThis includes Route 86 between mile markers 69 and 103.",
+     "instruction": "Seek shelter inside a well-built structure and stay away from\nwindows. These storms are capable of producing damaging winds.\n\nIntense thunderstorm lines can produce brief tornadoes and widespread\nsignificant wind damage. Although a tornado is not immediately\nlikely, it is best to move to an interior room on the lowest floor of\na building. These storms may cause serious injury and significant\nproperty damage.",
+     "response": "Shelter",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "SVSTWC"
+      ],
+      "WMOidentifier": [
+       "WWUS55 KTWC 020511"
+      ],
+      "NWSheadline": [
+       "SEVERE THUNDERSTORM WARNING REMAINS IN EFFECT UNTIL 1045 PM MST FOR NORTH CENTRAL PIMA AND SOUTHWESTERN PINAL COUNTIES"
+      ],
+      "eventMotionDescription": [
+       "2026-12-02T04:41:00-00:00...storm...245DEG...36KT...32.5,-112.74 32.23,-112.62 31.87,-112.51"
+      ],
+      "windThreat": [
+       "RADAR INDICATED"
+      ],
+      "maxWindGust": [
+       "60 MPH"
+      ],
+      "hailThreat": [
+       "RADAR INDICATED"
+      ],
+      "maxHailSize": [
+       "0.00"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "EAS-ORG": [
+       "WXR"
+      ],
+      "VTEC": [
+       "/O.CON.KTWC.SV.W.0341.000000T0000Z-261202T0545Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-01T22:45:00-07:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "SVS"
+      ],
+      "NationalWeatherService": [
+       "SVW"
+      ]
+     }
+    }
+   },
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.89e5720e1dda3df9493e2510c26750decb0e0883.001.1",
+    "type": "Feature",
+    "geometry": {
+     "type": "Polygon",
+     "coordinates": [
+      [
+       [
+        -113.32,
+        33.09
+       ],
+       [
+        -112.7,
+        33.74
+       ],
+       [
+        -112.4,
+        33.46
+       ],
+       [
+        -111.92,
+        32.77
+       ],
+       [
+        -112.05,
+        32.77
+       ],
+       [
+        -112.05,
+        32.72
+       ],
+       [
+        -112.15,
+        32.72
+       ],
+       [
+        -112.15,
+        32.68
+       ],
+       [
+        -112.2,
+        32.68
+       ],
+       [
+        -112.2,
+        32.51
+       ],
+       [
+        -112.77,
+        32.51
+       ],
+       [
+        -113.05,
+        32.82
+       ],
+       [
+        -113.32,
+        33.09
+       ]
+      ]
+     ]
+    },
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.89e5720e1dda3df9493e2510c26750decb0e0883.001.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.89e5720e1dda3df9493e2510c26750decb0e0883.001.1",
+     "areaDesc": "Aguila Valley; Northwest Valley; Tonopah Desert; Gila Bend; Buckeye/Avondale; Northwest Pinal County; West Pinal County; Sonoran Desert Natl Monument",
+     "geocode": {
+      "SAME": [
+       "004013",
+       "004021"
+      ],
+      "UGC": [
+       "AZZ534",
+       "AZZ537",
+       "AZZ538",
+       "AZZ539",
+       "AZZ540",
+       "AZZ553",
+       "AZZ554",
+       "AZZ559"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/forecast/AZZ534",
+      "https://api.weather.gov/zones/forecast/AZZ537",
+      "https://api.weather.gov/zones/forecast/AZZ538",
+      "https://api.weather.gov/zones/forecast/AZZ539",
+      "https://api.weather.gov/zones/forecast/AZZ540",
+      "https://api.weather.gov/zones/forecast/AZZ553",
+      "https://api.weather.gov/zones/forecast/AZZ554",
+      "https://api.weather.gov/zones/forecast/AZZ559"
+     ],
+     "references": [],
+     "sent": "2026-12-01T21:50:00-07:00",
+     "effective": "2026-12-01T21:50:00-07:00",
+     "onset": "2026-12-01T21:50:00-07:00",
+     "expires": "2026-12-01T22:45:00-07:00",
+     "ends": null,
+     "status": "Actual",
+     "messageType": "Alert",
+     "category": "Met",
+     "severity": "Moderate",
+     "certainty": "Observed",
+     "urgency": "Expected",
+     "event": "Special Weather Statement",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Phoenix AZ",
+     "headline": "Special Weather Statement issued December 1 at 9:50PM MST by NWS Phoenix AZ",
+     "description": "At 950 PM MST, Doppler radar was tracking a line of strong\nthunderstorms extending from 11 miles southeast of Sundad to 22 miles\nsouth of Gila Bend Auxiliary Field, or extending from 22 miles\nnorthwest of Gila Bend to 27 miles south of Gila Bend, moving\nnortheast at 40 mph.\n\nHAZARD...Wind gusts up to 50 mph.\n\nSOURCE...Radar indicated.\n\nIMPACT...Gusty winds could knock down tree limbs and blow around\nunsecured objects.\n\nLocations impacted include...\nAvondale, Goodyear, Buckeye, Gila Bend, Tonopah, Estrella, Cotton\nCenter, Bosque, Sonoran National Monument, Gila Bend Auxiliary\nField, Painted Rock Dam, Big Horn, Palo Verde, Estrella Mountain\nRanch, Liberty, Freeman, Estrella Mountain Park, Perryville and\nPalo Verde Nuclear Generation Station.",
+     "instruction": "Monitor the weather situation closely and be alert for threatening\nweather conditions.",
+     "response": "Execute",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "SPSPSR"
+      ],
+      "WMOidentifier": [
+       "WWUS85 KPSR 020450"
+      ],
+      "NWSheadline": [
+       "A LINE OF STRONG THUNDERSTORMS WILL IMPACT MARICOPA AND PINAL COUNTIES UNTIL 1045 PM MST"
+      ],
+      "eventMotionDescription": [
+       "2026-12-02T04:50:00-00:00...storm...214DEG...34KT...33.08,-113.09 32.87,-112.9 32.57,-112.7"
+      ],
+      "maxWindGust": [
+       "50 MPH"
+      ],
+      "maxHailSize": [
+       "0.00"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "EAS-ORG": [
+       "WXR"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "SPS"
+      ],
+      "NationalWeatherService": [
+       "SPS"
+      ]
+     }
+    }
+   },
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.95f3d4de69acaba2ca1602cfa3fcfcd7b8158513.001.1",
+    "type": "Feature",
+    "geometry": null,
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.95f3d4de69acaba2ca1602cfa3fcfcd7b8158513.001.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.95f3d4de69acaba2ca1602cfa3fcfcd7b8158513.001.1",
+     "areaDesc": "Western Pima County Including Ajo/Organ Pipe Cactus National Monument; Tohono O'odham Nation including Sells; Upper Santa Cruz River and Altar Valleys including Nogales; Tucson Metro Area including Tucson/Green Valley/Marana/Vail; South Central Pinal County including Eloy/Picacho Peak State Park; Southeast Pinal County including Kearny/Mammoth/Oracle; Dragoon/Mule/Huachuca and Santa Rita Mountains including Bisbee/Canelo Hills/Madera Canyon; Santa Catalina and Rincon Mountains including Mount Lemmon/Summerhaven; Baboquivari Mountains including Kitt Peak",
+     "geocode": {
+      "SAME": [
+       "004019",
+       "004021",
+       "004023",
+       "004003"
+      ],
+      "UGC": [
+       "AZZ501",
+       "AZZ502",
+       "AZZ503",
+       "AZZ504",
+       "AZZ505",
+       "AZZ506",
+       "AZZ513",
+       "AZZ514",
+       "AZZ515"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/forecast/AZZ501",
+      "https://api.weather.gov/zones/forecast/AZZ502",
+      "https://api.weather.gov/zones/forecast/AZZ503",
+      "https://api.weather.gov/zones/forecast/AZZ504",
+      "https://api.weather.gov/zones/forecast/AZZ505",
+      "https://api.weather.gov/zones/forecast/AZZ506",
+      "https://api.weather.gov/zones/forecast/AZZ513",
+      "https://api.weather.gov/zones/forecast/AZZ514",
+      "https://api.weather.gov/zones/forecast/AZZ515"
+     ],
+     "references": [
+      {
+       "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ea8c260cda19875f334b446c6346ca80452c1ab2.001.1",
+       "identifier": "urn:oid:2.49.0.1.840.0.ea8c260cda19875f334b446c6346ca80452c1ab2.001.1",
+       "sender": "w-nws.webmaster@noaa.gov",
+       "sent": "2026-12-01T02:16:00-07:00"
+      }
+     ],
+     "sent": "2026-12-01T14:28:00-07:00",
+     "effective": "2026-12-01T14:28:00-07:00",
+     "onset": "2026-12-01T14:28:00-07:00",
+     "expires": "2026-12-02T05:00:00-07:00",
+     "ends": "2026-12-02T11:00:00-07:00",
+     "status": "Actual",
+     "messageType": "Update",
+     "category": "Met",
+     "severity": "Moderate",
+     "certainty": "Likely",
+     "urgency": "Expected",
+     "event": "Wind Advisory",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Tucson AZ",
+     "headline": "Wind Advisory issued December 1 at 2:28PM MST until December 2 at 11:00AM MST by NWS Tucson AZ",
+     "description": "* WHAT...South to southwest winds 25 to 35 mph with gusts 45 mph. The\nstrongest winds will occur this afternoon through Wednesday\nmorning. Gusts to 50 mph will be possible in the higher terrain and\nwith any thunderstorms.\n\n\n* WHERE...Pima, southeast Pinal and Santa Cruz counties. This\nincludes the Tucson Metro Area and the Tohono O'odham Nation.\n\n\n* WHEN...Until 11 AM MST Wednesday.\n\n* IMPACTS...Gusty winds will blow around loose and unsecured outdoor\nobjects such as holiday decorations and trash cans. Tree limbs\ncould be blown down.\n\nThese winds will be capable of producing areas of blowing dust,\nlocally reducing visibility to below a mile at times in dust prone\nlocations.",
+     "instruction": "Winds this strong can make driving difficult, especially for high\nprofile vehicles. Use extra caution.",
+     "response": "Execute",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "NPWTWC"
+      ],
+      "WMOidentifier": [
+       "WWUS75 KTWC 012128"
+      ],
+      "NWSheadline": [
+       "WIND ADVISORY REMAINS IN EFFECT UNTIL 11 AM MST WEDNESDAY"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "VTEC": [
+       "/O.CON.KTWC.WI.Y.0010.000000T0000Z-261202T1800Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-02T11:00:00-07:00"
+      ],
+      "expiredReferences": [
+       "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.858a99e68cb8a063a5f45ea46b5b6461b6278a89.001.1,2026-11-30T14:12:00-07:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.c18989fccfafe6db5840a56740ee8ff6e7349851.001.1,2026-11-30T02:05:00-07:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.85be4fb8239470a2ab919d84c7bc324b0a6cf931.001.1,2026-11-29T12:08:00-07:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "NWS"
+      ],
+      "NationalWeatherService": [
+       "WIY"
+      ]
+     }
+    }
+   },
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.95f3d4de69acaba2ca1602cfa3fcfcd7b8158513.002.1",
+    "type": "Feature",
+    "geometry": null,
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.95f3d4de69acaba2ca1602cfa3fcfcd7b8158513.002.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.95f3d4de69acaba2ca1602cfa3fcfcd7b8158513.002.1",
+     "areaDesc": "Upper San Pedro River Valley including Sierra Vista/Benson; Eastern Cochise County Below 5000 Feet including Douglas/Willcox; Upper Gila River and Aravaipa Valleys including Clifton/Safford; White Mountains of Graham and Greenlee Counties including Hannagan Meadow; Galiuro and Pinaleno Mountains including Mount Graham; Chiricahua Mountains including Chiricahua National Monument",
+     "geocode": {
+      "SAME": [
+       "004003",
+       "004009",
+       "004019",
+       "004023",
+       "004011",
+       "004021"
+      ],
+      "UGC": [
+       "AZZ507",
+       "AZZ508",
+       "AZZ509",
+       "AZZ510",
+       "AZZ511",
+       "AZZ512"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/forecast/AZZ507",
+      "https://api.weather.gov/zones/forecast/AZZ508",
+      "https://api.weather.gov/zones/forecast/AZZ509",
+      "https://api.weather.gov/zones/forecast/AZZ510",
+      "https://api.weather.gov/zones/forecast/AZZ511",
+      "https://api.weather.gov/zones/forecast/AZZ512"
+     ],
+     "references": [
+      {
+       "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ea8c260cda19875f334b446c6346ca80452c1ab2.002.1",
+       "identifier": "urn:oid:2.49.0.1.840.0.ea8c260cda19875f334b446c6346ca80452c1ab2.002.1",
+       "sender": "w-nws.webmaster@noaa.gov",
+       "sent": "2026-12-01T02:16:00-07:00"
+      }
+     ],
+     "sent": "2026-12-01T14:28:00-07:00",
+     "effective": "2026-12-01T14:28:00-07:00",
+     "onset": "2026-12-01T17:00:00-07:00",
+     "expires": "2026-12-02T05:00:00-07:00",
+     "ends": "2026-12-02T11:00:00-07:00",
+     "status": "Actual",
+     "messageType": "Update",
+     "category": "Met",
+     "severity": "Moderate",
+     "certainty": "Likely",
+     "urgency": "Expected",
+     "event": "Wind Advisory",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Tucson AZ",
+     "headline": "Wind Advisory issued December 1 at 2:28PM MST until December 2 at 11:00AM MST by NWS Tucson AZ",
+     "description": "* WHAT...South to southwest winds 25 to 35 mph with gusts 45 mph. The\nstrongest winds will occur Tuesday evening through Wednesday\nmorning. Gusts to 50 mph will be possible in the higher terrain and\nwith any thunderstorms.\n\n\n* WHERE...Graham, Greenlee and Cochise counties.\n\n\n* WHEN...Until 11 AM MST Wednesday.\n\n* IMPACTS...Gusty winds will blow around loose and unsecured outdoor\nobjects such as holiday decorations and trash cans. Tree limbs\ncould be blown down.\n\nThese winds will be capable of producing areas of blowing dust,\nlocally reducing visibility to below a mile at times in dust prone\nlocations.",
+     "instruction": "Winds this strong can make driving difficult, especially for high\nprofile vehicles. Use extra caution.",
+     "response": "Execute",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "NPWTWC"
+      ],
+      "WMOidentifier": [
+       "WWUS75 KTWC 012128"
+      ],
+      "NWSheadline": [
+       "WIND ADVISORY REMAINS IN EFFECT UNTIL 11 AM MST WEDNESDAY"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "VTEC": [
+       "/O.CON.KTWC.WI.Y.0010.261202T0000Z-261202T1800Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-02T11:00:00-07:00"
+      ],
+      "expiredReferences": [
+       "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.858a99e68cb8a063a5f45ea46b5b6461b6278a89.002.1,2026-11-30T14:12:00-07:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.c18989fccfafe6db5840a56740ee8ff6e7349851.002.1,2026-11-30T02:05:00-07:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.85be4fb8239470a2ab919d84c7bc324b0a6cf931.002.1,2026-11-29T12:08:00-07:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "NWS"
+      ],
+      "NationalWeatherService": [
+       "WIY"
+      ]
+     }
+    }
+   },
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.8224cbd4650a931f1def4233a26b07e330c23806.001.1",
+    "type": "Feature",
+    "geometry": null,
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.8224cbd4650a931f1def4233a26b07e330c23806.001.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.8224cbd4650a931f1def4233a26b07e330c23806.001.1",
+     "areaDesc": "White Mountains of Graham and Greenlee Counties including Hannagan Meadow; Galiuro and Pinaleno Mountains including Mount Graham",
+     "geocode": {
+      "SAME": [
+       "004009",
+       "004011",
+       "004003",
+       "004021"
+      ],
+      "UGC": [
+       "AZZ510",
+       "AZZ511"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/forecast/AZZ510",
+      "https://api.weather.gov/zones/forecast/AZZ511"
+     ],
+     "references": [],
+     "sent": "2026-12-01T14:00:00-07:00",
+     "effective": "2026-12-01T14:00:00-07:00",
+     "onset": "2026-12-02T03:00:00-07:00",
+     "expires": "2026-12-02T05:00:00-07:00",
+     "ends": "2026-12-03T05:00:00-07:00",
+     "status": "Actual",
+     "messageType": "Alert",
+     "category": "Met",
+     "severity": "Moderate",
+     "certainty": "Likely",
+     "urgency": "Expected",
+     "event": "Winter Weather Advisory",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Tucson AZ",
+     "headline": "Winter Weather Advisory issued December 1 at 2:00PM MST until December 3 at 5:00AM MST by NWS Tucson AZ",
+     "description": "* WHAT...Accumulating snow expected mainly for elevations above 8000\nfeet. Total snow accumulations up to 5 to 8 inches with locally\nhigher amounts possible on mountain peaks. Winds gusting as high as\n50 mph. Visibility could be reduced at times in areas of blowing\nsnow.\n\n* WHERE...Galiuro and Pinaleno Mountains and White Mountains of\nGraham and Greenlee Counties.\n\n* WHEN...From 3 AM Wednesday to 5 AM MST Thursday.\n\n* IMPACTS...Travel could be very difficult. The hazardous conditions\nwill impact the Wednesday morning and evening commutes. Gusty winds\ncould bring down tree branches.",
+     "instruction": "Slow down and use caution while traveling.\n\nFor the latest Arizona road conditions, call 511 or visit\nwww.az511.gov",
+     "response": "Execute",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "WSWTWC"
+      ],
+      "WMOidentifier": [
+       "WWUS45 KTWC 012100"
+      ],
+      "NWSheadline": [
+       "WINTER WEATHER ADVISORY IN EFFECT FROM 3 AM WEDNESDAY TO 5 AM MST THURSDAY"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "VTEC": [
+       "/O.NEW.KTWC.WW.Y.0003.261202T1000Z-261203T1200Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-03T05:00:00-07:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "NWS"
+      ],
+      "NationalWeatherService": [
+       "WWY"
+      ]
+     }
+    }
+   },
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a1d98e2e5eb0769d901b2f17ef660cb84e2bd4e0.001.1",
+    "type": "Feature",
+    "geometry": null,
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a1d98e2e5eb0769d901b2f17ef660cb84e2bd4e0.001.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.a1d98e2e5eb0769d901b2f17ef660cb84e2bd4e0.001.1",
+     "areaDesc": "Cave Creek/New River; New River Mesa; Rio Verde/Salt River; Superior; Tonto Basin; Mazatzal Mountains; Pinal/Superstition Mountains; San Carlos; Dripping Springs; Globe/Miami; Southeast Gila County",
+     "geocode": {
+      "SAME": [
+       "004013",
+       "004021",
+       "004007"
+      ],
+      "UGC": [
+       "AZZ541",
+       "AZZ545",
+       "AZZ547",
+       "AZZ552",
+       "AZZ556",
+       "AZZ557",
+       "AZZ558",
+       "AZZ560",
+       "AZZ561",
+       "AZZ562",
+       "AZZ563"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/forecast/AZZ541",
+      "https://api.weather.gov/zones/forecast/AZZ545",
+      "https://api.weather.gov/zones/forecast/AZZ547",
+      "https://api.weather.gov/zones/forecast/AZZ552",
+      "https://api.weather.gov/zones/forecast/AZZ556",
+      "https://api.weather.gov/zones/forecast/AZZ557",
+      "https://api.weather.gov/zones/forecast/AZZ558",
+      "https://api.weather.gov/zones/forecast/AZZ560",
+      "https://api.weather.gov/zones/forecast/AZZ561",
+      "https://api.weather.gov/zones/forecast/AZZ562",
+      "https://api.weather.gov/zones/forecast/AZZ563"
+     ],
+     "references": [
+      {
+       "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ae0430d4297a9b4dfb8d32450d3112f2e9af1e91.001.1",
+       "identifier": "urn:oid:2.49.0.1.840.0.ae0430d4297a9b4dfb8d32450d3112f2e9af1e91.001.1",
+       "sender": "w-nws.webmaster@noaa.gov",
+       "sent": "2026-12-01T00:29:00-07:00"
+      }
+     ],
+     "sent": "2026-12-01T13:04:00-07:00",
+     "effective": "2026-12-01T13:04:00-07:00",
+     "onset": "2026-12-01T23:00:00-07:00",
+     "expires": "2026-12-02T05:00:00-07:00",
+     "ends": "2026-12-02T17:00:00-07:00",
+     "status": "Actual",
+     "messageType": "Update",
+     "category": "Met",
+     "severity": "Severe",
+     "certainty": "Possible",
+     "urgency": "Future",
+     "event": "Flood Watch",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Phoenix AZ",
+     "headline": "Flood Watch issued December 1 at 1:04PM MST until December 2 at 5:00PM MST by NWS Phoenix AZ",
+     "description": "* WHAT...Flooding caused by excessive rainfall continues to be\npossible.\n\n* WHERE...The foothills and higher terrain areas of Gila, Maricopa,\nand Pinal Counties, including Cave Creek/New River, Globe/Miami,\nMazatzal Mountains, New River Mesa, Pinal/Superstition Mountains,\nRio Verde/Salt River, San Carlos, Southeast Gila County, Superior\nand Tonto Basin.\n\n* WHEN...From 11 PM MST this evening through Wednesday afternoon.\n\n* IMPACTS...Excessive runoff may result in flooding of rivers,\ncreeks, streams, and other low-lying and flood-prone locations.\nLow-water crossings may be flooded.\n\n* ADDITIONAL DETAILS...\n- Excessive rainfall and runoff from storms will lead to areas of\nflooding, with localized Flash Flooding possible.\n- http://www.weather.gov/safety/flood",
+     "instruction": "You should monitor later forecasts and be alert for possible Flood\nWarnings. Those living in areas prone to flooding should be prepared\nto take action should flooding develop.",
+     "response": "Prepare",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "FFAPSR"
+      ],
+      "WMOidentifier": [
+       "WGUS65 KPSR 012004"
+      ],
+      "NWSheadline": [
+       "FLOOD WATCH REMAINS IN EFFECT FROM 11 PM MST THIS EVENING THROUGH WEDNESDAY AFTERNOON"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "EAS-ORG": [
+       "WXR"
+      ],
+      "VTEC": [
+       "/O.CON.KPSR.FA.A.0013.261202T0600Z-261203T0000Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-02T17:00:00-07:00"
+      ],
+      "expiredReferences": [
+       "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.2e21a1dd8e1400f4a7c184d2d8bf9136ad0d8a11.001.1,2026-11-30T10:58:00-07:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "FFA"
+      ],
+      "NationalWeatherService": [
+       "FAA"
+      ]
+     }
+    }
+   },
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a0bf39f402bdb7c80c7063870764a461e54bb811.003.1",
+    "type": "Feature",
+    "geometry": null,
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.a0bf39f402bdb7c80c7063870764a461e54bb811.003.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.a0bf39f402bdb7c80c7063870764a461e54bb811.003.1",
+     "areaDesc": "Aguila Valley; Tonopah Desert; Gila Bend; Sonoran Desert Natl Monument",
+     "geocode": {
+      "SAME": [
+       "004013"
+      ],
+      "UGC": [
+       "AZZ534",
+       "AZZ538",
+       "AZZ539",
+       "AZZ559"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/forecast/AZZ534",
+      "https://api.weather.gov/zones/forecast/AZZ538",
+      "https://api.weather.gov/zones/forecast/AZZ539",
+      "https://api.weather.gov/zones/forecast/AZZ559"
+     ],
+     "references": [
+      {
+       "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.ed2bd2f88edb42ad9c4fed62ad0dcb69649058b2.003.1",
+       "identifier": "urn:oid:2.49.0.1.840.0.ed2bd2f88edb42ad9c4fed62ad0dcb69649058b2.003.1",
+       "sender": "w-nws.webmaster@noaa.gov",
+       "sent": "2026-12-01T00:27:00-07:00"
+      }
+     ],
+     "sent": "2026-12-01T11:03:00-07:00",
+     "effective": "2026-12-01T11:03:00-07:00",
+     "onset": "2026-12-01T14:00:00-07:00",
+     "expires": "2026-12-02T01:00:00-07:00",
+     "ends": "2026-12-02T01:00:00-07:00",
+     "status": "Actual",
+     "messageType": "Update",
+     "category": "Met",
+     "severity": "Moderate",
+     "certainty": "Likely",
+     "urgency": "Expected",
+     "event": "Wind Advisory",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Phoenix AZ",
+     "headline": "Wind Advisory issued December 1 at 11:03AM MST until December 2 at 1:00AM MST by NWS Phoenix AZ",
+     "description": "* WHAT...South winds 20 to 30 mph with gusts up to 40 to 50 mph\nexpected.\n\n* WHERE...Western Maricopa County including, Aguila Valley, Gila\nBend, Sonoran Desert Natl Monument, and Tonopah Desert.\n\n* WHEN...Until 1 AM MST Wednesday.\n\n* IMPACTS...Difficult driving conditions, especially for larger\nvehicles traveling along roads with crosswinds. Light, unsecured\nobjects may become airborne.",
+     "instruction": "A Wind Advisory means that sustained wind speeds of between 30 and 40\nmph are expected, or wind gusts of between 40 and 58 mph. Winds this\nstrong can make driving difficult, especially for high profile\nvehicles.\n\nIn addition, strong winds over desert areas could result in briefly\nlowered visibilities to well under a mile at times in blowing dust or\nblowing sand. Use extra caution.",
+     "response": "Execute",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "NPWPSR"
+      ],
+      "WMOidentifier": [
+       "WWUS75 KPSR 011803"
+      ],
+      "NWSheadline": [
+       "WIND ADVISORY REMAINS IN EFFECT UNTIL 1 AM MST WEDNESDAY"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "VTEC": [
+       "/O.CON.KPSR.WI.Y.0025.261201T2100Z-261202T0800Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-02T01:00:00-07:00"
+      ],
+      "expiredReferences": [
+       "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.9b7cbaf1f9302caed08ea96efbda120d37abafcd.001.1,2026-11-29T23:50:00-07:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.26b06423f41310b12ccfa29fab867dc3bb208f5d.002.1,2026-11-29T11:02:00-07:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "NWS"
+      ],
+      "NationalWeatherService": [
+       "WIY"
+      ]
+     }
+    }
+   }
+  ]
+ }
+}

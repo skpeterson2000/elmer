@@ -199,14 +199,15 @@ FIGURES = [
      "seed": "clock", "setup": CLOCK_DRAWN + "; if (ckScreens().length > 1) ckStep(1); else ckHold();"
      " await new Promise(r => setTimeout(r, 1500))",
      "why": "Opened by the Station clock button: the bar on the map to step between its screens, hold one, and go back."},
-    # The weather: real radar over southern California and the real warnings
-    # for Los Angeles, both taken the night of 2026-12-01 (seed below).
+    # The weather: real radar, lightning and warnings over Phoenix, all taken
+    # together the night of 2026-12-01 (seed below).
     {"name": "clock-radar", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0,
      "seed": "clock-radar", "setup": CLOCK_READY + ";"
      " for (let i = 0; i < 60 && !(ckRadarImg && ckWarn && ckRegionalMaps && ckRegionalMaps.relief"
      " && ckRegionalMaps.states && ckRegionalMaps.counties); i++) await new Promise(r => setTimeout(r, 250));"
+     " for (let i = 0; i < 40 && !ckLightning; i++) await new Promise(r => setTimeout(r, 250));"
      " ckShow('radar'); await new Promise(r => setTimeout(r, 800))",
-     "why": "Radar round the QTH from NOAA nowCOAST, and the warnings its NOAA Weather Radio would sound, in the sky panel."},
+     "why": "Radar and lightning round the QTH from NOAA nowCOAST, and the warnings its NOAA Weather Radio would sound, in the sky panel."},
     {"name": "clock-clouds", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
      "seed": "clock-clouds", "setup": CLOCK_READY + ";"
      " for (let i = 0; i < 60 && !ckCloudImg; i++) await new Promise(r => setTimeout(r, 250));"
@@ -352,10 +353,10 @@ propagation.snapshot = _stale
 # in a figure: each picture a seed does not bring itself is simply not in
 # hand, as it would be with the source not answering.
 NOTHING_OUTSIDE = """
-from elmer import clouds, drap, nwr, radar, wxalerts
+from elmer import clouds, drap, lightning, nwr, radar, wxalerts
 def _not_for_the_figure(*a, **k):
     raise OSError("not for the figure")
-for _m, _f in ((clouds, "_get"), (drap, "_fetch"), (nwr, "_fetch"), (radar, "_get"), (wxalerts, "_fetch")):
+for _m, _f in ((clouds, "_get"), (drap, "_fetch"), (lightning, "_get"), (nwr, "_fetch"), (radar, "_get"), (wxalerts, "_fetch")):
     setattr(_m, _f, _not_for_the_figure)
 """
 # A flare, for the HF absorption screen: the sun is usually quiet, and a
@@ -399,33 +400,32 @@ clouds._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">
                                           if "GetCapabilities" in url else (_d / "clouds_mosaic.jpg").read_bytes())
 drap._fetch = lambda: (_d / "drap_quiet.txt").read_text(encoding="utf-8")
 """.replace("ROOT_DIR", repr(str(ROOT)))
-# Rain over Los Angeles, for the radar screen: a clear sky is a figure of
+# A storm over Phoenix, for the radar screen: a clear sky is a figure of
 # nothing, and the weather where the example QTH is will be whatever it is.
-# NOAA nowCOAST's real radar for the lower 48 at the time it names
-# (tests/data/radar_socal.json), kept as its southern California part
-# (radar_socal.png) and put back in its place in the whole picture, and the
-# NWS's real alerts for Los Angeles and Ventura counties a minute later.
-# Nothing is asked of NOAA: D-RAP is the quiet file from the tests, and
-# the cloud the mosaic the cloud figure uses.
-RADAR_SOCAL = """
+# All real and taken together the night of 2026-12-01
+# (tests/data/radar_arizona.json): NOAA nowCOAST's radar for the lower 48,
+# kept as its south-western part (radar_arizona.png) and put back in its
+# place in the whole picture; its lightning for the lower 48
+# (lightning_conus.png); and the NWS's alerts for the counties of the
+# Phoenix weather radio transmitter. Nothing is asked of NOAA: D-RAP is the
+# quiet file from the tests, and the cloud the mosaic the cloud figure uses.
+RADAR_ARIZONA = """
 import io, json
 from pathlib import Path
 from PIL import Image
-from elmer import drap, nwr, radar, wxalerts
+from elmer import drap, lightning, nwr, radar, wxalerts
 _d = Path(ROOT_DIR) / "tests" / "data"
-_meta = json.loads((_d / "radar_socal.json").read_text(encoding="utf-8"))
+_meta = json.loads((_d / "radar_arizona.json").read_text(encoding="utf-8"))
 _full = Image.new("RGBA", (4000, 2000), (0, 0, 0, 0))
-_full.paste(Image.open(_d / "radar_socal.png").convert("RGBA"), tuple(_meta["pixels"][:2]))
+_full.paste(Image.open(_d / "radar_arizona.png").convert("RGBA"), tuple(_meta["pixels"][:2]))
 _buf = io.BytesIO()
 _full.save(_buf, "PNG")
 _png = _buf.getvalue()
-radar._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">' % _meta["time"]).encode()
+radar._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">' % _meta["radar_time"]).encode()
                                          if "GetCapabilities" in url else _png)
+lightning._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">' % _meta["lightning_time"]).encode()
+                                             if "GetCapabilities" in url else (_d / "lightning_conus.png").read_bytes())
 wxalerts._fetch = lambda area: _meta["alerts"]
-drap._fetch = lambda: (_d / "drap_quiet.txt").read_text(encoding="utf-8")
-def _no(*a, **k):
-    raise OSError("not for the figure")
-nwr._fetch = _no
 """.replace("ROOT_DIR", repr(str(ROOT)))
 # No connection to OpenStreetMap: what a unit holds is all it has.
 OFFLINE = """
@@ -453,7 +453,7 @@ SEEDS = {
     "clock-clouds": lambda state: (_unit(state, {"clock_fetch": True}), NOTHING_OUTSIDE + CLOUDS)[1],
     "clock-stale": lambda state: (_unit(state), STALE)[1],
     "clock-radar": lambda state: (_unit(state, {"clock_fetch": True, "location": {
-        "lat": 34.11, "lon": -118.33, "grid": "DM04", "short": "Example QTH"}}), NOTHING_OUTSIDE + CLOUDS + RADAR_SOCAL)[1],
+        "lat": 33.45, "lon": -112.07, "grid": "DM33", "short": "Example QTH"}}), NOTHING_OUTSIDE + CLOUDS + RADAR_ARIZONA)[1],
     "offline": lambda state: (_unit(state), OFFLINE)[1],
     # Two states' parks, held from POTA as a person would hold them.
     "parks": lambda state: _unit(state, python="from elmer import references\n"
