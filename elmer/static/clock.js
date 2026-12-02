@@ -167,9 +167,18 @@ function drawMap() {
       ctx.fill('evenodd');
     }
   }
+  // On the cloud screen the ground is taken down, so white cloud stands out
+  // from it, and the cloud is laid over the night rather than under it: the
+  // infrared sees cloud at night as well as by day, and so should the map.
+  const clouded = ckScreen === 'clouds' && ckCloudImg;
+  if (clouded) { ctx.fillStyle = 'rgba(5,9,14,.5)'; ctx.fillRect(0, 0, w, h); }
   if (ckClock) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(nightLayer(ckClock.sun.lat, ckClock.sun.lon), 0, 0, w, h);
+  }
+  if (clouded) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = 0.92; ctx.drawImage(ckCloudImg, 0, 0, w, h); ctx.globalAlpha = 1;
   }
   if (ckCoast) {
     ctx.strokeStyle = 'rgba(235,240,245,.45)'; ctx.lineWidth = Math.max(0.6, w / 1600);
@@ -269,6 +278,7 @@ let ckHeld = false;          // a screen chosen by hand stays until Resume
 let ckMoonImg = null, ckMoonKey = '';
 let ckDrap = null;
 let ckRadar = null, ckRadarImg = null, ckRadarKey = '', ckWarn = null;
+let ckClouds = null, ckCloudImg = null, ckCloudKey = '';
 
 /* The moon's face from the unit (/api/clock/moon.png): NASA's LRO map on a
    sphere turned to tonight's libration and lit from the sun's side, renewed
@@ -292,6 +302,8 @@ function ckScreens() {
   // Radar round the QTH, when there is rain or snow on it: a clear sky is a
   // line in the sky panel instead (loadRadar, paintSky).
   if (CK.cycle && ckRadar && ckRadar.ok && ckRadar.wet && ckRadarImg) list.push('radar');
+  // The world's cloud, whenever there is a picture: there is always cloud.
+  if (CK.cycle && ckClouds && ckClouds.ok && ckCloudImg) list.push('clouds');
   if (CK.cycle && ckClock && ckClock.located) {
     // The moon only when there is one to look at or work: up, rising
     // within the hour, or a sked window open or opening (moon_screen).
@@ -305,6 +317,7 @@ function ckScreens() {
 function drawScreen() {
   if (ckScreen === 'drap' && ckDrap && ckDrap.ok) drawDrap();
   else if (ckScreen === 'radar' && ckRadar && ckRadar.ok && ckRadarImg) drawRadar();
+  else if (ckScreen === 'clouds' && ckClouds && ckClouds.ok && ckCloudImg) drawClouds();
   else if (ckScreen === 'moon' && ckClock && ckClock.moon_view) drawMoon();
   else if (ckScreen === 'sky' && ckSky && ckSky.located) drawSky();
   else drawMap();
@@ -352,7 +365,7 @@ function turnScreens() {
    looked at. The bar fades after ten seconds without a touch, so the map is
    the map again, and comes back at the next. The screens are the turn's own
    (ckScreens): no sky by day, no moon when there is none to see. */
-const SCREEN_NAMES = {map: 'Map', drap: 'Absorption', radar: 'Radar', moon: 'Moon', sky: 'Sky'};
+const SCREEN_NAMES = {map: 'Map', drap: 'Absorption', radar: 'Radar', clouds: 'Clouds', moon: 'Moon', sky: 'Sky'};
 const BAR_FADE_S = 10;
 
 function ckBar() {
@@ -681,7 +694,13 @@ function drawRadar() {
     {text: 'NOAA nowCOAST, ' + at(d.time) + (old ? ' (' + ageWords(d.age_minutes) + ' old' +
            (d.failing_since ? '; nowCOAST has not answered since ' + when(d.failing_since) : '') + ')' : ''), small: true},
     {text: 'Light echoes blue and green, heavy yellow to red. Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
-  // In whichever corner covers least of the rain and keeps the QTH clear.
+  wordsClear(ctx, w, h, words, ckRadarImg, qx, qy);
+}
+
+/* Words on a backing, in whichever corner covers least of a picture laid
+   over the whole canvas - the rain, the cloud - and keeps the QTH clear:
+   the picture is read at 64 by 32 for how much of it each corner hides. */
+function wordsClear(ctx, w, h, words, img, qx, qy) {
   const tsize = Math.max(10, h / 30), tw = w * 0.36;
   const th = canvasWords(ctx, 0, 0, tw, words, tsize, true);
   const boxW = tw + tsize * 1.2, boxH = th + tsize, m = w * 0.02;
@@ -689,10 +708,10 @@ function drawRadar() {
   const probe = document.createElement('canvas');
   probe.width = 64; probe.height = 32;
   const pc = probe.getContext('2d');
-  pc.drawImage(ckRadarImg, 0, 0, 64, 32);
+  pc.drawImage(img, 0, 0, 64, 32);
   const alpha = pc.getImageData(0, 0, 64, 32).data;
   const cost = ([x, y]) => {
-    let c = qx > x - 12 && qx < x + boxW + 12 && qy > y - 12 && qy < y + boxH + 12 ? 1e6 : 0;
+    let c = qx != null && qx > x - 12 && qx < x + boxW + 12 && qy > y - 12 && qy < y + boxH + 12 ? 1e6 : 0;
     for (let j = Math.floor(y / h * 32); j < Math.min(32, Math.ceil((y + boxH) / h * 32)); j++)
       for (let i = Math.floor(x / w * 64); i < Math.min(64, Math.ceil((x + boxW) / w * 64)); i++)
         c += alpha[(j * 64 + i) * 4 + 3];
@@ -701,6 +720,44 @@ function drawRadar() {
   const [bx0, by0] = corners.reduce((a, b) => cost(b) < cost(a) ? b : a);
   ctx.fillStyle = 'rgba(3,6,10,.78)'; ctx.fillRect(bx0, by0, boxW, boxH);
   canvasWords(ctx, bx0 + tsize * 0.6, by0 + tsize * 0.5, tw, words, tsize);
+}
+
+/* Cloud cover over the whole world (clouds.py): NOAA's global infrared
+   mosaic, turned on the unit into a layer of white cloud, laid on the map
+   over the night, on ground taken down. Asked for every twenty minutes; the
+   picture is hourly. */
+async function loadClouds() {
+  if (!CK.fetch) return;
+  try {
+    const r = await fetch('/api/clock/clouds');
+    if (!r.ok) throw new Error(r.status);
+    ckClouds = await r.json();
+  } catch (e) {
+    console.warn('station clock: /api/clock/clouds did not answer: ' + e);
+    return;
+  }
+  if (ckClouds.ok && ckClouds.time !== ckCloudKey) {
+    const img = new Image();
+    img.onload = () => { ckCloudImg = img; ckCloudKey = ckClouds.time; if (ckScreen === 'clouds') drawScreen(); };
+    img.src = '/api/clock/clouds.png?at=' + encodeURIComponent(ckClouds.time);
+  }
+  if (ckScreen === 'clouds') drawScreen();
+}
+
+function drawClouds() {
+  drawMap();
+  const {ctx, w, h, canvas} = ckCanvas.last;
+  const d = ckClouds;
+  canvas.setAttribute('aria-label', 'Cloud cover over the world, from NOAA\'s global infrared satellite mosaic');
+  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  const words = [{text: 'Clouds', big: true},
+    'NOAA\'s global satellite mosaic, ' + at(d.time) + ', ' + ageWords(d.age_minutes) + ' old' +
+      (d.failing_since ? '; nowCOAST has not answered since ' + when(d.failing_since) : ''),
+    {text: 'Infrared, day and night alike: the colder, the whiter, so high cloud is brightest, low cloud faint, ' +
+           'and in winter frozen ground shows too. Two to three hours behind, NOAA says; nothing past 73 degrees ' +
+           'north and south. Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
+  const here = ckClock && ckClock.located;
+  wordsClear(ctx, w, h, words, ckCloudImg, here ? X(ckClock.lon) : null, here ? Y(ckClock.lat) : null);
 }
 
 const dayWords = iso => {
@@ -1261,6 +1318,8 @@ loadRadar();
 setInterval(loadRadar, 10 * 60 * 1000);
 loadWarnings();
 setInterval(loadWarnings, 2 * 60 * 1000);
+loadClouds();
+setInterval(loadClouds, 20 * 60 * 1000);
 setInterval(loadClock, 60 * 1000);
 setInterval(loadBands, 15 * 60 * 1000);
 window.addEventListener('resize', layout);

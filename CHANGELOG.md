@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-01
 
+- The station clock shows the whole world's cloud from NOAA's global satellite mosaic, day and night alike, on its own map with the gray line, once its pictures from outside are switched on; the whole world is asked for, so the request says nothing about the QTH. The guide's seeded figures no longer let the example unit ask NOAA for anything.
 - The station clock asks for NOAA's radar at most every ten minutes rather than five, which halves what it can cost a unit on a cellular connection to about 35 MB on a rainy day with the clock up all day.
 - The station clock shows NOAA's weather radar round the QTH when there is rain or snow near, and the sky panel says each weather warning the QTH's NOAA Weather Radio would sound, with its transmitter and frequency, once its pictures from outside are switched on: the radar is asked for the whole region and the warnings by state, never the QTH, and the transmitter is the nearest on the air or the one chosen in the station settings.
 - The band-quality test runs by itself after the rest, because it times the reach map, and a Windows runner busy with other scripts made it more than a second.

@@ -207,6 +207,11 @@ FIGURES = [
      " && ckRegionalMaps.states && ckRegionalMaps.counties); i++) await new Promise(r => setTimeout(r, 250));"
      " ckShow('radar'); await new Promise(r => setTimeout(r, 800))",
      "why": "Radar round the QTH from NOAA nowCOAST, and the warnings its NOAA Weather Radio would sound, in the sky panel."},
+    {"name": "clock-clouds", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
+     "seed": "clock-clouds", "setup": CLOCK_READY + ";"
+     " for (let i = 0; i < 60 && !ckCloudImg; i++) await new Promise(r => setTimeout(r, 250));"
+     " ckShow('clouds'); await new Promise(r => setTimeout(r, 800))",
+     "why": "The world's cloud from NOAA's global infrared mosaic, on the clock's own map, over the night."},
     {"name": "clock-stale", "chapter": "clock", "url": "/clock", "region": ["#ck-head", "#ck-map"], "settle": 6.0,
      "seed": "clock-stale", "setup": CLOCK_READY,
      "why": "The strip that says the readings have stopped, and since when."},
@@ -343,6 +348,16 @@ def _stale(*a, **k):
     return got
 propagation.snapshot = _stale
 """
+# A unit with its pictures from outside switched on asks NOAA for nothing
+# in a figure: each picture a seed does not bring itself is simply not in
+# hand, as it would be with the source not answering.
+NOTHING_OUTSIDE = """
+from elmer import clouds, drap, nwr, radar, wxalerts
+def _not_for_the_figure(*a, **k):
+    raise OSError("not for the figure")
+for _m, _f in ((clouds, "_get"), (drap, "_fetch"), (nwr, "_fetch"), (radar, "_get"), (wxalerts, "_fetch")):
+    setattr(_m, _f, _not_for_the_figure)
+"""
 # A flare, for the HF absorption screen: the sun is usually quiet, and a
 # figure of a quiet sun is a figure of nothing. The real D-RAP table from the
 # tests, with an example flare written in - 22 MHz under the sun as it is
@@ -372,13 +387,26 @@ def _example():
     return "\\n".join(out)
 drap._fetch = _example
 """.replace("ROOT_DIR", repr(str(ROOT)))
+# The world's cloud: NOAA's real global infrared mosaic, as ELMER asks for
+# it (tests/data/clouds_mosaic.jpg, with its time), and D-RAP's quiet file.
+CLOUDS = """
+import json
+from pathlib import Path
+from elmer import clouds, drap
+_d = Path(ROOT_DIR) / "tests" / "data"
+_made = json.loads((_d / "clouds_mosaic.json").read_text(encoding="utf-8"))["time"]
+clouds._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">' % _made).encode()
+                                          if "GetCapabilities" in url else (_d / "clouds_mosaic.jpg").read_bytes())
+drap._fetch = lambda: (_d / "drap_quiet.txt").read_text(encoding="utf-8")
+""".replace("ROOT_DIR", repr(str(ROOT)))
 # Rain over Los Angeles, for the radar screen: a clear sky is a figure of
 # nothing, and the weather where the example QTH is will be whatever it is.
 # NOAA nowCOAST's real radar for the lower 48 at the time it names
 # (tests/data/radar_socal.json), kept as its southern California part
 # (radar_socal.png) and put back in its place in the whole picture, and the
 # NWS's real alerts for Los Angeles and Ventura counties a minute later.
-# Nothing is asked of NOAA: D-RAP is the quiet file from the tests.
+# Nothing is asked of NOAA: D-RAP is the quiet file from the tests, and
+# the cloud the mosaic the cloud figure uses.
 RADAR_SOCAL = """
 import io, json
 from pathlib import Path
@@ -421,10 +449,11 @@ SEEDS = {
                                              "clock_local_first": True}),
     "clock-night": lambda state: _unit(state, {"clock_night": True}),
     "clock-moon": lambda state: _unit(state, _under_the_moon()),
-    "clock-drap": lambda state: (_unit(state, {"clock_fetch": True}), DRAP_FLARE)[1],
+    "clock-drap": lambda state: (_unit(state, {"clock_fetch": True}), NOTHING_OUTSIDE + DRAP_FLARE)[1],
+    "clock-clouds": lambda state: (_unit(state, {"clock_fetch": True}), NOTHING_OUTSIDE + CLOUDS)[1],
     "clock-stale": lambda state: (_unit(state), STALE)[1],
     "clock-radar": lambda state: (_unit(state, {"clock_fetch": True, "location": {
-        "lat": 34.11, "lon": -118.33, "grid": "DM04", "short": "Example QTH"}}), RADAR_SOCAL)[1],
+        "lat": 34.11, "lon": -118.33, "grid": "DM04", "short": "Example QTH"}}), NOTHING_OUTSIDE + CLOUDS + RADAR_SOCAL)[1],
     "offline": lambda state: (_unit(state), OFFLINE)[1],
     # Two states' parks, held from POTA as a person would hold them.
     "parks": lambda state: _unit(state, python="from elmer import references\n"

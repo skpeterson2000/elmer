@@ -32,11 +32,17 @@ What is being proved, and why:
 - The view round the QTH is cut at the right place: the nearest rain is
   where it was put, a speck is not weather, and the part of the view past
   the region's edge is empty, not filled with somebody else's radar.
+- Cloud cover is NOAA's global infrared mosaic, asked for the whole world
+  (tests/data/clouds_mosaic.jpg, the real one of 2026-12-02 04:00Z, as
+  ELMER asks for it): every twenty minutes at most, and the 160 KB picture
+  only when the hour has turned. The layer made of it is clear where there
+  is no picture and where it is warm - cold ground at night in Minnesota
+  included - and white where it is coldest.
 - With the pictures from outside off - as they come - nothing is asked of
   anybody, whatever the page asks. The settings list each source before it
   is on, and refuse a transmitter that is not on NOAA's list.
 - In a real browser, with rain round the QTH and a warning over it, the
-  radar takes its turn, drawn and named, and the sky panel says the warning
+  radar takes its turn, drawn and named, and so does the cloud, and the sky panel says the warning
   and its transmitter; with a clear sky there is no radar screen and the
   sky panel says so in the same line; and the page asks nothing of
   anywhere but the unit.
@@ -334,10 +340,71 @@ def forget_radar():
         f.unlink()
 
 
+def clouds_asking():
+    from elmer import clouds
+    import numpy as np
+    from PIL import Image
+    print("\n-- clouds: the whole world asked for --")
+    mosaic = (DATA / "clouds_mosaic.jpg").read_bytes()
+    made = json.loads((DATA / "clouds_mosaic.json").read_text(encoding="utf-8"))["time"]
+    urls, newest = [], [made]
+
+    def get(url, gzip_ok=False):
+        urls.append(url)
+        return ('<Dimension name="time" default="%s">' % newest[0]).encode() if "GetCapabilities" in url else mosaic
+
+    clouds._get = get
+    now = time.time()
+    got = clouds.current(now)
+    check("asked: the time, then the picture", (got["ok"], got["time"], [("GetCapabilities" in u, "GetMap" in u) for u in urls]),
+          (True, made, [(True, False), (False, True)]))
+    check("  the whole world, 2048 by 1024, a JPEG on black, at the newest time",
+          all(s in urls[1] for s in ("bbox=-90,-180,90,180", "width=2048", "height=1024", "format=image/jpeg",
+                                     "bgcolor=0x000000", "time=" + made)), True)
+    clouds.current(now + 600)
+    check("  not again within twenty minutes", len(urls), 2)
+    clouds.current(now + 1210)
+    check("  twenty minutes on, the time is asked; the same hour's picture is not", ["GetMap" in u for u in urls[2:]], [False])
+    newest[0] = "2026-12-02T05:00:00Z"
+    clouds.current(now + 2420)
+    check("  the next hour's is", ["GetMap" in u for u in urls[3:]], [False, True])
+    clouds._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="2026-12-02T06:00:00Z">').encode()
+                                              if "GetCapabilities" in url else mosaic[:300])
+    bad = clouds.current(now + 3630)
+    check("a picture that does not read is refused, and the old one kept, saying since when",
+          (bad["time"], bad["error"] is not None, bad["failing_since"] is not None), ("2026-12-02T05:00:00Z", True, True))
+
+    print("\n-- clouds: the layer --")
+    check("brightness to cloud: no picture, open Pacific, Minnesota's cold ground at night, rain over LA, the coldest",
+          [int(a) for a in clouds.cloud([0, 70, 120, 189, 240])], [0, 0, 0, 151, 255])
+    layer = Image.open(io.BytesIO(clouds.layer("2026-12-02T05:00:00Z")))
+    gray = np.asarray(Image.open(io.BytesIO(mosaic)).convert("L"))
+    alpha = np.asarray(layer)[:, :, 3]
+    check("the layer is the picture's size, white, its opacity the cloud's",
+          (layer.size, layer.mode, bool(np.array_equal(alpha, clouds.cloud(gray))), int(np.asarray(layer)[:, :, :3].min())),
+          ((2048, 1024), "RGBA", True, 255))
+    px = lambda lat, lon: (int((90 - lat) / 180 * 1024), int((lon + 180) / 360 * 2048))
+    check("  clear past 73 degrees, where there is no picture, and over Pequot Lakes on a clear night",
+          (int(alpha[px(85, 0)]), int(alpha[px(-85, 0)]), int(alpha[px(*PEQUOT)])), (0, 0, 0))
+    check("  and some of the world is cloud", 0.02 < float((alpha > 128).mean()) < 0.5, True)
+    forget_clouds()
+
+
+def forget_clouds():
+    from elmer import clouds
+    clouds._state.update(time=None, fetched=0.0, tried=0.0, error=None, failing_since=None, loaded=False)
+    clouds._layer.clear()
+    for f in clouds.STORE.glob("*"):
+        f.unlink()
+
+
 def routes():
-    from elmer import app as appmod, nwr, radar, shackclock, wxalerts
+    from elmer import app as appmod, clouds, nwr, radar, shackclock, wxalerts
     print("\n-- the routes, and the switch --")
     asked = []
+    mosaic = (DATA / "clouds_mosaic.jpg").read_bytes()
+    clouds._get = lambda url, gzip_ok=False: asked.append(url) or (
+        b'<Dimension name="time" default="2026-12-02T04:00:00Z">' if "GetCapabilities" in url else mosaic)
     radar._get = lambda url, gzip_ok=False: asked.append(url) or ((CAPS % "2026-12-02T03:48:02Z").encode()
                                                                   if "GetCapabilities" in url else radar_png())
     wxalerts._fetch = lambda area: asked.append(area) or shifted(ALERTS, datetime.now(timezone.utc))
@@ -345,14 +412,15 @@ def routes():
     client.set_cookie("elmer_user", "1")
     client.post("/api/settings", json={"location": {"lat": LA[0], "lon": LA[1], "short": "Los Angeles", "grid": "DM04"}})
     off = (client.get("/api/clock/radar").get_json(), client.get("/api/clock/warnings").get_json(),
-           client.get("/api/clock/radar.png").status_code)
-    check("off, as it comes: nothing", off, ({"on": False}, {"on": False}, 404))
+           client.get("/api/clock/clouds").get_json(), client.get("/api/clock/radar.png").status_code,
+           client.get("/api/clock/clouds.png").status_code)
+    check("off, as it comes: nothing", off, ({"on": False}, {"on": False}, {"on": False}, 404, 404))
     check("  and nothing was asked of anybody", asked, [])
     from markupsafe import escape
     page = client.get("/").get_data(as_text=True)
     check("the switch lists each source before it is on",
           [f["key"] for f in shackclock.FETCHED if str(escape(f["what"] + ": " + f["who"])) in page],
-          ["drap", "radar", "warnings", "nwr"])
+          ["drap", "radar", "clouds", "warnings", "nwr"])
     client.post("/api/settings", json={"clock_fetch": True})
     r = client.get("/api/clock/radar").get_json()
     check("on: the radar, wet, the nearest rain NE", (r["ok"], r["covered"], r["region"], r["wet"], 30 <= r["nearest"]["bearing"] <= 60),
@@ -364,6 +432,10 @@ def routes():
           (w["tx"]["call"], [(a["event"], a["over"]) for a in w["alerts"]]),
           ("KWO37", [("Flood Advisory", True), ("High Surf Advisory", None)]))
     check("  asked of the NWS for California only", [a for a in asked if not a.startswith("http")], ["CA"])
+    c = client.get("/api/clock/clouds").get_json()
+    check("  the clouds, the hour's picture", (c["on"], c["ok"], c["time"]), (True, True, "2026-12-02T04:00:00Z"))
+    pic = client.get("/api/clock/clouds.png")
+    check("  and its layer from the unit", (pic.status_code, pic.mimetype, pic.data[:4]), (200, "image/png", b"\x89PNG"))
     t = client.get("/api/clock/transmitters").get_json()
     check("the settings offer the nearest transmitters, nearest first",
           (t["near"][0]["call"], t["near"] == sorted(t["near"], key=lambda x: x["mi"])), ("KWO37", True))
@@ -376,6 +448,7 @@ def routes():
           (False, False))
     client.post("/api/settings", json={"clock_fetch": False, "clock_nwr": ""})
     forget_radar()
+    forget_clouds()
     wxalerts._state.clear()
     nwr._cache.update(listing=None, stamp=None)
 
@@ -385,7 +458,7 @@ import io, json, sys
 sys.path.insert(0, %(root)r); sys.path.insert(0, %(tests)r)
 from datetime import datetime, timezone
 import test_clock_weather as T            # the fixtures; it isolates the state first, as it must
-from elmer import app as appmod, drap, nwr, places, propagation, radar, spotlog, wxalerts
+from elmer import app as appmod, clouds, drap, nwr, places, propagation, radar, spotlog, wxalerts
 drap._fetch = lambda: open(%(quiet)r).read()
 propagation.snapshot = lambda *a, **k: {'ok': True, 'k_index': 2, 'sfi': 150, 'fetched': None}
 spotlog.live = lambda now=None: {'as_of': None, 'stale': False, 'spots': []}
@@ -397,6 +470,9 @@ radar._get = lambda url, gzip_ok=False: (T.CAPS %% datetime.now(timezone.utc).st
 _alerts = T.ALERTS if %(wet)r else {'features': [f for f in T.ALERTS['features'] if 'Small Craft' in f['properties']['event']]}
 wxalerts._fetch = lambda area: T.shifted(_alerts, datetime.now(timezone.utc))
 nwr._fetch = lambda: (_ for _ in ()).throw(OSError('not in a test'))
+_mosaic = open(%(mosaic)r, 'rb').read()
+clouds._get = lambda url, gzip_ok=False: b'<Dimension name="time" default="2026-12-02T04:00:00Z">' \
+    if 'GetCapabilities' in url else _mosaic
 appmod.app.run(host='127.0.0.1', port=%(port)d, threaded=True, use_reloader=False)
 """
 
@@ -404,12 +480,11 @@ LOOK = """
 new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 150));
   const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
-  await until(() => window.ckFitted && ckClock && ckRadar && ckWarn && (!ckRadar.wet || ckRadarImg), 15000);
+  await until(() => window.ckFitted && ckClock && ckRadar && ckWarn && (!ckRadar.wet || ckRadarImg) && ckCloudImg, 15000);
   const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).innerText || ''};
-  if (out.screens.includes('radar')) {
-    ckShow('radar');
-    out.label = document.getElementById('ck-canvas').getAttribute('aria-label');
-  }
+  const label = () => document.getElementById('ck-canvas').getAttribute('aria-label');
+  if (out.screens.includes('radar')) { ckShow('radar'); out.label = label(); }
+  if (out.screens.includes('clouds')) { ckShow('clouds'); out.clouds = label(); }
   out.away = performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin));
   resolve(JSON.stringify(out));
 })
@@ -426,7 +501,7 @@ def in_a_browser():
         state = Path(tempfile.mkdtemp(dir=os.environ.get("ELMER_STATE")))
         server = subprocess.Popen([sys.executable, "-c", SERVE % {
             "root": str(ROOT), "tests": str(Path(__file__).parent), "quiet": str(DATA / "drap_quiet.txt"),
-            "wet": wet, "port": port}], env=dict(os.environ, ELMER_STATE=str(state)),
+            "wet": wet, "port": port, "mosaic": str(DATA / "clouds_mosaic.jpg")}], env=dict(os.environ, ELMER_STATE=str(state)),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             base = f"http://127.0.0.1:{port}"
@@ -446,6 +521,8 @@ def in_a_browser():
             if wet:
                 check("rain round the QTH: the radar takes its turn", "radar" in (got.get("screens") or []), True)
                 check("  drawn and named", (got.get("label") or "").startswith("Weather radar"), True)
+                check("  the world's cloud takes its turn too, drawn and named", (got.get("clouds") or "").startswith("Cloud cover"),
+                      True)
                 check("  the sky panel says the warning over the QTH, and the transmitter to listen on",
                       ("Flood Advisory" in sky and "over the QTH" in sky, "NWR KWO37 Los Angeles, 162.550 MHz" in sky),
                       (True, True))
@@ -464,6 +541,7 @@ def main():
     refreshing()
     warnings()
     radar_asking()
+    clouds_asking()
     routes()
     in_a_browser()
     if FAILS:

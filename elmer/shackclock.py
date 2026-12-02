@@ -213,6 +213,10 @@ FETCHED = [
             "the Caribbean or Guam), about 250 KB, only when there is a newer one, and the QTH's part "
             "cut out here",
      "every": "every ten minutes"},
+    {"key": "clouds", "what": "Cloud cover",
+     "who": "NOAA nowCOAST, nowcoast.noaa.gov - the whole world's infrared picture, about 160 KB, only when "
+            "there is a newer one, which is hourly",
+     "every": "every twenty minutes"},
     {"key": "warnings", "what": "Weather warnings",
      "who": "the National Weather Service, api.weather.gov - the state's, matched here to the counties "
             "of the QTH's NOAA Weather Radio transmitter",

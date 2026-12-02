@@ -133,8 +133,10 @@ radar picture for the whole region the QTH is in (the lower 48, Alaska,
 Hawaii, the Caribbean or Guam), at most every ten minutes and only when
 there is a newer one; the National Weather Service's alerts for the state
 or states of the QTH's NOAA Weather Radio transmitter, at most every two
-minutes; and NOAA's list of its weather radio transmitters, once a month -
-each only while the clock is showing, and never the QTH itself; nothing
+minutes; NOAA's global infrared cloud mosaic, the whole world's, at most
+every twenty minutes and the picture only when the hourly one has turned;
+and NOAA's list of its weather radio transmitters, once a month - each only
+while the clock is showing, and never the QTH itself; nothing
 about you travels with those requests beyond the thing asked. The moon, the meteor calendar and the sun come
 from a clock and arithmetic, and fetch nothing. Three things can be sent
 *from* a unit, and all are entirely voluntary: a **problem report**, when you
@@ -3396,8 +3398,28 @@ of that transmitter's states, never a point, and an alert is watched when
 it names one of its counties' SAME codes; a storm warning's polygon is
 tested against the QTH for "over the QTH". The arithmetic is a thousand
 distances and stays on the unit: Scott offered TowerWitch for it, but the
-clock should not wait on a second Pi being on. The rest of the fetched
-screens are planned in docs/plans/clock-screens.md.
+clock should not wait on a second Pi being on.
+
+**Cloud** came third (`clouds.py`), from NOAA/NESDIS's global mosaic of
+geostationary imagery (GMGSI) on nowCOAST, which has Europe and Africa:
+NASA GIBS's three layers, the first plan's source, leave them empty. It is
+asked for the whole world, so every unit gets the same picture and the
+request says nothing, as a 2048 by 1024 JPEG (160 KB; the PNG is a
+megabyte) on a black background, because WMS fills where there is no
+picture with white otherwise, and white is the coldest cloud. It is
+longwave infrared: brightness is temperature, and no threshold tells cloud
+from frozen ground - Siberia read 174 and Greenland 190 on the night it
+was measured, rain over Los Angeles 189 - so the layer ramps from clear at
+150 (Minnesota's ground at night read 120) to white at 225, and the screen
+says frozen ground shows. The unit turns the picture into a white layer
+with that opacity once an hour. It is laid over the night, on ground taken
+down by half: under the night, half the world's cloud was dark, and the
+infrared sees it as well as by day. NOAA's own description gives the
+mosaic a latency of two to three hours, and the screen says so with its
+age. It takes its turn whenever there is a picture, because there is
+always cloud. The screens' words now share one placement (`wordsClear`):
+the corner that hides least of what is drawn and keeps the QTH in sight.
+The rest of the fetched screens are planned in docs/plans/clock-screens.md.
 
 **The aurora's edge** is drawn on the map for the K index in hand, by NOAA
 SWPC's rule of thumb ("Tips on viewing the aurora"): the oval's equatorward

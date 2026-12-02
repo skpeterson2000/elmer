@@ -34,7 +34,7 @@ from flask import (Flask, Response, abort, g, has_request_context, jsonify, make
 from . import (
     activations, activationspdf, antenna_advice, antennapdf, autoplay, awardpdf, awards, bandpdf,
     bandplan, bench, bugreport, calibrate, callsign, celestial,
-    bandsheet, certpdf, cohort, conductors, coursemap, cw, db, devreset,
+    bandsheet, certpdf, clouds, cohort, conductors, coursemap, cw, db, devreset,
     diagnostics, difficulty, discovery, exams, explain, fieldkit,
     fieldreport, forecastlog, game, gating, geo, geocode, golf,
     golfmap, gps, groundwave, hall, host, ionosonde,
@@ -1335,6 +1335,35 @@ def api_clock_radar_png():
     if not when:
         return ("", 404)
     response = app.response_class(radar.view(region, here[0], here[1], when)["png"], mimetype="image/png")
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.route("/api/clock/clouds")
+def api_clock_clouds():
+    """Cloud cover over the whole world, NOAA's global infrared mosaic from
+    nowCOAST, for the station clock - only when the operator has switched
+    on the clock's pictures from outside. The whole world is asked for, at
+    most every twenty minutes and the picture only when there is a newer
+    one (clouds.current); the layer the clock lays on its map is
+    /api/clock/clouds.png."""
+    profile = db.get_profile(conn())
+    if not profile["settings"].get("clock_fetch"):
+        return jsonify({"on": False})
+    out = clouds.current()
+    out["on"] = True
+    return jsonify(out)
+
+
+@app.route("/api/clock/clouds.png")
+def api_clock_clouds_png():
+    """The held mosaic as a layer of cloud, made on the unit. Nothing is
+    asked of nowCOAST here."""
+    profile = db.get_profile(conn())
+    when = clouds.held()
+    if not profile["settings"].get("clock_fetch") or not when:
+        return ("", 404)
+    response = app.response_class(clouds.layer(when), mimetype="image/png")
     response.headers["Cache-Control"] = "no-cache"
     return response
 

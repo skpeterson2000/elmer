@@ -112,7 +112,8 @@ old.
    "no HF absorption" in the sky panel instead.
 2. **Cloud cover's gap over Europe and Africa.** Draw it and say why
    (suggested), or leave cloud cover out until a whole-world source ELMER
-   can read turns up?
+   can read turns up? - Overtaken: the global mosaic on nowCOAST (section
+   6) has no gap, and is built (`clouds.py`, Scott, 2026-12-01).
 3. **Precipitation six hours old.** Worth a screen at that age, or leave it?
 4. **Which satellites.** All of CelesTrak's amateur group (96 objects), or
    a short list the operator picks?
@@ -312,6 +313,7 @@ Pillow cuts and recolors on the server once per fetch.
     counties and the QTH's polygon test; the sky panel's line, with the
     transmitter named.
 11. **Clouds** - the global mosaic in place of GIBS (section 1), held the
-    same way.
+    same way. Built: a JPEG on black, turned into a white layer on the
+    unit, laid over the night; test_clock_weather.
 12. **Lightning** - once question 8 is settled.
 

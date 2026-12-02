@@ -256,7 +256,7 @@ planets and, once the stars are out, three placed for a fix, and - with its pict
 outside switched on - to NOAA's map of HF absorption when the sun is
 swallowing a band and to NOAA's radar round the QTH when there is rain or
 snow on it, with the warnings its NOAA Weather Radio would sound in the sky
-panel; it comes up over an idle kiosk after ten quiet minutes, never
+panel, and to the whole world's cloud from NOAA's satellites; it comes up over an idle kiosk after ten quiet minutes, never
 over an exam, a net or CW, and the clocks in the top bar open it on any
 page; opened by the Station clock button it is a page to look at, with a bar
 on the map to step between its screens, hold one, and return.
