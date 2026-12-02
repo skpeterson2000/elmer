@@ -563,7 +563,7 @@ function drawDrap() {
 
 /* Radar from NOAA's nowCOAST and the warnings a NOAA Weather Radio at the
    QTH would sound (radar.py, wxalerts.py, nwr.py), both pictures from
-   outside: asked for only with those switched on, the radar every five
+   outside: asked for only with those switched on, the radar every ten
    minutes and the warnings every two, the server keeping to its own floors
    whatever the page asks. */
 async function loadRadar() {
@@ -1258,7 +1258,7 @@ loadBands();
 loadDrap();
 setInterval(loadDrap, 10 * 60 * 1000);
 loadRadar();
-setInterval(loadRadar, 5 * 60 * 1000);
+setInterval(loadRadar, 10 * 60 * 1000);
 loadWarnings();
 setInterval(loadWarnings, 2 * 60 * 1000);
 setInterval(loadClock, 60 * 1000);

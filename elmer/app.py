@@ -1296,7 +1296,7 @@ def api_clock_radar():
     """Weather radar round the QTH, from NOAA's nowCOAST, for the station
     clock - only when the operator has switched on the clock's pictures from
     outside. The region's whole picture is asked for, never the QTH, at most
-    once in five minutes (radar.current), and the view round the QTH is cut
+    once in ten minutes (radar.current), and the view round the QTH is cut
     here; the picture itself is /api/clock/radar.png."""
     connection = conn()
     profile = db.get_profile(connection)

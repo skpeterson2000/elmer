@@ -212,7 +212,7 @@ FETCHED = [
      "who": "NOAA nowCOAST, nowcoast.noaa.gov - the whole region's picture (the lower 48, Alaska, Hawaii, "
             "the Caribbean or Guam), about 250 KB, only when there is a newer one, and the QTH's part "
             "cut out here",
-     "every": "every five minutes"},
+     "every": "every ten minutes"},
     {"key": "warnings", "what": "Weather warnings",
      "who": "the National Weather Service, api.weather.gov - the state's, matched here to the counties "
             "of the QTH's NOAA Weather Radio transmitter",

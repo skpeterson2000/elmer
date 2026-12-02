@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-01
 
+- The station clock asks for NOAA's radar at most every ten minutes rather than five, which halves what it can cost a unit on a cellular connection to about 35 MB on a rainy day with the clock up all day.
 - The station clock shows NOAA's weather radar round the QTH when there is rain or snow near, and the sky panel says each weather warning the QTH's NOAA Weather Radio would sound, with its transmitter and frequency, once its pictures from outside are switched on: the radar is asked for the whole region and the warnings by state, never the QTH, and the transmitter is the nearest on the air or the one chosen in the station settings.
 - The band-quality test runs by itself after the rest, because it times the reach map, and a Windows runner busy with other scripts made it more than a second.
 - The station clock opened by the Station clock button is a page to look at rather than a screen saver: a bar on the map steps between the map, the moon, the sky and HF absorption by name, arrow, swipe or arrow key, holds the one chosen, resumes the turn, and returns, and a touch no longer sends it away. Opened by the clocks in the top bar, or by itself after the quiet spell, it is the screen saver as before.

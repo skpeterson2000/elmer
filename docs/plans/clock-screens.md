@@ -270,8 +270,9 @@ with its time to expire. Under the bar from the Station clock button, each
 is a screen to step to and hold.
 
 **What it costs a Pi.** Asked only while the clock is showing and the
-pictures from outside are on, as now: radar every 5 minutes at most (it
-changes every 4), clouds 15 (GOES) or 60 (the mosaic), lightning 15, the
+pictures from outside are on, as now: radar every 10 minutes at most
+(it changes every 4, but Scott's jeep Pis are on cellular: 10, he said
+on 2026-12-01, halves the worst day to about 35 MB), clouds 15 (GOES) or 60 (the mosaic), lightning 15, the
 warning words 2 - the NWS's own example for short-fused warnings is once
 or twice a minute, and two minutes is gentler. A loop is the last few
 steps, asked once each and kept; a step already held is not asked again.

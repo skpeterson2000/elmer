@@ -21,7 +21,8 @@ picture already held is not asked for again.
 
 One of the clock's pictures from outside: asked for only when the operator
 has switched those on, only while the clock is showing, and no more often
-than every five minutes; after a failure, no sooner than two, which is
+than every ten minutes - kind to a unit on a cellular connection, a jeep's
+(Scott, 2026-12-01) - and after a failure no sooner than two, which is
 within the NWS's "no more than once a minute". A failure keeps the last
 picture, with its age, and leaves a line in the log.
 """
@@ -46,7 +47,7 @@ MAP = (BASE + "?service=WMS&version=1.3.0&request=GetMap&layers={layer}&styles="
        "&format=image/png&transparent=true&time={time}")
 USER_AGENT = "ELMER/1.0 (personal amateur radio study tool)"
 TIMEOUT_S = 30
-EVERY_S = 300
+EVERY_S = 600
 RETRY_S = 120
 STORE = paths.STATE / "radar"
 
@@ -145,7 +146,7 @@ def _load(key):
 
 
 def current(region, now=None):
-    """The region's newest picture held - asking nowCOAST when five minutes
+    """The region's newest picture held - asking nowCOAST when ten minutes
     have passed (two after a failure), and asking for the picture only when
     there is a newer one. {ok, time, age_minutes, error, failing_since}."""
     from PIL import Image

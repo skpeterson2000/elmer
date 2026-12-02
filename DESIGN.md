@@ -130,7 +130,7 @@ stop's coordinates and hour from the National Weather Service - and, when
 you switch on the station clock's pictures from outside, NOAA SWPC's
 D-region absorption map (D-RAP), at most every ten minutes; NOAA nowCOAST's
 radar picture for the whole region the QTH is in (the lower 48, Alaska,
-Hawaii, the Caribbean or Guam), at most every five minutes and only when
+Hawaii, the Caribbean or Guam), at most every ten minutes and only when
 there is a newer one; the National Weather Service's alerts for the state
 or states of the QTH's NOAA Weather Radio transmitter, at most every two
 minutes; and NOAA's list of its weather radio transmitters, once a month -
@@ -3370,8 +3370,11 @@ QTH would tell NOAA where the station is, so the whole region is asked for
 - the lower 48 at 4000 by 2000, 250 KB, a pixel every 1.9 km - and the
 view, five degrees of latitude high and twice as wide in miles, is cut on
 the unit with numpy. The region's capabilities say when its newest picture
-was made, and a picture held is not asked for again, so the five-minute
-floor costs 10 KB when the radar has not moved. The picture is decoded
+was made, and a picture held is not asked for again, so the ten-minute
+floor costs 10 KB when the radar has not moved. Ten, not five: Scott's
+jeep Pis are on cellular, and at five a clock up all day with rain about
+could take 70 MB; at ten it is half that, and radar ten minutes old is
+still the weather. The picture is decoded
 whole before it is kept: opening one reads only its header, and the test
 caught a cut-off picture passing that and breaking the view later. The
 screen takes its turn only when there are echoes in the view, thirty

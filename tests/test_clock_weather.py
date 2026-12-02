@@ -26,7 +26,7 @@ What is being proved, and why:
 - Nothing about where the station is goes with a request: the warnings are
   asked by state, the radar by region, and every address asked is checked
   for the QTH's coordinates. Each keeps its floor - warnings every two
-  minutes (one after a failure), radar every five (two) - and the radar
+  minutes (one after a failure), radar every ten (two) - and the radar
   picture, 250 KB, is asked for only when nowCOAST says there is a newer
   one. A failure keeps what is held, with its age, and logs a line.
 - The view round the QTH is cut at the right place: the nearest rain is
@@ -275,24 +275,24 @@ def radar_asking():
     qth = [str(LA[0]), str(LA[1]), "34.1", "-118.3"]
     check("  and no address asked carries the QTH", [u for u in urls if any(q in u for q in qth)], [])
     radar.current(conus, now + 120)
-    check("  not again within five minutes", len(urls), 2)
-    radar.current(conus, now + 310)
-    check("  five minutes on, the time is asked; the same picture is not asked again",
+    check("  not again within ten minutes", len(urls), 2)
+    radar.current(conus, now + 610)
+    check("  ten minutes on, the time is asked; the same picture is not asked again",
           ["GetMap" in u for u in urls[2:]], [False])
     newest[0] = "2026-12-02T03:48:02Z"
-    got = radar.current(conus, now + 620)
+    got = radar.current(conus, now + 1220)
     check("  a newer one is", (["GetMap" in u for u in urls[3:]], got["time"]), ([False, True], "2026-12-02T03:48:02Z"))
     records = []
     handler = logging.Handler()
     handler.emit = records.append
     logging.getLogger("elmer").addHandler(handler)
     radar._get = lambda url, gzip_ok=False: (_ for _ in ()).throw(OSError("timed out"))
-    kept = radar.current(conus, now + 930)
+    kept = radar.current(conus, now + 1830)
     check("a failure keeps the picture held, and says since when",
           (kept["ok"], kept["time"], kept["failing_since"] is not None), (True, "2026-12-02T03:48:02Z", True))
     check("  and leaves a line in the log", any("Radar: nowCOAST did not answer" in r.getMessage() for r in records), True)
     radar._get = lambda url, gzip_ok=False: (CAPS % "2026-12-02T03:52:00Z").encode() if "GetCapabilities" in url else png[:200]
-    bad = radar.current(conus, now + 1060)
+    bad = radar.current(conus, now + 1960)
     check("  a picture that does not read is refused, and the old one kept", (bad["time"], bad["error"] is not None),
           ("2026-12-02T03:48:02Z", True))
     logging.getLogger("elmer").removeHandler(handler)
@@ -312,7 +312,7 @@ def radar_asking():
     radar._get = lambda url, gzip_ok=False: (CAPS % "2026-12-02T04:00:00Z").encode() if "GetCapabilities" in url \
         else radar_png(rain=False)
     radar._state.clear()
-    radar.current(conus, now + 2000)
+    radar.current(conus, now + 3000)
     dry = radar.view(conus, *LA, "2026-12-02T04:00:00Z")
     check("a speck alone is not weather: the view is clear", (dry["echoes"] > 0, dry["nearest"]), (True, None))
     edge = radar.view(conus, 40.4, -124.4, "2026-12-02T04:00:00Z")    # Cape Mendocino: the view runs past the lower 48's west edge
