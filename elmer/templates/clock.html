@@ -59,7 +59,7 @@ html.night .q1 { --q: #7d7d7d; } html.night .q0 { --q: #5a5a5a; }
 /* A lit ocean is the largest bright area on the screen, and a large bright
    area is what spoils dark adaptation, so the map is taken down further
    than the type: the night side still reads, the day side is no lamp. */
-html.night #ck-canvas { filter: brightness(.45); }
+html.night #ck-canvas, html.night #ck-fade { filter: brightness(.45); }
 .ck-lab { font-size: .8rem; color: var(--dim); letter-spacing: .08em; text-transform: uppercase; }
 .ck-date { font-size: .85rem; color: var(--dim); margin-top: .3rem; }
 .ck-where { margin-left: auto; text-align: right; font-size: .9rem; color: var(--dim); }
@@ -96,6 +96,7 @@ html.night #ck-canvas { filter: brightness(.45); }
 #ck-ctl #ck-hold[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
 #ck-ctl #ck-return { color: var(--text); border-color: var(--line); margin-left: .3rem; }
 #ck-map canvas { display: block; border-radius: 1vmin; }
+#ck-fade { position: absolute; pointer-events: none; }
 #ck-side { min-height: 0; overflow: hidden; display: flex; flex-direction: column;
            gap: 1.2vmin; align-content: start; }
 .ck-p { background: rgba(21, 27, 35, .82); border: 1px solid var(--line); border-radius: 1vmin;

@@ -3347,6 +3347,23 @@ bar fades after ten seconds without a touch so the map reads as the map. It
 is the place to grow a closer look at one screen from; the top-bar clocks
 were asked for as a glance and stay one, at Scott's word.
 
+**The words on a screen give way to their vital lines after eight
+seconds** (Scott, 2026-12-02: useful, but what they explain does not
+change, and every turn in full they covered the map). Each screen's draw
+asks `ckShort()` - eight seconds up, and no tap asking for the words back
+- and leaves out its explanations: what the colors and lines mean, how the
+picture is drawn, the source's full name, the dates of the next full and
+new moon, the star-sight times, the planets. What stays is what changes:
+the reading at the QTH, what is near, the warnings, and the picture's time
+and source, with its age and any silence from its source said in full, as
+they must be wherever a picture is shown. The clock's once-a-second turn
+notices the change and redraws once, with the screen as it was laid over
+the map in a canvas of its own and faded out by CSS over a second, so a Pi
+draws the night once, not every frame. The words are whole each time a
+screen comes round: a screen saver's watcher changes, and the eight
+seconds are cheap. A tap on the map, by the button, gives eight seconds
+more; a swipe is still a step. The guide's figures hold the full words.
+
 **Pictures from outside** (`clock_fetch`, off as it comes) are the clock's
 screens that need the internet. The switch lists each source before it is
 turned on, from `shackclock.FETCHED`, so what the settings say and what is

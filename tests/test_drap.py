@@ -19,7 +19,9 @@ What is being proved, and why:
   (Scott, 2026-12-02: on all the time it crowded the gray line); the list
   on the pictures switch says D-RAP waits for its own.
 - In a real browser, with a flare: the screen takes its turn, named, and
-  the sky panel points to it; with a quiet sun the screen is skipped and
+  the sky panel points to it; its words are in full when it comes up and,
+  eight seconds on, only the vital lines - the bands lost at the QTH and
+  the map's time; with a quiet sun the screen is skipped and
   the sky panel says "No HF absorption". The screen is a plain map: a
   place on the night side, where nothing is absorbed, is as bright as the
   bare map draws it, not darkened by the night as the map screen has it.
@@ -208,7 +210,16 @@ new Promise(async resolve => {
     const p = c.getContext('2d').getImageData(x, y, 1, 1).data;
     return p[0] + p[1] + p[2];
   };
+  // What a screen writes, full and then short: every fillText while it is
+  // drawn, joined, so a phrase wrapped across two rows still reads whole.
+  const said = () => { const got = [], f = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { got.push(String(t)); return f.call(this, t, ...a); };
+    try { drawScreen(); } finally { CanvasRenderingContext2D.prototype.fillText = f; }
+    return got.join(' '); };
+  const both = () => { ckScreenSince = Date.now(); ckWordsUntil = 0; const full = said();
+                       ckScreenSince = Date.now() - 9000; const short = said(); ckScreenSince = Date.now(); return {full, short}; };
   if (out.screens.includes('drap')) {
+    ckShow('drap'); out.words = both();
     ckShow('map'); out.night = pixel();
     ckShow('drap'); out.label = document.getElementById('ck-canvas').getAttribute('aria-label');
     drawMap(); out.plain = pixel(); drawScreen();
@@ -253,6 +264,13 @@ def in_a_browser():
                 check("a flare: the absorption screen takes its turn", "drap" in (got.get("screens") or []), True)
                 check("  drawn and named", (got.get("label") or "").startswith("HF absorption"), True)
                 check("  the sky panel points to it", "HF absorption to" in got.get("sky", ""), True)
+                words = got.get("words") or {"full": "", "short": ""}
+                check("  its words in full when it comes up: what the colors mean, the source",
+                      ("Each color is the highest frequency" in words["full"], "NOAA SWPC D-RAP, valid" in words["full"]),
+                      (True, True))
+                check("  after eight seconds only the vital lines: what is lost here, and the map's time",
+                      ("Each color" in words["short"], "At your QTH: up to" in words["short"], "D-RAP, " in words["short"]),
+                      (False, True, True))
                 where = got.get("where") or [None, None, None]
                 if where[2]:
                     print("  (the point in the night is under the made-up flare today: %s; not looked at)" % where)

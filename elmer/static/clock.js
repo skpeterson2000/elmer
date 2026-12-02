@@ -216,7 +216,10 @@ function drawMap() {
     mark(ckClock.sun.lat, ckClock.sun.lon, '\u2600', '#ffd66b');
     return;
   }
-  if (ovation) auroraWords(ctx, w, h, 'Aurora: NOAA\'s OVATION forecast for ' + at(ckAurora.forecast) +
+  if (ovation) auroraWords(ctx, w, h, ckShort()
+    ? (ckAurora.here != null ? 'Aurora ' + ckAurora.here + '% here, OVATION ' + at(ckAurora.forecast)
+                             : 'Aurora: OVATION ' + at(ckAurora.forecast))
+    : 'Aurora: NOAA\'s OVATION forecast for ' + at(ckAurora.forecast) +
                              (ckAurora.here != null ? ', ' + ckAurora.here + '% chance overhead at the QTH' : ''));
   else if (ckClock.aurora) drawAurora(ctx, w, h, X, Y, ckClock.aurora);
   if (CK.eme) {
@@ -331,7 +334,7 @@ function drawAurora(ctx, w, h, X, Y, au) {
   au.overhead.forEach(ring);
   ctx.restore();
   auroraWords(ctx, w, h, 'Aurora, Kp ' + (+au.kp).toFixed(au.kp % 1 ? 1 : 0) +
-    ': overhead poleward of the green line, by NOAA\'s rule of thumb' + (ckAurora && ckAurora.stale
+    (ckShort() ? '' : ': overhead poleward of the green line, by NOAA\'s rule of thumb') + (ckAurora && ckAurora.stale
       ? ' (the forecast is ' + ageWords(Math.round((Date.now() - new Date(ckAurora.forecast)) / 60000)) + ' past)' : ''));
 }
 
@@ -415,6 +418,7 @@ function ckScreens() {
 }
 
 function drawScreen() {
+  ckDrawnShort = ckShort();
   if (ckScreen === 'drap' && ckDrap && ckDrap.ok) drawDrap();
   else if (ckScreen === 'radar' && ckRadar && ckRadar.ok && ckRadarImg) drawRadar();
   else if (ckScreen === 'clouds' && ckClouds && ckClouds.ok && ckCloudImg) drawClouds();
@@ -443,6 +447,43 @@ function ckShow(name) {
 }
 window.ckShow = ckShow;
 
+/* The words on a screen: in full when it comes up, then, after eight
+   seconds, only the vital lines - what is at the QTH, what is near, and
+   how old the picture is - so the map has the room back. The explanations
+   do not change from one turn to the next; what they explain is on the
+   Station clock page. Each time a screen comes round it is explained again,
+   because who is looking at a screen saver changes. Opened by the button,
+   a tap on the map brings the full words back for another eight seconds.
+   An old picture, or a source that has stopped answering, is said in full
+   either way. */
+const WORDS_FULL_MS = 8000;
+let ckWordsUntil = 0, ckDrawnShort = false;
+function ckShort() { return Date.now() - ckScreenSince >= WORDS_FULL_MS && Date.now() >= ckWordsUntil; }
+
+/* From the full words to the short, or back: the screen as it was is laid
+   over the map and faded out over a second, over the screen redrawn - one
+   redraw, not one a frame, which a Pi drawing the night would feel. */
+function ckFadeWords() {
+  const canvas = document.getElementById('ck-canvas');
+  let over = document.getElementById('ck-fade');
+  if (!over) {
+    over = document.createElement('canvas');
+    over.id = 'ck-fade';
+    over.setAttribute('aria-hidden', 'true');
+    canvas.parentNode.insertBefore(over, canvas.nextSibling);
+  }
+  over.width = canvas.width; over.height = canvas.height;
+  over.style.width = canvas.style.width; over.style.height = canvas.style.height;
+  over.style.left = canvas.offsetLeft + 'px'; over.style.top = canvas.offsetTop + 'px';
+  over.getContext('2d').drawImage(canvas, 0, 0);
+  over.style.transition = 'none'; over.style.opacity = '1'; over.hidden = false;
+  void over.offsetWidth;
+  drawScreen();
+  over.style.transition = 'opacity 1s ease'; over.style.opacity = '0';
+  clearTimeout(ckFadeWords.done);
+  ckFadeWords.done = setTimeout(() => { over.hidden = true; }, 1100);
+}
+
 function turnScreens() {
   const list = ckScreens();
   // A screen with nothing left to show - the moon set, the sun up on the
@@ -450,6 +491,7 @@ function turnScreens() {
   // held is gone.
   if (!list.includes(ckScreen)) { ckHeld = false; ckShow('map'); return; }
   ckBar();
+  if (ckShort() !== ckDrawnShort) ckFadeWords();
   if (ckHeld) return;
   const hold = (ckScreen === 'map' ? MAP_HOLD_S : SCREEN_HOLD_S) * 1000;
   if (list.length < 2 || Date.now() - ckScreenSince < hold) return;
@@ -529,6 +571,11 @@ function ckBarWire() {
     const dx = e.clientX - from[0], dy = e.clientY - from[1];
     from = null;
     if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) ckStep(dx < 0 ? 1 : -1);
+    // A tap, not a swipe: the screen's full words, for another eight seconds.
+    else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+      ckWordsUntil = Date.now() + WORDS_FULL_MS;
+      if (ckDrawnShort) ckFadeWords();
+    }
   });
   canvas.addEventListener('pointercancel', () => { from = null; });
   document.addEventListener('keydown', e => {
@@ -640,15 +687,16 @@ function drawDrap() {
   ctx.fillText('MHz losing 1 dB or more', bx, by - 3);
   // The words, top left, on a backing.
   const lost = d.here != null ? HF_BANDS.filter(([, f]) => f < d.here).map(([b]) => b) : null;
+  const short = ckShort();
   const lines = [{text: 'HF absorption now', big: true},
-    {text: 'Each color is the highest frequency there that loses 1 dB going through the D layer; every band below it loses more. ' +
+    short ? null : {text: 'Each color is the highest frequency there that loses 1 dB going through the D layer; every band below it loses more. ' +
            'The thin line is where the sun is rising or setting now.', small: true},
     lost == null ? null : lost.length ? 'At your QTH: up to ' + d.here.toFixed(1) + ' MHz - ' + lost.join(', ')
                                       : 'At your QTH: none',
-    d.xray ? 'X-rays: ' + d.xray + (d.xray_warning ? ' - ' + d.xray_warning : '') : null,
-    d.proton ? 'Protons: ' + d.proton + (d.proton_warning ? ' - ' + d.proton_warning : '') : null,
-    d.recovery && !/no estimate/i.test(d.recovery) ? 'Recovery expected: ' + d.recovery : null,
-    {text: 'NOAA SWPC D-RAP, valid ' + when(d.valid) + (d.age_minutes > 30 ? ' (' + ageWords(d.age_minutes) + ' old' +
+    d.xray && (!short || d.xray_warning) ? 'X-rays: ' + d.xray + (d.xray_warning ? ' - ' + d.xray_warning : '') : null,
+    d.proton && (!short || d.proton_warning) ? 'Protons: ' + d.proton + (d.proton_warning ? ' - ' + d.proton_warning : '') : null,
+    !short && d.recovery && !/no estimate/i.test(d.recovery) ? 'Recovery expected: ' + d.recovery : null,
+    {text: (short ? 'D-RAP, ' : 'NOAA SWPC D-RAP, valid ') + when(d.valid) + (d.age_minutes > 30 ? ' (' + ageWords(d.age_minutes) + ' old' +
            (d.failing_since ? '; NOAA has not answered since ' + when(d.failing_since) : '') + ')' : ''), small: true}];
   // In whichever corner keeps the QTH in sight and covers least of the
   // absorption, so the words never sit over what they describe.
@@ -842,6 +890,7 @@ function drawRadar() {
   const n = d.nearest, over = n && n.mi <= 3;
   const old = d.age_minutes > 20;
   const lt = ckLightning && ckLightning.ok && !ckLightning.stale ? ckLightning.nearest : null;
+  const short = ckShort();
   const words = [{text: 'Radar', big: true},
     over ? 'Rain or snow over the QTH now' : n ? 'Nearest rain or snow: ' + distWords(n.mi) + ' ' + compass(n.bearing) : null,
     lt ? 'Lightning, the last 15 minutes: ' + distWords(lt.mi) + ' ' + compass(lt.bearing) + ' (+)' : null,
@@ -852,8 +901,9 @@ function drawRadar() {
       return kinds;
     }, {})).slice(0, 2).map(([event, k]) => event + (k.n > 1 ? ' (' + k.n + ')' : '') + (k.over ? ', over the QTH' : '')),
     {text: 'NOAA nowCOAST, ' + at(d.time) + (old ? ' (' + ageWords(d.age_minutes) + ' old' +
-           (d.failing_since ? '; nowCOAST has not answered since ' + when(d.failing_since) : '') + ')' : ''), small: true},
-    {text: 'Light echoes blue and green, heavy yellow to red.' + (lt ? ' Lightning from Vaisala\'s networks, gridded by NOAA\'s Ocean Prediction Center.' : '') +
+           (d.failing_since ? '; nowCOAST has not answered since ' + when(d.failing_since) : '') + ')' : '') +
+           (short ? '; NOAA data, drawn by ELMER' : ''), small: true},
+    short ? null : {text: 'Light echoes blue and green, heavy yellow to red.' + (lt ? ' Lightning from Vaisala\'s networks, gridded by NOAA\'s Ocean Prediction Center.' : '') +
            ' Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
   wordsClear(ctx, w, h, words, ckRadarImg, qx, qy);
 }
@@ -911,10 +961,11 @@ function drawClouds() {
   const d = ckClouds;
   canvas.setAttribute('aria-label', 'Cloud cover over the world, from NOAA\'s global infrared satellite mosaic');
   const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  const short = ckShort();
   const words = [{text: 'Clouds', big: true},
     'NOAA\'s global satellite mosaic, ' + at(d.time) + ', ' + ageWords(d.age_minutes) + ' old' +
       (d.failing_since ? '; nowCOAST has not answered since ' + when(d.failing_since) : ''),
-    {text: 'Infrared, day and night alike: the colder, the whiter, so high cloud is brightest, low cloud faint, ' +
+    short ? {text: 'NOAA data, drawn by ELMER', small: true} : {text: 'Infrared, day and night alike: the colder, the whiter, so high cloud is brightest, low cloud faint, ' +
            'and in winter frozen ground shows too. Two to three hours behind, NOAA says; nothing past 73 degrees ' +
            'north and south. Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
   const here = ckClock && ckClock.located;
@@ -977,22 +1028,24 @@ function drawMoon() {
   const sked = m.show === 'sked' && ckClock.eme && ckClock.eme.partner
     ? (ckClock.eme.partner.windows || []).find(([a, b]) => new Date(b) > new Date()) : null;
   const name = m.name.charAt(0).toUpperCase() + m.name.slice(1);
+  const short = ckShort();
   const lines = [
     {text: 'The moon', big: true},
     name + ', ' + Math.round(m.lit * 100) + '% lit',
-    (m.waxing ? 'Waxing' : 'Waning') + (m.age_days != null ? ', ' + m.age_days.toFixed(1) + ' days since new' : ''),
+    short ? null : (m.waxing ? 'Waxing' : 'Waning') + (m.age_days != null ? ', ' + m.age_days.toFixed(1) + ' days since new' : ''),
     where,
     sked ? 'EME with ' + ckClock.eme.partner.grid + ': ' + (new Date(sked[0]) <= new Date() ? 'open now, until ' + at(sked[1])
                                                           : 'opens ' + at(sked[0])) : null,
     [sun.rise ? 'Rises ' + at(sun.rise) : '', sun.set ? 'sets ' + at(sun.set) : ''].filter(Boolean).join(' · ') || null,
+  ];
+  if (!short) lines.push(
     '',
     'Full moon ' + dayWords(m.next_full),
     'New moon ' + dayWords(m.next_new),
     (m.distance != null ? m.distance.toLocaleString('en-US') + ' ' + CK.unit + ' away' : null),
     '',
     {text: face ? 'Its face tonight, turned as the sky turns it here, from NASA\'s Lunar Reconnaissance Orbiter map (NASA SVS).'
-                : 'Seen from here and tilted as the sky tilts it; the dark side drawn faintly, as earthshine shows it.', small: true},
-  ];
+                : 'Seen from here and tilted as the sky tilts it; the dark side drawn faintly, as earthshine shows it.', small: true});
   const x0 = cx + R + w * 0.06;
   canvasWords(ctx, x0, h * 0.1, w - x0 - w * 0.03, lines, size);
 }
@@ -1085,14 +1138,15 @@ function drawSky() {
   // and Polaris's height, which is the latitude near enough. It is shown only
   // once the sun is down (ckScreens); at dusk the stars for a fix and Polaris
   // wait for the sun to be six degrees down, when they can be seen.
+  const short = ckShort();
   const lines = [{text: 'The sky over ' + (ckClock && ckClock.qth ? ckClock.qth : 'the QTH'), big: true}];
-  lines.push({text: s.dark === 'dusk' ? 'The sun is just down; the brightest stars first.'
+  if (!short) lines.push({text: s.dark === 'dusk' ? 'The sun is just down; the brightest stars first.'
                    : s.dark === 'twilight' ? 'Twilight: the stars are out and the horizon is still a line - the time for star sights.'
                    : 'Night.', small: true});
   const tw = s.twilight || {};
   const ev = tw.evening || {}, mo = tw.morning || {};
   if (s.fix && s.fix.length) {
-    lines.push('', {text: 'For a fix now, well spread round the horizon:', small: true});
+    lines.push('', short ? null : {text: 'For a fix now, well spread round the horizon:', small: true});
     s.fix.forEach(name => {
       const st = byName[name];
       lines.push(name + ': ' + Math.round(st.alt) + '° up, ' + compass(st.az) + ' (' + Math.round(st.az) + '°)');
@@ -1103,16 +1157,16 @@ function drawSky() {
     const from = ev.civil && new Date(ev.civil) > new Date() ? ', at ' + at(ev.civil) : '';
     lines.push('', {text: 'Stars for a fix are named once the sun is six degrees down' + from + '.', small: true});
   }
-  if (ev.civil && ev.nautical) lines.push('', 'Star sights, evening: ' + at(ev.civil) + ' to ' + at(ev.nautical));
-  if (mo.nautical && mo.civil) lines.push('Star sights, morning: ' + at(mo.nautical) + ' to ' + at(mo.civil));
+  if (!short && ev.civil && ev.nautical) lines.push('', 'Star sights, evening: ' + at(ev.civil) + ' to ' + at(ev.nautical));
+  if (!short && mo.nautical && mo.civil) lines.push('Star sights, morning: ' + at(mo.nautical) + ' to ' + at(mo.civil));
   const pol = byName.Polaris;
   if (s.dark !== 'dusk') {
     if (pol && pol.alt > 0) lines.push('', 'Polaris: ' + pol.alt.toFixed(1) + '° up - your latitude, within a degree');
     else if (s.lat < 0 && byName.Acrux && byName.Acrux.alt > 0) lines.push('', 'The Southern Cross’s long arm points to the south pole of the sky.');
   }
   const up = s.planets.filter(pl => pl.alt > 0).map(pl => pl.name);
-  if (up.length) lines.push('Planets up: ' + up.join(', '));
-  lines.push('', {text: 'North at the top, east on the left, as the sky looks lying on your back. Stars to magnitude 4.5; the navigational stars named.', small: true});
+  if (!short && up.length) lines.push('Planets up: ' + up.join(', '));
+  if (!short) lines.push('', {text: 'North at the top, east on the left, as the sky looks lying on your back. Stars to magnitude 4.5; the navigational stars named.', small: true});
   const x0 = cx + R + w * 0.05;
   canvasWords(ctx, x0, h * 0.05, w - x0 - w * 0.02, lines, Math.max(10, h / 28));
 }

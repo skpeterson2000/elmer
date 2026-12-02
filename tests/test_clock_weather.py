@@ -657,9 +657,18 @@ new Promise(async resolve => {
                     && ckAuroraImg, 15000);
   const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).innerText || '',
                aurora: !!(ckAurora && ckAurora.ok && ckAuroraImg && ckAuroraImg.naturalWidth === 360)};
+  // What a screen writes, full and then short: every fillText while it is
+  // drawn, joined, so a phrase wrapped across two rows still reads whole.
+  const said = () => { const got = [], f = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { got.push(String(t)); return f.call(this, t, ...a); };
+    try { drawScreen(); } finally { CanvasRenderingContext2D.prototype.fillText = f; }
+    return got.join(' '); };
+  const both = () => { ckScreenSince = Date.now(); ckWordsUntil = 0; const full = said();
+                       ckScreenSince = Date.now() - 9000; const short = said(); ckScreenSince = Date.now(); return {full, short}; };
   const label = () => document.getElementById('ck-canvas').getAttribute('aria-label');
-  if (out.screens.includes('radar')) { ckShow('radar'); out.label = label(); }
-  if (out.screens.includes('clouds')) { ckShow('clouds'); out.clouds = label(); }
+  if (out.screens.includes('radar')) { ckShow('radar'); out.label = label(); out.radar_words = both(); }
+  if (out.screens.includes('clouds')) { ckShow('clouds'); out.clouds = label(); out.cloud_words = both(); }
+  ckShow('map'); out.map_words = both();
   out.away = performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin));
   resolve(JSON.stringify(out));
 })
@@ -699,6 +708,20 @@ def in_a_browser():
                 check("  the world's cloud takes its turn too, drawn and named", (got.get("clouds") or "").startswith("Cloud cover"),
                       True)
                 check("  and the map has NOAA's aurora forecast in hand, in place of the rule", got.get("aurora"), True)
+                r = got.get("radar_words") or {"full": "", "short": ""}
+                check("  the radar's words in full when it comes up, then only the vital lines",
+                      ("Light echoes blue and green" in r["full"], "Light echoes" in r["short"]), (True, False))
+                check("    which keep what is near, the warning and the picture's time and source",
+                      ("Nearest rain or snow" in r["short"] or "over the QTH" in r["short"], "Flood Advisory" in r["short"],
+                       "NOAA nowCOAST, " in r["short"], "NOAA data, drawn by ELMER" in r["short"]), (True, True, True, True))
+                c = got.get("cloud_words") or {"full": "", "short": ""}
+                check("  the clouds': the infrared explained, then only its time and age",
+                      ("Infrared, day and night alike" in c["full"], "Infrared" in c["short"], " old" in c["short"],
+                       "NOAA data, drawn by ELMER" in c["short"]), (True, False, True, True))
+                m = got.get("map_words") or {"full": "", "short": ""}
+                check("  the map's aurora line: the forecast said in full, then the chance here and its time",
+                      ("NOAA's OVATION forecast for" in m["full"], "% here, OVATION" in m["short"]
+                       or "Aurora: OVATION" in m["short"]), (True, True))
                 check("  and the lightning, in a line of its own", bool(re.search(r"Lightning \d+ mi (NE|ENE|NNE), the last 15 minutes", sky)),
                       True)
                 check("  the sky panel says the warning over the QTH, and the transmitter to listen on",

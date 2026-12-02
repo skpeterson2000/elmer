@@ -45,8 +45,12 @@ REACH_USER = int(os.environ.get("GUIDESHOT_REACH_USER") or 2)
 
 
 # The station clock has drawn its map and fitted its panels.
+# The words on the clock's screens stay whole in a figure: on the clock they
+# give way to their vital lines after eight seconds, and a figure taken past
+# that, or in the second they fade, would show whichever it caught.
 CLOCK_DRAWN = ("for (let i = 0; i < 60 && !(window.ckFitted && document.querySelector('#ck-bands .ck-band'));"
-               " i++) await new Promise(r => setTimeout(r, 250)); await new Promise(r => setTimeout(r, 1500))")
+               " i++) await new Promise(r => setTimeout(r, 250)); ckWordsUntil = Infinity; drawScreen();"
+               " await new Promise(r => setTimeout(r, 1500))")
 # The figures are taken from /clock as a page of its own, which is how the
 # Station clock button opens it, with the bar on the map. All but one show
 # it as a screen saver does, laid over a page - the same clock, without the
@@ -446,11 +450,24 @@ _full.paste(Image.open(_d / "radar_arizona.png").convert("RGBA"), tuple(_meta["p
 _buf = io.BytesIO()
 _full.save(_buf, "PNG")
 _png = _buf.getvalue()
-radar._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">' % _meta["radar_time"]).encode()
+# All moved to now by the same amount, so the figure is the storm as it was
+# seen - the radar, its lightning and its warnings a minute apart, as taken -
+# rather than a picture growing a day older with every retake, whose
+# warnings had run out and so were no longer in it.
+from datetime import datetime, timedelta, timezone
+_iso = lambda s: datetime.fromisoformat(s.replace("Z", "+00:00"))
+_delta = datetime.now(timezone.utc).replace(microsecond=0) - timedelta(minutes=3) - _iso(_meta["radar_time"])
+_moved = lambda s: (_iso(s) + _delta).strftime("%Y-%m-%dT%H:%M:%SZ")
+_alerts = json.loads(json.dumps(_meta["alerts"]))
+for _f in _alerts["features"]:
+    for _k in ("sent", "effective", "onset", "expires", "ends"):
+        if _f["properties"].get(_k):
+            _f["properties"][_k] = (_iso(_f["properties"][_k]) + _delta).isoformat()
+radar._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">' % _moved(_meta["radar_time"])).encode()
                                          if "GetCapabilities" in url else _png)
-lightning._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">' % _meta["lightning_time"]).encode()
+lightning._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">' % _moved(_meta["lightning_time"])).encode()
                                              if "GetCapabilities" in url else (_d / "lightning_conus.png").read_bytes())
-wxalerts._fetch = lambda area: _meta["alerts"]
+wxalerts._fetch = lambda area: _alerts
 """.replace("ROOT_DIR", repr(str(ROOT)))
 # No connection to OpenStreetMap: what a unit holds is all it has.
 OFFLINE = """

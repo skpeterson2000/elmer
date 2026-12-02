@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-02
 
+- The words over the station clock's screens explain them for eight seconds, then fade to the lines that change - what is at the QTH, what is near, the warnings and the picture's time - so the map has its room back; a tap on the map, by the Station clock button, brings the full words back. The guide's radar figure shows its storm, lightning and warnings as current again, rather than a day older at each retake with its warnings run out.
 - The station clock can show spots per band, switched on in the station settings: beside each band, how many stations WSJT-X on the unit decoded there in the last fifteen minutes, in the band's color, and how many POTA activators are on it, in a green of its own, with a key; nothing is fetched for it. And the clock's column beside the map no longer runs a line past the screen's foot when the parks list is cut short on a first fit.
 - The parks the station clock lists are marked on its map, each as the reach map marks a park - a small tree in the color of its band - with its callsign, and the same tree is beside each call in the panel; when the screen has room for fewer rows, only those are marked.
 - The CW lesson's test waits for the next character to sound before it counts, rather than three seconds: on CI's Windows runner, busy with the rest of the suite, three seconds was short, and it looked one send behind and failed every check after it.
