@@ -45,8 +45,13 @@ REACH_USER = int(os.environ.get("GUIDESHOT_REACH_USER") or 2)
 
 
 # The station clock has drawn its map and fitted its panels.
-CLOCK_READY = ("for (let i = 0; i < 60 && !(window.ckFitted && document.querySelector('#ck-bands .ck-band'));"
+CLOCK_DRAWN = ("for (let i = 0; i < 60 && !(window.ckFitted && document.querySelector('#ck-bands .ck-band'));"
                " i++) await new Promise(r => setTimeout(r, 250)); await new Promise(r => setTimeout(r, 1500))")
+# The figures are taken from /clock as a page of its own, which is how the
+# Station clock button opens it, with the bar on the map. All but one show
+# it as a screen saver does, laid over a page - the same clock, without the
+# bar - and clock-button shows the bar.
+CLOCK_READY = CLOCK_DRAWN + "; document.getElementById('ck-ctl').hidden = true"
 
 # Each figure: where it goes, which page, what to do to
 # the page first. `setup` is JavaScript run before the shot, for the state a
@@ -188,6 +193,12 @@ FIGURES = [
      " for (let i = 0; i < 40 && !(typeof ckDrap !== 'undefined' && ckDrap); i++) await new Promise(r => setTimeout(r, 250));"
      " ckShow('drap'); await new Promise(r => setTimeout(r, 800))",
      "why": "HF absorption, NOAA's D-RAP, with an example flare: the bands lost at the QTH and the scale."},
+    # Opened by the button: the next screen in the turn chosen, so held, with
+    # the bar lit for it - whichever screens the sky has when it is taken.
+    {"name": "clock-button", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
+     "seed": "clock", "setup": CLOCK_DRAWN + "; if (ckScreens().length > 1) ckStep(1); else ckHold();"
+     " await new Promise(r => setTimeout(r, 1500))",
+     "why": "Opened by the Station clock button: the bar on the map to step between its screens, hold one, and go back."},
     {"name": "clock-stale", "chapter": "clock", "url": "/clock", "region": ["#ck-head", "#ck-map"], "settle": 6.0,
      "seed": "clock-stale", "setup": CLOCK_READY,
      "why": "The strip that says the readings have stopped, and since when."},

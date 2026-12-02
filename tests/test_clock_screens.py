@@ -40,6 +40,14 @@ What is being proved, and why:
   nothing is asked of anywhere but the unit.
 - The sky takes its turn only once the sun is down: with the sun up it is
   left out of the turn, and a sky showing at sunrise gives way to the map.
+- Opened by the Station clock button, as a page of its own, the clock is to
+  be looked at, not a screen saver: a touch on it stays; a bar on the map
+  names the screens there are, with the one showing lit; an arrow, a swipe,
+  a key or a name steps to one and holds it, past its time; Resume gives it
+  its whole time and the turn goes on; a held screen with nothing left to
+  show gives way to the map and the hold ends; and Return or Escape goes
+  back to the page before. (Laid over a page it stays a screen saver:
+  test_station_clock_rest.)
 
 Nothing here touches the network.
 """
@@ -293,6 +301,76 @@ new Promise(async resolve => {
 })
 """
 
+BUTTON = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 150));
+  const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
+  await until(() => window.ckFitted && ckClock, 15000);
+  const bar = document.getElementById('ck-ctl'), hold = document.getElementById('ck-hold');
+  const canvas = document.getElementById('ck-canvas');
+  // The real moon and sun may be anywhere: declared, so all three are there.
+  ckClock.moon_view.show = 'up';
+  ckClock.sun.altitude = -20;
+  ckBar.key = null; ckBar();
+  const names = () => [...bar.querySelectorAll('.ck-names button')]
+    .map(b => b.textContent + (b.getAttribute('aria-pressed') === 'true' ? '*' : ''));
+  const seen = {bar: !bar.hidden, hint: document.getElementById('ck-hint').hidden, names: names()};
+  document.body.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+  await nap(600);
+  seen.stayed = location.pathname;
+  bar.querySelector('[data-go="1"]').click();
+  seen.next = [ckScreen, ckHeld, hold.textContent, names()];
+  ckScreenSince = Date.now() - 120 * 1000; turnScreens();
+  seen.held = ckScreen;
+  hold.click();
+  seen.resumed = [ckHeld, hold.textContent];
+  turnScreens();
+  seen.whole = ckScreen;
+  ckScreenSince = Date.now() - 21 * 1000; turnScreens();
+  seen.turned = ckScreen;
+  const at = (type, x) => canvas.dispatchEvent(new PointerEvent(type, {bubbles: true, clientX: x, clientY: 200}));
+  at('pointerdown', 600); at('pointerup', 450);
+  seen.swiped = [ckScreen, ckHeld];
+  at('pointerdown', 450); at('pointerup', 600);
+  seen.back = ckScreen;
+  document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'ArrowRight', bubbles: true}));
+  seen.right = ckScreen;
+  document.body.dispatchEvent(new KeyboardEvent('keydown', {key: ' ', bubbles: true}));
+  seen.space = ckHeld;
+  bar.querySelector('[data-screen="sky"]').click();
+  seen.named = [ckScreen, ckHeld];
+  ckClock.sun.altitude = 10;
+  turnScreens();
+  seen.sunrise = [ckScreen, ckHeld];
+  resolve(JSON.stringify(seen));
+})
+"""
+
+# Return and Escape, in a frame that was somewhere first, so there is a page
+# before to go back to. (No ?over: a page of its own, as the button opens it.)
+RETURN = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 150));
+  const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
+  const f = document.createElement('iframe');
+  f.style.cssText = 'width:1200px;height:700px';
+  document.body.appendChild(f);
+  const where = () => { try { return f.contentWindow.location.pathname; } catch (e) { return ''; } };
+  const seen = {};
+  for (const how of ['return', 'escape']) {
+    f.src = '/api/ping';
+    await until(() => where() === '/api/ping', 8000);
+    f.contentWindow.location.href = '/clock';
+    await until(() => where() === '/clock' && f.contentWindow.ckBeaconsAt, 15000);
+    if (how === 'return') f.contentDocument.getElementById('ck-return').click();
+    else f.contentDocument.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    await until(() => where() === '/api/ping', 8000);
+    seen[how] = where();
+  }
+  resolve(JSON.stringify(seen));
+})
+"""
+
 STAY = """
 new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 150));
@@ -338,6 +416,27 @@ def in_a_browser():
         check("with the sun up, the sky has no turn", got.get("day"), ["map", "moon"])
         check("  and a sky showing at sunrise gives way to the map", (got.get("sunrise") or "").startswith("The world"), True)
         check("  and nothing asked of anywhere but the unit", got.get("away"), [])
+
+        got = json.loads(_browser.evaluate(base + "/clock", BUTTON, width=1280, height=720, settle=1.0,
+                                           cookies={"elmer_user": "1"}) or "{}")
+        check("by the button: the bar on the map, the screens named, the map lit, no touch-to-leave hint",
+              (got.get("bar"), got.get("names"), got.get("hint")), (True, ["Map*", "Moon", "Sky"], True))
+        check("  a touch on the clock stays", got.get("stayed"), "/clock")
+        check("  the arrow steps to the moon and holds it", got.get("next"), ["moon", True, "Resume", ["Map", "Moon*", "Sky"]])
+        check("  held, it stays past its time", got.get("held"), "moon")
+        check("  Resume lets go", got.get("resumed"), [False, "Hold"])
+        check("  and gives it its whole time", got.get("whole"), "moon")
+        check("  then the turn goes on", got.get("turned"), "sky")
+        check("  a swipe right to left steps on, held", got.get("swiped"), ["map", True])
+        check("  and left to right steps back", got.get("back"), "sky")
+        check("  the right arrow key steps on", got.get("right"), "map")
+        check("  the space bar lets go", got.get("space"), False)
+        check("  a name shows that screen, held", got.get("named"), ["sky", True])
+        check("  the sun up on a held sky: the map, and the hold ends", got.get("sunrise"), ["map", False])
+        got = json.loads(_browser.evaluate(base + "/clock", RETURN, width=1280, height=720, settle=1.0,
+                                           cookies={"elmer_user": "1"}) or "{}")
+        check("  Return goes back to the page before", got.get("return"), "/api/ping")
+        check("  and so does Escape", got.get("escape"), "/api/ping")
         post({"clock_cycle": False})
         got = json.loads(_browser.evaluate(base + "/clock", STAY, width=1280, height=720, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")

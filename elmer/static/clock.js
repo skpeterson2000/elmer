@@ -258,6 +258,14 @@ window.ckFootprint = ckFootprint;
    setting turns it off, and the map stays. */
 const MAP_HOLD_S = 60, SCREEN_HOLD_S = 20;
 let ckScreen = 'map', ckScreenSince = Date.now(), ckSky = null, ckSkyAt = 0;
+/* Laid over a page (elmer.js, StationClock: the quiet spell, or the clocks
+   in the bar) it is a screen saver, and a touch anywhere takes it away.
+   Opened as a page of its own - the Station clock button - it is there to be
+   looked at: a bar on the map steps between its screens, holds one, and
+   returns (ckBar). */
+const OVER = new URLSearchParams(location.search).has('over') && window.parent !== window;
+const BY_BUTTON = !OVER;
+let ckHeld = false;          // a screen chosen by hand stays until Resume
 let ckMoonImg = null, ckMoonKey = '';
 let ckDrap = null;
 
@@ -313,16 +321,109 @@ function ckShow(name) {
   ckScreen = name; ckScreenSince = Date.now();
   if (name === 'sky' && Date.now() - ckSkyAt > 60 * 1000) loadSky();
   drawScreen();
+  ckBar();
 }
 window.ckShow = ckShow;
 
 function turnScreens() {
   const list = ckScreens();
-  if (!list.includes(ckScreen)) { ckShow('map'); return; }
+  // A screen with nothing left to show - the moon set, the sun up on the
+  // sky - gives way to the map, and a hold on it ends with it: what was
+  // held is gone.
+  if (!list.includes(ckScreen)) { ckHeld = false; ckShow('map'); return; }
+  ckBar();
+  if (ckHeld) return;
   const hold = (ckScreen === 'map' ? MAP_HOLD_S : SCREEN_HOLD_S) * 1000;
   if (list.length < 2 || Date.now() - ckScreenSince < hold) return;
   ckShow(list[(list.indexOf(ckScreen) + 1) % list.length]);
 }
+
+/* ---------- by hand: the bar on the map ---------- */
+
+/* Opened by the Station clock button: the screens there are now, by name,
+   with the one showing lit; arrows and a swipe on the map step between them;
+   Hold keeps the one showing and Resume starts the turn again from it; and
+   Return goes back. A screen chosen by hand is held - it was chosen to be
+   looked at. The bar fades after ten seconds without a touch, so the map is
+   the map again, and comes back at the next. The screens are the turn's own
+   (ckScreens): no sky by day, no moon when there is none to see. */
+const SCREEN_NAMES = {map: 'Map', drap: 'Absorption', moon: 'Moon', sky: 'Sky'};
+const BAR_FADE_S = 10;
+
+function ckBar() {
+  const bar = document.getElementById('ck-ctl');
+  if (!BY_BUTTON || !bar) return;
+  const list = ckScreens(), key = list.join() + '|' + ckScreen + '|' + ckHeld;
+  if (key === ckBar.key) return;
+  ckBar.key = key;
+  const many = list.length > 1;
+  bar.querySelectorAll('.ck-step, #ck-hold').forEach(b => { b.hidden = !many; });
+  const names = bar.querySelector('.ck-names');
+  names.hidden = !many;
+  names.innerHTML = list.map(s => '<button type="button" data-screen="' + s + '" aria-pressed="' +
+    (s === ckScreen) + '">' + SCREEN_NAMES[s] + '</button>').join('');
+  const hold = document.getElementById('ck-hold');
+  hold.textContent = ckHeld ? 'Resume' : 'Hold';
+  hold.setAttribute('aria-pressed', String(ckHeld));
+  hold.title = ckHeld ? 'Start the turn again from this screen' : 'Keep this screen';
+}
+
+function ckStep(by) {
+  const list = ckScreens();
+  if (list.length < 2) return;
+  const i = Math.max(0, list.indexOf(ckScreen));
+  ckHeld = true;
+  ckShow(list[(i + by + list.length) % list.length]);
+}
+
+function ckHold() {
+  ckHeld = !ckHeld;
+  // Resumed, the screen showing has its whole time before the next.
+  if (!ckHeld) ckScreenSince = Date.now();
+  ckBar();
+}
+
+function ckBarWire() {
+  const bar = document.getElementById('ck-ctl'), canvas = document.getElementById('ck-canvas');
+  bar.hidden = false;
+  bar.addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.dataset.screen) { ckHeld = true; ckShow(b.dataset.screen); }
+    else if (b.dataset.go) ckStep(Number(b.dataset.go));
+    else if (b.id === 'ck-hold') ckHold();
+    else if (b.id === 'ck-return') leave();
+  });
+  let fade = null;
+  const wake = () => {
+    bar.classList.remove('faded');
+    clearTimeout(fade);
+    fade = setTimeout(() => bar.classList.add('faded'), BAR_FADE_S * 1000);
+  };
+  ['pointerdown', 'pointermove', 'keydown'].forEach(ev => document.addEventListener(ev, wake, {passive: true}));
+  wake();
+  // A swipe across the map: right to left for the next, as a page turns.
+  let from = null;
+  canvas.style.touchAction = 'pan-y';
+  canvas.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerup', e => {
+    if (!from) return;
+    const dx = e.clientX - from[0], dy = e.clientY - from[1];
+    from = null;
+    if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) ckStep(dx < 0 ? 1 : -1);
+  });
+  canvas.addEventListener('pointercancel', () => { from = null; });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') leave();
+    else if (e.key === 'ArrowRight') ckStep(1);
+    else if (e.key === 'ArrowLeft') ckStep(-1);
+    // (A space on a button presses that button.)
+    else if (e.key === ' ' && !(e.target instanceof Element && e.target.closest('button'))) { e.preventDefault(); ckHold(); }
+  });
+  ckBar();
+}
+window.ckStep = ckStep;
+window.ckHold = ckHold;
 
 /* Lines of words beside a picture on the canvas: a title, then the rest.
    Dry, it only measures: the height the lines would take. */
@@ -986,15 +1087,21 @@ setInterval(loadClock, 60 * 1000);
 setInterval(loadBands, 15 * 60 * 1000);
 window.addEventListener('resize', layout);
 
-/* A touch, a key or a click goes back to where the operator was. Laid over
-   a page (elmer.js, StationClock), that is the page underneath, untouched;
-   opened as a page of its own, it is the one before it. */
-const OVER = new URLSearchParams(location.search).has('over') && window.parent !== window;
+/* Back to where the operator was. Laid over a page (elmer.js, StationClock),
+   that is the page underneath, untouched, and a touch, a key or a click
+   anywhere does it: a screen saver. Opened by the Station clock button, as a
+   page of its own, it is the page before it, and only Return or Escape does
+   it: a touch there is for the clock. */
 function leave() {
   if (OVER) window.parent.postMessage({elmer: 'clock-leave'}, location.origin);
   else if (history.length > 1) history.back();
   else location.href = '/';
 }
-document.addEventListener('pointerdown', leave);
-document.addEventListener('keydown', leave);
-setTimeout(() => { document.getElementById('ck-hint').hidden = true; }, 15000);
+if (!BY_BUTTON) {
+  document.addEventListener('pointerdown', leave);
+  document.addEventListener('keydown', leave);
+  setTimeout(() => { document.getElementById('ck-hint').hidden = true; }, 15000);
+} else {
+  document.getElementById('ck-hint').hidden = true;
+  ckBarWire();
+}

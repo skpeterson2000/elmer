@@ -3321,6 +3321,23 @@ show, so the screen gives the chart, the planets and the star-sight times,
 and says when the fix stars come. Nothing that cannot be used is shown. The
 chart is north up and east left, as the sky is seen lying on your back.
 
+**Opened by the button, the clock is a page to look at** (`BY_BUTTON` in
+`clock.js`). Laid over a page in a frame - the quiet spell, or the clocks in
+the top bar - it is a screen saver, and a touch anywhere takes it away,
+because whoever touches it wants the page back. The **Station clock** button
+on the Propagation page opens `/clock` as a page of its own, which is a
+request to look at it, so there a touch is for the clock: a bar along the
+foot of the map names the screens the turn has now (`ckScreens`, so no sky
+by day and no moon when there is none), steps between them by name, arrow,
+swipe or arrow key, holds one, resumes, and returns, as Escape does. A
+screen chosen by hand is held, because it was chosen to be looked at, and
+Resume gives the one showing its whole time before the turn goes on. A held
+screen that leaves the turn - the moon sets, the sun comes up on the sky -
+gives way to the map and the hold ends with it: what was held is gone. The
+bar fades after ten seconds without a touch so the map reads as the map. It
+is the place to grow a closer look at one screen from; the top-bar clocks
+were asked for as a glance and stay one, at Scott's word.
+
 **Pictures from outside** (`clock_fetch`, off as it comes) are the clock's
 screens that need the internet. The switch lists each source before it is
 turned on, from `shackclock.FETCHED`, so what the settings say and what is

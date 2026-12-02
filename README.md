@@ -256,7 +256,8 @@ planets and, once the stars are out, three placed for a fix, and - with its pict
 outside switched on - to NOAA's map of HF absorption when the sun is
 swallowing a band; it comes up over an idle kiosk after ten quiet minutes, never
 over an exam, a net or CW, and the clocks in the top bar open it on any
-page.
+page; opened by the Station clock button it is a page to look at, with a bar
+on the map to step between its screens, hold one, and return.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.
 
 **What does not work yet.**

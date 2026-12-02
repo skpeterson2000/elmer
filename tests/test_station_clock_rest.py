@@ -21,7 +21,9 @@ What is being proved, and why:
 - In a real browser: after the spell the clock covers the page in a frame;
   a touch on it takes it away and the page is exactly as it was - its own
   state and a half-typed box still there, no reload. On the mock exam it
-  never comes by itself, but the clocks in the bar open it by hand. On a
+  never comes by itself, but the clocks in the bar open it by hand. Either
+  way it is a screen saver: no Return bar on it (that is the Station clock
+  button's page, test_clock_screens), and a touch takes it away. On a
   phone the clocks flip to local time as they always have. A unit busy
   elsewhere is not covered.
 """
@@ -139,7 +141,7 @@ new Promise(async resolve => {
   const rest = document.body.dataset.rest || '';
   const came = !!(await until(() => document.getElementById('station-clock'), 9000));
   const frame = document.getElementById('station-clock');
-  let loaded = false, gone = false, barHidden = null;
+  let loaded = false, gone = false, barHidden = null, toolbar = null;
   if (frame) {
     // Loaded means clock.js has run, not that its markup is there: the clock's
     // element is in the HTML before the script that listens for the touch,
@@ -147,11 +149,12 @@ new Promise(async resolve => {
     // in one go, so once its first global is set its listeners are attached.
     loaded = !!(await until(() => frame.contentWindow && frame.contentWindow.ckBeaconsAt, 8000));
     barHidden = getComputedStyle(document.documentElement).overflow === 'hidden';
+    toolbar = !frame.contentDocument.getElementById('ck-ctl').hidden;
     frame.contentDocument.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
     gone = !!(await until(() => !document.getElementById('station-clock'), 4000));
   }
   resolve(JSON.stringify({rest: rest, came: came, loaded: loaded, gone: gone, mark: window.__mark,
-                          box: box ? box.value : null, path: location.pathname, bar_hidden: barHidden,
+                          box: box ? box.value : null, path: location.pathname, bar_hidden: barHidden, toolbar: toolbar,
                           bar_back: getComputedStyle(document.documentElement).overflow !== 'hidden',
                           scroll_kept: scrolled > 0 && window.scrollY === scrolled}));
 })
@@ -164,8 +167,16 @@ new Promise(async resolve => {
   const came = !!document.getElementById('station-clock');
   document.getElementById('clocks').click();
   await nap(400);
-  resolve(JSON.stringify({rest: document.body.dataset.rest || '', came: came,
-                          asked: !!document.getElementById('station-clock'),
+  const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
+  const frame = document.getElementById('station-clock');
+  let toolbar = null, gone = null;
+  if (frame && await until(() => frame.contentWindow && frame.contentWindow.ckBeaconsAt, 8000)) {
+    toolbar = !frame.contentDocument.getElementById('ck-ctl').hidden;
+    frame.contentDocument.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+    gone = !!(await until(() => !document.getElementById('station-clock'), 4000));
+  }
+  resolve(JSON.stringify({rest: document.body.dataset.rest || '', came: came, asked: !!frame,
+                          toolbar: toolbar, gone: gone,
                           local: document.getElementById('clocks').classList.contains('show-local')}));
 })
 """
@@ -203,6 +214,7 @@ def in_a_browser():
         got = run("/propagation", COVERED)
         check("the Propagation page carries the spell", got.get("rest"), "0.05")
         check("  the clock comes up over it", (got.get("came"), got.get("loaded")), (True, True))
+        check("  a screen saver: no Return bar on it", got.get("toolbar"), False)
         check("  a touch takes it away", got.get("gone"), True)
         check("  and the page is as it was - its state, the half-typed box, no reload",
               (got.get("mark"), got.get("box"), got.get("path")), ("still here", "half typed", "/propagation"))
@@ -213,6 +225,8 @@ def in_a_browser():
         check("the mock exam carries no spell, and is never covered by itself",
               (got.get("rest"), got.get("came")), ("", False))
         check("  but the clocks in the bar open it by hand", got.get("asked"), True)
+        check("  as a screen saver too: no Return bar, and a touch takes it away",
+              (got.get("toolbar"), got.get("gone")), (False, True))
         # The exam page, which never gets the clock by itself, so the tap is
         # the only thing that could bring it.
         got = run("/exam/" + POOL, STAYS, w=420)

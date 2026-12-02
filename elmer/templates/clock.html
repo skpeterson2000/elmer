@@ -68,7 +68,28 @@ html.night #ck-canvas { filter: brightness(.45); }
 .ck-stale { flex-basis: 100%; color: var(--amber); font-size: 1.15rem; font-weight: 600; line-height: 1.25; }
 .ck-old { color: var(--amber); }
 .ck-stale small { display: block; font-size: .8rem; font-weight: 400; color: var(--dim); }
-#ck-map { flex: none; display: flex; justify-content: center; }
+#ck-map { flex: none; display: flex; justify-content: center; position: relative; }
+/* Opened by the Station clock button: a bar along the foot of the map to
+   step between its screens, hold one, and go back (clock.js, ckBar). Big
+   enough for a finger on a 7-inch screen; faded after ten seconds without a
+   touch, so the map reads as the map, and back at the next. */
+#ck-ctl { position: absolute; bottom: 1.2vmin; left: 50%; transform: translateX(-50%);
+          display: flex; align-items: center; gap: .4rem; max-width: calc(100% - 2vmin);
+          padding: .3rem; border-radius: 1.4vmin; background: rgba(6, 9, 13, .78);
+          border: 1px solid var(--line); transition: opacity .6s; }
+#ck-ctl[hidden] { display: none; }
+#ck-ctl.faded { opacity: .28; }
+#ck-ctl .ck-names { display: flex; gap: .25rem; }
+#ck-ctl button { font: inherit; font-size: .95rem; min-height: 2.6rem; min-width: 2.6rem;
+                 padding: 0 .75rem; border-radius: 1vmin; border: 1px solid transparent;
+                 background: transparent; color: var(--dim); cursor: pointer; white-space: nowrap; }
+#ck-ctl button[hidden], #ck-ctl .ck-names[hidden] { display: none; }
+#ck-ctl .ck-step { font-size: 1.3rem; line-height: 1; padding: 0 .5rem; color: var(--text); }
+#ck-ctl .ck-names button[aria-pressed="true"] { color: var(--amber); border-color: var(--line);
+                                                background: rgba(255, 255, 255, .06); font-weight: 600; }
+#ck-ctl #ck-hold { color: var(--text); border-color: var(--line); }
+#ck-ctl #ck-hold[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
+#ck-ctl #ck-return { color: var(--text); border-color: var(--line); margin-left: .3rem; }
 #ck-map canvas { display: block; border-radius: 1vmin; }
 #ck-side { min-height: 0; overflow: hidden; display: flex; flex-direction: column;
            gap: 1.2vmin; align-content: start; }
@@ -123,7 +144,14 @@ html.night #ck-canvas { filter: brightness(.45); }
       <div class="ck-where" id="ck-where"></div>
       <div class="ck-stale" id="ck-stale" role="status" hidden></div>
     </div>
-    <div id="ck-map"><canvas id="ck-canvas" aria-label="The world by day and night, with the gray line"></canvas></div>
+    <div id="ck-map"><canvas id="ck-canvas" aria-label="The world by day and night, with the gray line"></canvas>
+      <div id="ck-ctl" role="toolbar" aria-label="The clock's screens" hidden>
+        <button type="button" class="ck-step" data-go="-1" aria-label="The screen before">&lsaquo;</button>
+        <span class="ck-names"></span>
+        <button type="button" class="ck-step" data-go="1" aria-label="The next screen">&rsaquo;</button>
+        <button type="button" id="ck-hold" aria-pressed="false">Hold</button>
+        <button type="button" id="ck-return">Return</button>
+      </div></div>
     <div id="ck-under">
       <section class="ck-p" id="ck-beacons" data-rank="6" data-under="1" hidden><h2>NCDXF beacons, by the schedule</h2><div class="body"></div></section>
       <section class="ck-p" id="ck-log" data-rank="7" data-under="1" hidden><h2>The log</h2><div class="body"></div></section>
