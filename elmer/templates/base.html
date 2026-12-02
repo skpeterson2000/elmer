@@ -324,6 +324,16 @@
       {% for f in clock_fetched %}<li>{{ f.what }}: {{ f.who }}, {{ f.every }} at most</li>{% endfor %}
     </ul>
 
+    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
+      <input type="checkbox" id="setup-clock-drap" {% if profile.settings.clock_drap %}checked{% endif %}>
+      HF absorption on the station clock
+    </label>
+    <p class="tiny muted">NOAA&rsquo;s map of where the D layer is swallowing HF after a
+      flare or a proton event, on a plain map of its own in turn: no night and no
+      gray line, only the day-night edge as a thin line, so the absorption is the
+      one thing shaded. A good picture for learning what a flare does; needs the
+      pictures from outside above.</p>
+
     <label class="setup-label" for="setup-clock-nwr">The weather warnings follow this NOAA Weather Radio transmitter</label>
     <select id="setup-clock-nwr" data-mine="{{ profile.settings.get('clock_nwr', '') }}">
       <option value="">The nearest in service</option>

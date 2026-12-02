@@ -186,6 +186,8 @@
       if (nightBox) body.clock_night = nightBox.checked;
       const fetchBox = document.getElementById('setup-clock-fetch');
       if (fetchBox) body.clock_fetch = fetchBox.checked;
+      const drapBox = document.getElementById('setup-clock-drap');
+      if (drapBox) body.clock_drap = drapBox.checked;
       const cycleBox = document.getElementById('setup-clock-cycle');
       if (cycleBox) body.clock_cycle = cycleBox.checked;
       const emeBox = document.getElementById('setup-clock-eme');

@@ -203,10 +203,12 @@ def eme_view(lat, lon, partner=None, when=None):
 
 # The station clock's pictures from outside: what each asks, of whom, how
 # often. Switched on together (clock_fetch, off as it comes), and listed on
-# the switch so the operator sees what goes before turning it on. Each is
+# the switch so the operator sees what goes before turning it on; D-RAP also
+# waits for a switch of its own (clock_drap, off as it comes). Each is
 # asked only while the clock is showing, and only by the page that shows it.
 FETCHED = [
-    {"key": "drap", "what": "HF absorption (D-RAP)", "who": "NOAA SWPC, services.swpc.noaa.gov",
+    {"key": "drap", "what": "HF absorption (D-RAP), with its own switch below on",
+     "who": "NOAA SWPC, services.swpc.noaa.gov",
      "every": "every ten minutes"},
     {"key": "ovation", "what": "The aurora forecast (OVATION), in place of the K index's rule of thumb",
      "who": "NOAA SWPC, services.swpc.noaa.gov - the whole world's, about 150 KB",

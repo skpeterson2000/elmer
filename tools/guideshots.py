@@ -455,7 +455,7 @@ SEEDS = {
                                              "clock_local_first": True}),
     "clock-night": lambda state: _unit(state, {"clock_night": True}),
     "clock-moon": lambda state: _unit(state, _under_the_moon()),
-    "clock-drap": lambda state: (_unit(state, {"clock_fetch": True}), NOTHING_OUTSIDE + DRAP_FLARE)[1],
+    "clock-drap": lambda state: (_unit(state, {"clock_fetch": True, "clock_drap": True}), NOTHING_OUTSIDE + DRAP_FLARE)[1],
     "clock-clouds": lambda state: (_unit(state, {"clock_fetch": True}), NOTHING_OUTSIDE + CLOUDS)[1],
     "clock-stale": lambda state: (_unit(state), STALE)[1],
     "clock-radar": lambda state: (_unit(state, {"clock_fetch": True, "location": {

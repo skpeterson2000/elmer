@@ -254,7 +254,7 @@ is on its map - NOAA's own OVATION forecast in its place with the pictures
 from outside on - and the map gives way in turn to the moon as it looks from
 here and, after sunset, to the night sky over the QTH, with the navigational stars, the
 planets and, once the stars are out, three placed for a fix, and - with its pictures from
-outside switched on - to NOAA's map of HF absorption when the sun is
+outside switched on - to NOAA's map of HF absorption, on a plain map and with a switch of its own, when the sun is
 swallowing a band and to NOAA's radar round the QTH when there is rain or
 snow or lightning on it, with the lightning near and the warnings its NOAA
 Weather Radio would sound in the sky panel, and to the whole world's cloud

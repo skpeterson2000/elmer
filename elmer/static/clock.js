@@ -165,6 +165,10 @@ function ckCanvas() {
 function drawMap() {
   const {ctx, w, h, canvas} = ckCanvas();
   canvas.setAttribute('aria-label', 'The world by day and night, with the gray line');
+  // HF absorption is drawn on a plain map: no night, no gray line, no aurora
+  // and no moon's footprint, so the absorption is the one thing shaded, and
+  // the day-night edge is a thin line (dayNightEdge).
+  const plain = ckScreen === 'drap';
   const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
   if (ckRelief) ctx.drawImage(ckRelief, 0, 0, w, h);
   else {
@@ -181,7 +185,7 @@ function drawMap() {
   // infrared sees cloud at night as well as by day, and so should the map.
   const clouded = ckScreen === 'clouds' && ckCloudImg;
   if (clouded) { ctx.fillStyle = 'rgba(5,9,14,.5)'; ctx.fillRect(0, 0, w, h); }
-  if (ckClock) {
+  if (ckClock && !plain) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(nightLayer(ckClock.sun.lat, ckClock.sun.lon), 0, 0, w, h);
   }
@@ -190,7 +194,7 @@ function drawMap() {
     ctx.globalAlpha = 0.92; ctx.drawImage(ckCloudImg, 0, 0, w, h); ctx.globalAlpha = 1;
   }
   // NOAA's aurora forecast, when it is on and current: under the coasts.
-  const ovation = ckAurora && ckAurora.ok && ckAuroraImg;
+  const ovation = !plain && ckAurora && ckAurora.ok && ckAuroraImg;
   if (ovation) { ctx.imageSmoothingEnabled = true; ctx.drawImage(ckAuroraImg, 0, 0, w, h); }
   if (ckCoast) {
     ctx.strokeStyle = 'rgba(235,240,245,.45)'; ctx.lineWidth = Math.max(0.6, w / 1600);
@@ -201,15 +205,20 @@ function drawMap() {
     });
   }
   if (!ckClock) return;
-  if (ovation) auroraWords(ctx, w, h, 'Aurora: NOAA\'s OVATION forecast for ' + at(ckAurora.forecast) +
-                             (ckAurora.here != null ? ', ' + ckAurora.here + '% chance overhead at the QTH' : ''));
-  else if (ckClock.aurora) drawAurora(ctx, w, h, X, Y, ckClock.aurora);
   const size = Math.max(12, w / 38);
   const mark = (lat, lon, glyph, color) => {
     ctx.font = size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText(glyph, X(lon) + 1, Y(lat) + 1);
     ctx.fillStyle = color; ctx.fillText(glyph, X(lon), Y(lat));
   };
+  if (plain) {
+    dayNightEdge(ctx, w, h, X, Y);
+    mark(ckClock.sun.lat, ckClock.sun.lon, '\u2600', '#ffd66b');
+    return;
+  }
+  if (ovation) auroraWords(ctx, w, h, 'Aurora: NOAA\'s OVATION forecast for ' + at(ckAurora.forecast) +
+                             (ckAurora.here != null ? ', ' + ckAurora.here + '% chance overhead at the QTH' : ''));
+  else if (ckClock.aurora) drawAurora(ctx, w, h, X, Y, ckClock.aurora);
   if (CK.eme) {
     // The moon's footprint: everywhere it is above the horizon now. Its edge
     // is one latitude for each longitude, as the sun's terminator is, so it
@@ -232,6 +241,23 @@ function drawMap() {
   if (ckClock.located) mark(ckClock.lat, ckClock.lon, '◯', '#ffffff');
   const partner = CK.eme && ckClock.eme && ckClock.eme.partner;
   if (partner) mark(partner.lat, partner.lon, '◆', '#dbe4f0');
+}
+
+/* The day-night edge as one thin line, for the plain map under HF
+   absorption: where the sun is on the horizon, one latitude for each
+   longitude, as the moon's footprint is (ckFootprint). Near an equinox the
+   edge runs nearly north and south, and the line is steep there, as it is. */
+function dayNightEdge(ctx, w, h, X, Y) {
+  const s = ckClock.sun, dec = Math.abs(s.lat) < 0.01 ? 0.01 : s.lat;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255,214,107,.8)'; ctx.lineWidth = Math.max(1, w / 900);
+  ctx.beginPath();
+  for (let lon = -180; lon <= 180; lon += 0.5) {
+    const lat = Math.atan(-Math.cos((lon - s.lon) * D2R) / Math.tan(dec * D2R)) / D2R;
+    if (lon === -180) ctx.moveTo(X(lon), Y(lat)); else ctx.lineTo(X(lon), Y(lat));
+  }
+  ctx.stroke();
+  ctx.restore();
 }
 
 /* The aurora's edge for the Kp in hand, by NOAA's rule of thumb: overhead
@@ -511,7 +537,7 @@ function drapColor(mhz, alpha) {
 }
 
 async function loadDrap() {
-  if (!CK.fetch) return;
+  if (!CK.fetch || !CK.drap) return;
   try {
     const r = await fetch('/api/clock/drap');
     if (!r.ok) throw new Error(r.status);
@@ -562,7 +588,8 @@ function drawDrap() {
   // The words, top left, on a backing.
   const lost = d.here != null ? HF_BANDS.filter(([, f]) => f < d.here).map(([b]) => b) : null;
   const lines = [{text: 'HF absorption now', big: true},
-    {text: 'Each color is the highest frequency there that loses 1 dB going through the D layer; every band below it loses more.', small: true},
+    {text: 'Each color is the highest frequency there that loses 1 dB going through the D layer; every band below it loses more. ' +
+           'The thin line is where the sun is rising or setting now.', small: true},
     lost == null ? null : lost.length ? 'At your QTH: up to ' + d.here.toFixed(1) + ' MHz - ' + lost.join(', ')
                                       : 'At your QTH: none',
     d.xray ? 'X-rays: ' + d.xray + (d.xray_warning ? ' - ' + d.xray_warning : '') : null,

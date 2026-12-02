@@ -73,7 +73,7 @@ page, and the gear says where they went.
 ## 2. Order of work, a commit each
 
 1. **The band colors** on the clock - no switch: it is consistency. Built.
-2. **HF absorption**: its switch, off as it comes, and the plain map.
+2. **HF absorption**: its switch, off as it comes, and the plain map. Built.
 3. **Parks on the map**, the listed ones, with the parks panel.
 4. **Spots per band**: the boxes, WSJT-X's count in the band's color and
    POTA's in its own, behind their switch.

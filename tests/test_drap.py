@@ -14,10 +14,15 @@ What is being proved, and why:
   NOAA has not answered, and leaves a line in the log; with no map at all
   it says so. Never silent, never a blank.
 - With the clock's pictures from outside switched off - as they come -
-  nothing is asked of NOAA at all, whatever the page asks for.
+  nothing is asked of NOAA at all, whatever the page asks for. The same
+  with them on and the absorption screen's own switch off, as it comes
+  (Scott, 2026-12-02: on all the time it crowded the gray line); the list
+  on the pictures switch says D-RAP waits for its own.
 - In a real browser, with a flare: the screen takes its turn, named, and
   the sky panel points to it; with a quiet sun the screen is skipped and
-  the sky panel says "No HF absorption".
+  the sky panel says "No HF absorption". The screen is a plain map: a
+  place on the night side, where nothing is absorbed, is as bright as the
+  bare map draws it, not darkened by the night as the map screen has it.
 
 The flare is made here from the real file, shaped as a flare's absorption
 is - strongest under the sun, nothing past the terminator. Nothing here
@@ -150,13 +155,19 @@ def routes():
     check("  and nothing was asked of NOAA", asked, [])
     settings_page = client.get("/").get_data(as_text=True)
     check("the switch lists what it would ask, before it is on",
-          "HF absorption (D-RAP): NOAA SWPC, services.swpc.noaa.gov, every ten minutes at most" in settings_page, True)
+          "HF absorption (D-RAP), with its own switch below on: NOAA SWPC, services.swpc.noaa.gov, "
+          "every ten minutes at most" in settings_page, True)
+    check("  and the absorption screen's own switch is there, off",
+          'id="setup-clock-drap" >' in settings_page, True)
     client.post("/api/settings", json={"clock_fetch": True,
                                        "location": {"lat": -20.0, "lon": -88.0, "short": "Example", "grid": "EH30"}})
+    check("pictures from outside on, absorption off: still off", client.get("/api/clock/drap").get_json(), {"on": False})
+    check("  and still nothing asked of NOAA", asked, [])
+    client.post("/api/settings", json={"clock_drap": True})
     d = client.get("/api/clock/drap").get_json()
     check("on: asked, and answered with the map", (d["on"], d["ok"], len(asked)), (True, True, 1))
     check("  with what it is at the QTH", d["here"] > 20, True)
-    client.post("/api/settings", json={"clock_fetch": False})
+    client.post("/api/settings", json={"clock_fetch": False, "clock_drap": False})
 
 
 SERVE = (
@@ -179,7 +190,29 @@ new Promise(async resolve => {
   const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
   await until(() => window.ckFitted && ckClock && typeof ckDrap !== 'undefined' && ckDrap, 15000);
   const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).textContent || ''};
-  if (out.screens.includes('drap')) { ckShow('drap'); out.label = document.getElementById('ck-canvas').getAttribute('aria-label'); }
+  // Deep in the real night - 40 degrees round from the point opposite the
+  // sun, which is where a full moon's mark sits, and the other way round if
+  // the moon is there - where the flare, made under a sun of its own at
+  // 22 S 90 W, absorbs nothing unless the two happen to fall together: its
+  // pixel on the map screen, with the night over it, and on the absorption
+  // screen's map, read before the words go on it.
+  const lat = -ckClock.sun.lat, round = off => ((ckClock.sun.lon + off + 720) % 360) - 180;
+  let lon = round(40);
+  if (Math.abs(ckClock.moon.lat - lat) < 15 && Math.abs(ckClock.moon.lon - lon) < 15) lon = round(-40);
+  out.where = [lat, lon, ckDrap.grid[Math.max(0, Math.min(ckDrap.lats.length - 1,
+    ckDrap.lats.reduce((b, v, i) => Math.abs(v - lat) < Math.abs(ckDrap.lats[b] - lat) ? i : b, 0)))]
+    [ckDrap.lons.reduce((b, v, i) => Math.abs(v - lon) < Math.abs(ckDrap.lons[b] - lon) ? i : b, 0)]];
+  const pixel = () => {
+    const c = document.getElementById('ck-canvas'), k = c.width / parseFloat(c.style.width);
+    const x = Math.round((lon + 180) / 360 * parseFloat(c.style.width) * k), y = Math.round((90 - lat) / 180 * parseFloat(c.style.height) * k);
+    const p = c.getContext('2d').getImageData(x, y, 1, 1).data;
+    return p[0] + p[1] + p[2];
+  };
+  if (out.screens.includes('drap')) {
+    ckShow('map'); out.night = pixel();
+    ckShow('drap'); out.label = document.getElementById('ck-canvas').getAttribute('aria-label');
+    drawMap(); out.plain = pixel(); drawScreen();
+  }
   out.away = performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin));
   resolve(JSON.stringify(out));
 })
@@ -211,7 +244,7 @@ def in_a_browser():
                 except OSError:
                     time.sleep(0.2)
             req = urllib.request.Request(base + "/api/settings", data=json.dumps(
-                {"clock_fetch": True, "location": {"lat": -20.0, "lon": -88.0, "short": "Example", "grid": "EH30"}}).encode(),
+                {"clock_fetch": True, "clock_drap": True, "location": {"lat": -20.0, "lon": -88.0, "short": "Example", "grid": "EH30"}}).encode(),
                 headers={"Content-Type": "application/json", "Cookie": "elmer_user=1"})
             urllib.request.urlopen(req, timeout=10).read()
             got = json.loads(_browser.evaluate(base + "/clock", LOOK, width=1280, height=720, settle=1.0,
@@ -220,6 +253,12 @@ def in_a_browser():
                 check("a flare: the absorption screen takes its turn", "drap" in (got.get("screens") or []), True)
                 check("  drawn and named", (got.get("label") or "").startswith("HF absorption"), True)
                 check("  the sky panel points to it", "HF absorption to" in got.get("sky", ""), True)
+                where = got.get("where") or [None, None, None]
+                if where[2]:
+                    print("  (the point in the night is under the made-up flare today: %s; not looked at)" % where)
+                else:
+                    check("  on a plain map: the middle of the night not darkened (%s on the map, %s here)"
+                          % (got.get("night"), got.get("plain")), (got.get("plain") or 0) > (got.get("night") or 0) + 30, True)
             else:
                 check("a quiet sun: no absorption screen", "drap" in (got.get("screens") or ["drap"]), False)
                 check("  the sky panel says so", "No HF absorption" in got.get("sky", ""), True)

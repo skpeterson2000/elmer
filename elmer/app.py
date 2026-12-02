@@ -1175,6 +1175,7 @@ def clock_page():
                            eme=bool(settings.get("clock_eme")),
                            cycle=settings.get("clock_cycle", True) is not False,
                            fetch=bool(settings.get("clock_fetch")),
+                           drap=bool(settings.get("clock_drap")),
                            license_class=held, permitted=shackclock.permitted(held),
                            callsign=(profile.get("callsign") or "").strip().upper(),
                            d_layer_dip=round(propagation.D_LAYER_DIP, 3),
@@ -1268,12 +1269,14 @@ def api_clock():
 @app.route("/api/clock/drap")
 def api_clock_drap():
     """HF absorption now, NOAA SWPC's D-RAP, for the station clock - only
-    when the operator has switched on the clock's pictures from outside.
-    Asked of NOAA at most once in ten minutes (drap.current); with the
-    switch off, nothing is asked of anybody."""
+    when the operator has switched on both the clock's pictures from outside
+    and its HF absorption screen, which is off as it comes: a teaching
+    picture, not one for every day. Asked of NOAA at most once in ten
+    minutes (drap.current); with either switch off, nothing is asked of
+    anybody."""
     connection = conn()
     profile = db.get_profile(connection)
-    if not profile["settings"].get("clock_fetch"):
+    if not profile["settings"].get("clock_fetch") or not profile["settings"].get("clock_drap"):
         return jsonify({"on": False})
     out = drap.current()
     out["on"] = True
@@ -10538,6 +10541,11 @@ def api_settings():
         # The station clock's pictures from outside (shackclock.FETCHED):
         # off unless switched on, with what each asks listed on the switch.
         settings["clock_fetch"] = bool(body["clock_fetch"])
+    if "clock_drap" in body:
+        # HF absorption (D-RAP) as a screen of the clock's, in turn, on a
+        # plain map. Off as it comes: three kinds of "darker here" on one map
+        # - night, the gray line, absorption - confused what each meant.
+        settings["clock_drap"] = bool(body["clock_drap"])
     if "clock_nwr" in body:
         # The NOAA Weather Radio transmitter whose warnings the clock watches:
         # the one the operator's own radio is on. Empty is the nearest in

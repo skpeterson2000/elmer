@@ -128,7 +128,7 @@ release ELMER does not know - and, when you press **Pack for the day** on
 a day out, each stop's record from its program and the weather at each
 stop's coordinates and hour from the National Weather Service - and, when
 you switch on the station clock's pictures from outside, NOAA SWPC's
-D-region absorption map (D-RAP), at most every ten minutes; its OVATION
+D-region absorption map (D-RAP), with its own switch on too, at most every ten minutes; its OVATION
 aurora forecast, the whole world's, at most every thirty minutes; NOAA nowCOAST's
 radar picture for the whole region the QTH is in (the lower 48, Alaska,
 Hawaii, the Caribbean or Guam), at most every ten minutes and only when
@@ -3362,6 +3362,16 @@ time. The field is drawn one pixel a cell and scaled up smoothed, as the
 night is, in a ramp from dark red to white-hot so night vision still ranks
 it by brightness; the words go in whichever corner keeps the QTH in sight
 and covers least of the absorption, and name the bands lost at the QTH.
+
+D-RAP has a switch of its own besides (`clock_drap`, off as it comes), and
+its screen is a plain map: no night layer, no gray line, no aurora and no
+moon's footprint, the day-night edge one thin line (`dayNightEdge`, the
+closed form the moon's footprint uses), and the sun's mark. Scott,
+2026-12-02: useful as a demonstration and for teaching, but on the map
+every day it crowded the gray line, and night, the gray line and absorption
+were three kinds of "darker here" on one map, which confused what each
+meant. With the absorption the one thing shaded, what is shaded is what is
+absorbed. docs/plans/clock-guide.md has the rest of that day's decisions.
 
 **The weather round the QTH** came second, at Scott's word that radar come
 first, with the warnings as a line in the sky panel (plan, section 6). The
