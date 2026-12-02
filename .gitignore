@@ -36,6 +36,10 @@ data/places/
 # What the update check last saw. Writing it must never make the install look
 # modified, or it would block the very update it exists to announce.
 data/update.json
+# What the last run of the installer printed and where it stopped
+# (installreport.py): this unit's own, like the update check's.
+data/install-last.json
+data/install-last.log
 
 # Throwaway browser profile made by --kiosk
 data/kiosk-profile/
