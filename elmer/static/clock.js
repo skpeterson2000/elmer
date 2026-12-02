@@ -268,6 +268,7 @@ const BY_BUTTON = !OVER;
 let ckHeld = false;          // a screen chosen by hand stays until Resume
 let ckMoonImg = null, ckMoonKey = '';
 let ckDrap = null;
+let ckRadar = null, ckRadarImg = null, ckRadarKey = '', ckWarn = null;
 
 /* The moon's face from the unit (/api/clock/moon.png): NASA's LRO map on a
    sphere turned to tonight's libration and lit from the sun's side, renewed
@@ -288,6 +289,9 @@ function ckScreens() {
   // HF absorption, when something is being absorbed: a quiet sun is a line
   // in the sky panel instead (drap.QUIET_MHZ).
   if (CK.cycle && ckDrap && ckDrap.ok && !ckDrap.quiet) list.push('drap');
+  // Radar round the QTH, when there is rain or snow on it: a clear sky is a
+  // line in the sky panel instead (loadRadar, paintSky).
+  if (CK.cycle && ckRadar && ckRadar.ok && ckRadar.wet && ckRadarImg) list.push('radar');
   if (CK.cycle && ckClock && ckClock.located) {
     // The moon only when there is one to look at or work: up, rising
     // within the hour, or a sked window open or opening (moon_screen).
@@ -300,6 +304,7 @@ function ckScreens() {
 
 function drawScreen() {
   if (ckScreen === 'drap' && ckDrap && ckDrap.ok) drawDrap();
+  else if (ckScreen === 'radar' && ckRadar && ckRadar.ok && ckRadarImg) drawRadar();
   else if (ckScreen === 'moon' && ckClock && ckClock.moon_view) drawMoon();
   else if (ckScreen === 'sky' && ckSky && ckSky.located) drawSky();
   else drawMap();
@@ -347,7 +352,7 @@ function turnScreens() {
    looked at. The bar fades after ten seconds without a touch, so the map is
    the map again, and comes back at the next. The screens are the turn's own
    (ckScreens): no sky by day, no moon when there is none to see. */
-const SCREEN_NAMES = {map: 'Map', drap: 'Absorption', moon: 'Moon', sky: 'Sky'};
+const SCREEN_NAMES = {map: 'Map', drap: 'Absorption', radar: 'Radar', moon: 'Moon', sky: 'Sky'};
 const BAR_FADE_S = 10;
 
 function ckBar() {
@@ -552,6 +557,150 @@ function drawDrap() {
   const [bx0, by0] = corners.reduce((a, b) => cost(b) < cost(a) ? b : a);
   ctx.fillStyle = 'rgba(3,6,10,.78)'; ctx.fillRect(bx0, by0, boxW, boxH);
   canvasWords(ctx, bx0 + tsize * 0.6, by0 + tsize * 0.5, tw, lines, tsize);
+}
+
+/* ---------- the weather round the QTH ---------- */
+
+/* Radar from NOAA's nowCOAST and the warnings a NOAA Weather Radio at the
+   QTH would sound (radar.py, wxalerts.py, nwr.py), both pictures from
+   outside: asked for only with those switched on, the radar every five
+   minutes and the warnings every two, the server keeping to its own floors
+   whatever the page asks. */
+async function loadRadar() {
+  if (!CK.fetch) return;
+  try {
+    const r = await fetch('/api/clock/radar');
+    if (!r.ok) throw new Error(r.status);
+    ckRadar = await r.json();
+  } catch (e) {
+    console.warn('station clock: /api/clock/radar did not answer: ' + e);
+    return;
+  }
+  const key = ckRadar.ok ? ckRadar.time + '|' + ckRadar.west + '|' + ckRadar.north : '';
+  if (key && key !== ckRadarKey) {
+    const img = new Image();
+    img.onload = () => { ckRadarImg = img; ckRadarKey = key; if (ckScreen === 'radar') drawScreen(); };
+    img.src = '/api/clock/radar.png?at=' + encodeURIComponent(key);
+  }
+  if (ckRadar.wet) ckRegional();
+  if (ckClock) { paintSky(ckClock.sky); fit(); }
+  if (ckScreen === 'radar') drawScreen();
+}
+
+async function loadWarnings() {
+  if (!CK.fetch) return;
+  try {
+    const r = await fetch('/api/clock/warnings');
+    if (!r.ok) throw new Error(r.status);
+    ckWarn = await r.json();
+  } catch (e) {
+    console.warn('station clock: /api/clock/warnings did not answer: ' + e);
+    return;
+  }
+  if (ckClock) { paintSky(ckClock.sky); fit(); }
+  if (ckScreen === 'radar') drawScreen();
+}
+
+/* The finer map a few hundred miles needs, loaded the first time there is
+   rain to draw it under: the shipped relief at 4096 wide, and the state,
+   county and coast lines the band plan's map draws. */
+let ckRegionalMaps = null;
+function ckRegional() {
+  if (ckRegionalMaps) return ckRegionalMaps;
+  ckRegionalMaps = {};
+  const got = () => { if (ckScreen === 'radar') drawScreen(); };
+  [['states', 'borders-states'], ['counties', 'borders-counties'], ['coast', 'coast-50m']].forEach(([k, f]) =>
+    fetch('/static/maps/' + f + '.json').then(r => r.json())
+      .then(lines => { ckRegionalMaps[k] = lines.map(l => [l, ckBox(l)]); got(); }).catch(() => {}));
+  const img = new Image();
+  img.onload = () => { ckRegionalMaps.relief = img; got(); };
+  img.src = '/static/maps/relief-4k.jpg';
+  return ckRegionalMaps;
+}
+const ckBox = line => line.reduce((b, [x, y]) => [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], y), Math.max(b[3], y)],
+                                  [180, -180, 90, -90]);
+
+const MI_KM = 1.609344;
+const distWords = mi => CK.unit === 'km' ? Math.round(mi * MI_KM) + ' km' : Math.round(mi) + ' mi';
+
+function drawRadar() {
+  const {ctx, w, h, canvas} = ckCanvas();
+  const d = ckRadar, maps = ckRegional();
+  canvas.setAttribute('aria-label', 'Weather radar round the QTH, from NOAA nowCOAST');
+  const X = lon => (lon - d.west) / (d.east - d.west) * w, Y = lat => (d.north - lat) / (d.north - d.south) * h;
+  ctx.fillStyle = '#0b1622'; ctx.fillRect(0, 0, w, h);
+  if (maps.relief) {
+    const rw = maps.relief.width, rh = maps.relief.height;
+    ctx.drawImage(maps.relief, (d.west + 180) / 360 * rw, (90 - d.north) / 180 * rh,
+                  (d.east - d.west) / 360 * rw, (d.north - d.south) / 180 * rh, 0, 0, w, h);
+    // Taken down, so the radar's colors are what the eye goes to.
+    ctx.fillStyle = 'rgba(5,9,14,.5)'; ctx.fillRect(0, 0, w, h);
+  }
+  const lines = (set, color, width) => {
+    if (!set) return;
+    ctx.strokeStyle = color; ctx.lineWidth = width;
+    set.forEach(([line, b]) => {
+      if (b[1] < d.west || b[0] > d.east || b[3] < d.south || b[2] > d.north) return;
+      ctx.beginPath();
+      line.forEach(([x, y], n) => n ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
+      ctx.stroke();
+    });
+  };
+  lines(maps.counties, 'rgba(220,230,240,.10)', 0.6);
+  lines(maps.coast, 'rgba(235,240,245,.5)', 1);
+  lines(maps.states, 'rgba(230,236,242,.4)', 1.1);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(ckRadarImg, 0, 0, w, h);
+  // A watched warning's own area, when it has one.
+  ((ckWarn && ckWarn.alerts) || []).forEach(a => (a.polygon || []).forEach(ring => {
+    ctx.beginPath();
+    ring.forEach(([x, y], n) => n ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
+    ctx.closePath();
+    ctx.strokeStyle = a.over ? 'rgba(255,90,90,.95)' : 'rgba(255,190,80,.9)'; ctx.lineWidth = 2; ctx.stroke();
+  }));
+  // Rings round the QTH in the operator's units, and the QTH.
+  const qx = X(d.lon), qy = Y(d.lat), perMi = h / ((d.north - d.south) * 110.57 / MI_KM);
+  const rings = CK.unit === 'km' ? [100, 200].map(k => [k / MI_KM, k + ' km']) : [[50, '50 mi'], [100, '100 mi']];
+  const size = Math.max(10, h / 32);
+  ctx.setLineDash([3, 5]); ctx.strokeStyle = 'rgba(230,236,242,.4)'; ctx.lineWidth = 1;
+  ctx.font = size * 0.85 + 'px sans-serif'; ctx.fillStyle = 'rgba(230,236,242,.6)';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+  rings.forEach(([mi, label]) => {
+    ctx.beginPath(); ctx.arc(qx, qy, mi * perMi, 0, 2 * Math.PI); ctx.stroke();
+    ctx.fillText(label, qx + mi * perMi * 0.71 + 3, qy - mi * perMi * 0.71);
+  });
+  ctx.setLineDash([]);
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(qx - 7, qy); ctx.lineTo(qx + 7, qy); ctx.moveTo(qx, qy - 7); ctx.lineTo(qx, qy + 7); ctx.stroke();
+
+  const n = d.nearest, over = n && n.mi <= 3;
+  const old = d.age_minutes > 20;
+  const words = [{text: 'Radar', big: true},
+    over ? 'Rain or snow over the QTH now' : n ? 'Nearest rain or snow: ' + distWords(n.mi) + ' ' + compass(n.bearing) : null,
+    ...((ckWarn && ckWarn.alerts) || []).slice(0, 2).map(a => a.event + (a.over ? ', over the QTH' : '')),
+    {text: 'NOAA nowCOAST, ' + at(d.time) + (old ? ' (' + ageWords(d.age_minutes) + ' old' +
+           (d.failing_since ? '; nowCOAST has not answered since ' + when(d.failing_since) : '') + ')' : ''), small: true},
+    {text: 'Light echoes blue and green, heavy yellow to red. Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
+  // In whichever corner covers least of the rain and keeps the QTH clear.
+  const tsize = Math.max(10, h / 30), tw = w * 0.36;
+  const th = canvasWords(ctx, 0, 0, tw, words, tsize, true);
+  const boxW = tw + tsize * 1.2, boxH = th + tsize, m = w * 0.02;
+  const corners = [[m, h * 0.04], [w - boxW - m, h * 0.04], [m, h - boxH - h * 0.04], [w - boxW - m, h - boxH - h * 0.04]];
+  const probe = document.createElement('canvas');
+  probe.width = 64; probe.height = 32;
+  const pc = probe.getContext('2d');
+  pc.drawImage(ckRadarImg, 0, 0, 64, 32);
+  const alpha = pc.getImageData(0, 0, 64, 32).data;
+  const cost = ([x, y]) => {
+    let c = qx > x - 12 && qx < x + boxW + 12 && qy > y - 12 && qy < y + boxH + 12 ? 1e6 : 0;
+    for (let j = Math.floor(y / h * 32); j < Math.min(32, Math.ceil((y + boxH) / h * 32)); j++)
+      for (let i = Math.floor(x / w * 64); i < Math.min(64, Math.ceil((x + boxW) / w * 64)); i++)
+        c += alpha[(j * 64 + i) * 4 + 3];
+    return c;
+  };
+  const [bx0, by0] = corners.reduce((a, b) => cost(b) < cost(a) ? b : a);
+  ctx.fillStyle = 'rgba(3,6,10,.78)'; ctx.fillRect(bx0, by0, boxW, boxH);
+  canvasWords(ctx, bx0 + tsize * 0.6, by0 + tsize * 0.5, tw, words, tsize);
 }
 
 const dayWords = iso => {
@@ -790,8 +939,33 @@ function paintSky(sky) {
     (ckDrap && ckDrap.ok ? '<div class="tiny">' + (ckDrap.quiet
         ? 'No HF absorption (NOAA D-RAP, ' + esc(when(ckDrap.valid)) + ')'
         : 'HF absorption to ' + ckDrap.max.toFixed(1) + ' MHz at worst: on the map, in turn') + '</div>' : '') +
+    weatherLines() +
     '<div class="tiny ' + (sky.failing_since ? 'ck-old' : 'muted') + '">' + read + age + '</div>';
   show('ck-sky', true);
+}
+
+/* The weather in the sky panel: a warning the QTH's weather radio would
+   sound, each on a line of its own, and its transmitter, which is the
+   frequency to listen on; with none, one line, and the radar's clear sky
+   in it when there is no rain to give the radar a turn. */
+function weatherLines() {
+  const wn = ckWarn, rd = ckRadar;
+  if (!wn || !wn.on || !wn.covered) {
+    return rd && rd.on && rd.ok && !rd.wet ? '<div class="tiny">Radar: no rain or snow within ' + distWords(170) + '</div>' : '';
+  }
+  const tx = wn.tx, radio = 'NWR ' + esc(tx.call) + ' ' + esc(tx.site) + ', ' + esc(tx.freq) + ' MHz';
+  const silent = wn.failing_since ? '; the NWS has not answered since ' + when(wn.failing_since) : '';
+  if (!wn.ok) return '<div class="tiny ck-old">Weather warnings not in hand yet' + silent + ' (' + radio + ')</div>';
+  const alerts = wn.alerts || [];
+  if (!alerts.length) {
+    const clear = rd && rd.ok && !rd.wet ? ', radar clear' : '';
+    return '<div class="tiny">No weather warnings' + clear + ' (' + radio + ')' +
+           (silent ? '<span class="ck-old">' + silent + '</span>' : '') + '</div>';
+  }
+  return alerts.slice(0, 3).map(a => '<div class="ck-warn"><b>' + esc(a.event) + '</b>' +
+      (a.ends ? ' until ' + at(a.ends) : '') + (a.over ? ', over the QTH' : '') + '</div>').join('') +
+    (alerts.length > 3 ? '<div class="tiny">and ' + (alerts.length - 3) + ' more</div>' : '') +
+    '<div class="tiny muted">' + radio + (silent ? '<span class="ck-old">' + silent + '</span>' : '') + '</div>';
 }
 
 function paintSun(d) {
@@ -1083,6 +1257,10 @@ loadClock();
 loadBands();
 loadDrap();
 setInterval(loadDrap, 10 * 60 * 1000);
+loadRadar();
+setInterval(loadRadar, 5 * 60 * 1000);
+loadWarnings();
+setInterval(loadWarnings, 2 * 60 * 1000);
 setInterval(loadClock, 60 * 1000);
 setInterval(loadBands, 15 * 60 * 1000);
 window.addEventListener('resize', layout);

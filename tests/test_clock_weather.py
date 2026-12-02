@@ -1,0 +1,476 @@
+#!/usr/bin/env python3
+"""The weather on the station clock: radar round the QTH from NOAA's
+nowCOAST, and the warnings its NOAA Weather Radio would sound.
+
+    python3 tests/test_clock_weather.py
+
+What is being proved, and why:
+
+- NOAA's transmitter list is read as NOAA writes it (tests/data/
+  nwr_ccl_sample.js, real rows of the County Coverage Listing taken
+  2026-12-01): call, site, frequency, position, status and the counties
+  with their SAME codes; a county NOAA lists with no coverage names no
+  transmitter and is left out; a short list is refused rather than kept,
+  because it is read out of a web page's script, which can change shape.
+- The list the program ships is whole, and the transmitter chosen for a
+  QTH is the one a weather radio there would be tuned to: the nearest in
+  service; the operator's own while it is in reach; the nearest again once
+  a unit that travels is out of its reach; none outside the US.
+- Once a month, with the pictures from outside on, the unit reads NOAA's
+  list again, into its own state, never into what ships; a failure keeps
+  the list held, logs a line and waits a day.
+- A warning is watched when it names one of the transmitter's counties'
+  SAME codes, and its own area, when it has one, is tested against the
+  QTH (tests/data/nws_alerts_sample.json, three real alerts taken
+  2026-12-02); one ended is not shown.
+- Nothing about where the station is goes with a request: the warnings are
+  asked by state, the radar by region, and every address asked is checked
+  for the QTH's coordinates. Each keeps its floor - warnings every two
+  minutes (one after a failure), radar every five (two) - and the radar
+  picture, 250 KB, is asked for only when nowCOAST says there is a newer
+  one. A failure keeps what is held, with its age, and logs a line.
+- The view round the QTH is cut at the right place: the nearest rain is
+  where it was put, a speck is not weather, and the part of the view past
+  the region's edge is empty, not filled with somebody else's radar.
+- With the pictures from outside off - as they come - nothing is asked of
+  anybody, whatever the page asks. The settings list each source before it
+  is on, and refuse a transmitter that is not on NOAA's list.
+- In a real browser, with rain round the QTH and a warning over it, the
+  radar takes its turn, drawn and named, and the sky panel says the warning
+  and its transmitter; with a clear sky there is no radar screen and the
+  sky panel says so in the same line; and the page asks nothing of
+  anywhere but the unit.
+
+The radar pictures are drawn here, a disk of rain at a known place, so the
+distances can be checked. Nothing here touches the network.
+"""
+import io
+import json
+import logging
+import math
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = Path(__file__).resolve().parent / "data"
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _isolate  # noqa: E402,F401  - before anything from elmer
+import _browser  # noqa: E402
+
+FAILS = []
+SAMPLE_JS = (DATA / "nwr_ccl_sample.js").read_text(encoding="utf-8")
+ALERTS = json.loads((DATA / "nws_alerts_sample.json").read_text(encoding="utf-8"))
+# Inside the Los Angeles flood advisory's own area, 12 miles from KWO37.
+LA = (34.11, -118.33)
+PEQUOT = (46.6, -94.31)
+RAIN = (34.45, -117.95, 0.15)       # a disk of rain: its center, and its radius in degrees
+SPECK = (33.2, -116.2)
+
+
+def check(label, got, want):
+    ok = got == want
+    print(("  ok    " if ok else "  FAIL  ") + label + ": " + repr(got))
+    if not ok:
+        print("        wanted: " + repr(want))
+        FAILS.append(label)
+
+
+def radar_png(rain=True, speck=True):
+    """A lower-48 picture as nowCOAST sends one - 4000 by 2000, transparent
+    where there is nothing - with a disk of rain and a speck."""
+    from PIL import Image, ImageDraw
+    im = Image.new("RGBA", (4000, 2000), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(im)
+    px = lambda lat, lon: ((lon + 130) / 70 * 4000, (55 - lat) / 35 * 2000)
+    if rain:
+        (x0, y0), (x1, y1) = px(RAIN[0] + RAIN[2], RAIN[1] - RAIN[2]), px(RAIN[0] - RAIN[2], RAIN[1] + RAIN[2])
+        draw.ellipse([x0, y0, x1, y1], fill=(0, 200, 80, 255))
+    if speck:
+        x, y = px(*SPECK)
+        draw.rectangle([x, y, x + 3, y + 3], fill=(60, 120, 255, 255))
+    out = io.BytesIO()
+    im.save(out, "PNG")
+    return out.getvalue()
+
+
+def shifted(alerts, now):
+    """The sample alerts with their times moved to now, so they have not ended
+    for a test that runs on the real clock: each keeps its length."""
+    out = json.loads(json.dumps(alerts))
+    for f in out["features"]:
+        p = f["properties"]
+        sent = datetime.fromisoformat(p["sent"])
+        for k in ("sent", "effective", "onset", "expires", "ends"):
+            if p.get(k):
+                p[k] = (now + (datetime.fromisoformat(p[k]) - sent) + timedelta(hours=1)).isoformat()
+    return out
+
+
+CAPS = ('<WMS_Capabilities><Capability><Layer><Name>conus_base_reflectivity_mosaic</Name>'
+        '<Dimension name="time" default="%s" units="ISO8601" nearestValue="1">'
+        '2026-12-02T03:40:12.000Z,2026-12-02T03:44:09.000Z</Dimension></Layer></Capability></WMS_Capabilities>')
+
+
+def transmitters():
+    from elmer import nwr
+    print("\n-- NOAA Weather Radio's transmitters --")
+    floor = (nwr.MIN_ROWS, nwr.MIN_TX)
+    check("a few rows are not the whole list: refused", nwr.parse(SAMPLE_JS), None)
+    nwr.MIN_ROWS, nwr.MIN_TX = 1, 1
+    data = nwr.parse(SAMPLE_JS)
+    nwr.MIN_ROWS, nwr.MIN_TX = floor
+    wx = data["tx"]["WXJ64"]
+    check("read as NOAA writes it: WXJ64 at Leader, 162.550 MHz, in service",
+          (wx["site"], wx["freq"], round(wx["lat"], 2), round(wx["lon"], 2), wx["status"]),
+          ("Leader", "162.550", 46.55, -94.52, "NORMAL"))
+    check("  its counties with their SAME codes and the part covered",
+          [c for c in data["cover"] if c[3] == "WXJ64" and c[2] == "Crow Wing"], [["027035", "MN", "Crow Wing", "WXJ64", "N"]])
+    check("  a county with no coverage names no transmitter, and is left out",
+          ("" in data["tx"], any(not row[3] for row in data["cover"])), (False, False))
+    check("  an out-of-service transmitter is kept, and says so", data["tx"]["WXM65"]["status"], "OUT OF SERVICE")
+
+    shipped = nwr.listing()
+    check("the list the program ships is whole", (len(shipped["tx"]) >= nwr.MIN_TX, len(shipped["cover"]) >= nwr.MIN_ROWS),
+          (True, True))
+    t = nwr.choose(*PEQUOT)
+    check("from Pequot Lakes, the nearest in service: WXJ64 Leader, 162.550, 10.5 mi WSW",
+          (t["call"], t["freq"], t["mi"], t["bearing"], t["chosen"]), ("WXJ64", "162.550", 10.5, 252, False))
+    check("  the operator's own, in reach, is kept", (nwr.choose(*PEQUOT, call="KZZ84") or {}).get("call"), "KZZ84")
+    duluth = nwr.choose(46.78, -92.10, call="WXJ64")
+    check("  out of its reach - the unit has gone to Duluth - the nearest there instead",
+          (duluth["call"] != "WXJ64", duluth["mi"] < 20, duluth["chosen"]), (True, True, False))
+    oos = shipped["tx"]["WXM65"]
+    at_it = nwr.choose(oos["lat"], oos["lon"])
+    check("  standing at an out-of-service transmitter, the nearest one on the air",
+          (at_it["call"] != "WXM65", at_it["status"] != "OUT OF SERVICE"), (True, True))
+    check("  outside the US, none: London", nwr.choose(51.5, -0.1), None)
+    check("  Anchorage has its own", (nwr.choose(61.2, -149.9) or {}).get("st"), "AK")
+
+
+def refreshing():
+    from elmer import nwr, paths
+    print("\n-- once a month, NOAA's list read again --")
+    shipped_bytes = nwr.SHIPPED.read_bytes()
+    check("the unit's own copy goes in its state, not with what ships",
+          (nwr.STORE.parent == paths.STATE, nwr.SHIPPED.parent.parent == paths.CONTENT), (True, True))
+    asked = []
+    month = time.time() + nwr.EVERY_S + 3600
+    nwr._fetch = lambda: asked.append(1) or SAMPLE_JS            # short: not the whole list
+    records = []
+    handler = logging.Handler()
+    handler.emit = records.append
+    logging.getLogger("elmer").addHandler(handler)
+    check("within the month, nothing is asked", (nwr.refresh(), asked), (False, []))
+    check("a month on, it is asked; a short answer is refused", (nwr.refresh(month), len(asked)), (False, 1))
+    check("  and leaves a line in the log", any("not read again" in r.getMessage() for r in records), True)
+    check("  and the list held is kept", nwr.listing()["read"] <= datetime.now(timezone.utc).date().isoformat(), True)
+    check("  not asked again for a day", (nwr.refresh(month + 600), len(asked)), (False, 1))
+
+    data = nwr.listing()
+    whole = []
+    for n, (same, st, county, call, part) in enumerate(data["cover"]):
+        t = data["tx"][call]
+        whole += ['ST[%d] = "%s";' % (n, st), 'COUNTY[%d] = "%s";' % (n, county), 'SAME[%d] = "%s";' % (n, same),
+                  'SITENAME[%d] = "%s";' % (n, t["site"]), 'FREQ[%d] = "%s";' % (n, t["freq"]),
+                  'CALLSIGN[%d] = "%s";' % (n, call), 'LAT[%d] = "%s";' % (n, t["lat"] or ""),
+                  'LON[%d] = "%s";' % (n, t["lon"] or ""), 'STATUS[%d] = "%s";' % (n, t["status"]),
+                  'REMARKS[%d] = "%s";' % (n, part)]
+    nwr._fetch = lambda: asked.append(1) or "\n".join(whole)
+    nwr._tried["at"] = 0
+    real_parse = nwr.parse
+
+    def tomorrow(text):
+        got = real_parse(text)
+        if got:
+            got["read"] = (datetime.now(timezone.utc) + timedelta(days=31)).date().isoformat()
+        return got
+
+    nwr.parse = tomorrow
+    check("a whole answer is kept", nwr.refresh(month), True)
+    nwr.parse = real_parse
+    check("  in the unit's state", nwr.STORE.exists(), True)
+    check("  and it is the list used now", nwr.listing()["read"] > datetime.now(timezone.utc).date().isoformat(), True)
+    check("  and what ships is untouched", nwr.SHIPPED.read_bytes() == shipped_bytes, True)
+    logging.getLogger("elmer").removeHandler(handler)
+    nwr.STORE.unlink()
+    nwr._fetch = lambda: (_ for _ in ()).throw(AssertionError("no fetch in a test"))
+
+
+def warnings():
+    from elmer import nwr, wxalerts
+    print("\n-- the warnings a weather radio at the QTH would sound --")
+    alerts = wxalerts.parse(ALERTS)
+    check("read as the NWS writes them", [(a["event"], bool(a["polygon"])) for a in alerts],
+          [("Flood Advisory", True), ("High Surf Advisory", False), ("Small Craft Advisory", False)])
+    tx = nwr.choose(*LA)
+    codes = [c["same"] for c in nwr.counties(tx["call"])]
+    check("Los Angeles listens to KWO37, covering Los Angeles and Ventura counties", (tx["call"], sorted(codes)),
+          ("KWO37", ["006037", "006111"]))
+    at = datetime(2026, 12, 2, 4, 30, tzinfo=timezone.utc)
+    got = wxalerts.watched(alerts, codes, *LA, now=at)
+    check("watched: the two for its counties, the one over the QTH first",
+          [(a["event"], a["over"]) for a in got], [("Flood Advisory", True), ("High Surf Advisory", None)])
+    got = wxalerts.watched(alerts, codes, 34.6, -118.9, now=at)
+    check("  from elsewhere in its counties, the flood advisory is not over the QTH; both Minor, the sooner ending first",
+          [(a["event"], a["over"]) for a in got], [("Flood Advisory", False), ("High Surf Advisory", None)])
+    check("  the Alaska marine advisory is not this radio's", any(a["event"] == "Small Craft Advisory" for a in got), False)
+    later = datetime(2026, 12, 2, 9, 0, tzinfo=timezone.utc)
+    check("  once the flood advisory has ended, it is gone",
+          [a["event"] for a in wxalerts.watched(alerts, codes, *LA, now=later)], ["High Surf Advisory"])
+
+    asked = []
+    wxalerts._fetch = lambda area: asked.append(area) or ALERTS
+    now = time.time()
+    first = wxalerts.current({"ca"}, now)
+    check("asked by state only, and answered", (asked, first["ok"], len(first["alerts"])), (["CA"], True, 3))
+    check("  a transmitter's counties over a state line ask both, sorted", (wxalerts.current({"WI", "MN"}, now), asked[-1])[1],
+          "MN,WI")
+    wxalerts.current({"CA"}, now + 60)
+    check("  not again within two minutes", asked.count("CA"), 1)
+    wxalerts._fetch = lambda area: (_ for _ in ()).throw(OSError("timed out"))
+    kept = wxalerts.current({"CA"}, now + 130)
+    check("  a failure keeps what was held, with its age and since when",
+          (kept["ok"], len(kept["alerts"]), kept["age_minutes"], kept["failing_since"] is not None), (True, 3, 2, True))
+    wxalerts._fetch = lambda area: asked.append(area) or ALERTS
+    wxalerts.current({"CA"}, now + 160)
+    check("  and asks again a minute after a failure, not sooner", asked.count("CA"), 1)
+    wxalerts.current({"CA"}, now + 191)
+    check("  but does after it", asked.count("CA"), 2)
+    wxalerts._state.clear()
+
+
+def radar_asking():
+    from elmer import radar
+    print("\n-- radar: the region asked for, never the QTH --")
+    check("the region for each place: Anchorage, Honolulu, San Juan, Guam, Miami, Pequot Lakes, London",
+          [(radar.region_for(*p) or {}).get("key") for p in
+           ((61.2, -149.9), (21.3, -157.8), (18.4, -66.1), (13.5, 144.8), (25.8, -80.2), PEQUOT, (51.5, -0.1))],
+          ["alaska", "hawaii", "caribbean", "guam", "conus", "conus", None])
+    check("the newest picture's time, from the capabilities", radar.latest_time(CAPS % "2026-12-02T03:44:09Z"),
+          "2026-12-02T03:44:09Z")
+    urls, newest = [], ["2026-12-02T03:44:09Z"]
+    png = radar_png()
+
+    def get(url, gzip_ok=False):
+        urls.append(url)
+        return (CAPS % newest[0]).encode() if "GetCapabilities" in url else png
+
+    radar._get = get
+    conus = radar.region_for(*LA)
+    now = time.time()
+    got = radar.current(conus, now)
+    check("asked: the time, then the picture", (got["ok"], [("GetCapabilities" in u, "GetMap" in u) for u in urls]),
+          (True, [(True, False), (False, True)]))
+    check("  the picture is the whole region's, 4000 by 2000, at the newest time",
+          all(s in urls[1] for s in ("bbox=20.0,-130.0,55.0,-60.0", "width=4000", "height=2000",
+                                     "time=2026-12-02T03:44:09Z")), True)
+    qth = [str(LA[0]), str(LA[1]), "34.1", "-118.3"]
+    check("  and no address asked carries the QTH", [u for u in urls if any(q in u for q in qth)], [])
+    radar.current(conus, now + 120)
+    check("  not again within five minutes", len(urls), 2)
+    radar.current(conus, now + 310)
+    check("  five minutes on, the time is asked; the same picture is not asked again",
+          ["GetMap" in u for u in urls[2:]], [False])
+    newest[0] = "2026-12-02T03:48:02Z"
+    got = radar.current(conus, now + 620)
+    check("  a newer one is", (["GetMap" in u for u in urls[3:]], got["time"]), ([False, True], "2026-12-02T03:48:02Z"))
+    records = []
+    handler = logging.Handler()
+    handler.emit = records.append
+    logging.getLogger("elmer").addHandler(handler)
+    radar._get = lambda url, gzip_ok=False: (_ for _ in ()).throw(OSError("timed out"))
+    kept = radar.current(conus, now + 930)
+    check("a failure keeps the picture held, and says since when",
+          (kept["ok"], kept["time"], kept["failing_since"] is not None), (True, "2026-12-02T03:48:02Z", True))
+    check("  and leaves a line in the log", any("Radar: nowCOAST did not answer" in r.getMessage() for r in records), True)
+    radar._get = lambda url, gzip_ok=False: (CAPS % "2026-12-02T03:52:00Z").encode() if "GetCapabilities" in url else png[:200]
+    bad = radar.current(conus, now + 1060)
+    check("  a picture that does not read is refused, and the old one kept", (bad["time"], bad["error"] is not None),
+          ("2026-12-02T03:48:02Z", True))
+    logging.getLogger("elmer").removeHandler(handler)
+
+    print("\n-- radar: the view round the QTH --")
+    v = radar.view(conus, *LA, "2026-12-02T03:48:02Z")
+    check("five degrees of latitude high, twice as wide in miles",
+          (round(v["north"] - v["south"], 1), round((v["east"] - v["west"]) * math.cos(math.radians(LA[0])) / (v["north"] - v["south"]), 1)),
+          (5.0, 2.0))
+    # The rain's near edge: the distance to its center less its radius.
+    dx = (RAIN[1] - LA[1]) * math.cos(math.radians(LA[0])) * 111.32
+    dy = (RAIN[0] - LA[0]) * 110.57
+    edge_mi = (math.hypot(dx, dy) - RAIN[2] * 110.9) / 1.609344
+    check("the nearest rain is where it was put: about %d mi NE" % round(edge_mi),
+          (abs(v["nearest"]["mi"] - edge_mi) <= 3, 30 <= v["nearest"]["bearing"] <= 60), (True, True))
+    from PIL import Image
+    radar._get = lambda url, gzip_ok=False: (CAPS % "2026-12-02T04:00:00Z").encode() if "GetCapabilities" in url \
+        else radar_png(rain=False)
+    radar._state.clear()
+    radar.current(conus, now + 2000)
+    dry = radar.view(conus, *LA, "2026-12-02T04:00:00Z")
+    check("a speck alone is not weather: the view is clear", (dry["echoes"] > 0, dry["nearest"]), (True, None))
+    edge = radar.view(conus, 40.4, -124.4, "2026-12-02T04:00:00Z")    # Cape Mendocino: the view runs past the lower 48's west edge
+    im = Image.open(io.BytesIO(edge["png"]))
+    check("past the region's edge, the view is empty, not filled", (edge["west"] < -130, im.getpixel((2, im.height // 2))[3]),
+          (True, 0))
+    forget_radar()
+
+
+def forget_radar():
+    """What a section held of the radar, in memory and on disk: the sections
+    run on clocks of their own, and a picture kept with a time an hour ahead
+    would not be asked again by the next."""
+    from elmer import radar
+    radar._state.clear()
+    radar._views.clear()
+    radar._image.clear()
+    for f in radar.STORE.glob("*"):
+        f.unlink()
+
+
+def routes():
+    from elmer import app as appmod, nwr, radar, shackclock, wxalerts
+    print("\n-- the routes, and the switch --")
+    asked = []
+    radar._get = lambda url, gzip_ok=False: asked.append(url) or ((CAPS % "2026-12-02T03:48:02Z").encode()
+                                                                  if "GetCapabilities" in url else radar_png())
+    wxalerts._fetch = lambda area: asked.append(area) or shifted(ALERTS, datetime.now(timezone.utc))
+    client = appmod.app.test_client()
+    client.set_cookie("elmer_user", "1")
+    client.post("/api/settings", json={"location": {"lat": LA[0], "lon": LA[1], "short": "Los Angeles", "grid": "DM04"}})
+    off = (client.get("/api/clock/radar").get_json(), client.get("/api/clock/warnings").get_json(),
+           client.get("/api/clock/radar.png").status_code)
+    check("off, as it comes: nothing", off, ({"on": False}, {"on": False}, 404))
+    check("  and nothing was asked of anybody", asked, [])
+    from markupsafe import escape
+    page = client.get("/").get_data(as_text=True)
+    check("the switch lists each source before it is on",
+          [f["key"] for f in shackclock.FETCHED if str(escape(f["what"] + ": " + f["who"])) in page],
+          ["drap", "radar", "warnings", "nwr"])
+    client.post("/api/settings", json={"clock_fetch": True})
+    r = client.get("/api/clock/radar").get_json()
+    check("on: the radar, wet, the nearest rain NE", (r["ok"], r["covered"], r["region"], r["wet"], 30 <= r["nearest"]["bearing"] <= 60),
+          (True, True, "the lower 48", True, True))
+    pic = client.get("/api/clock/radar.png")
+    check("  its picture from the unit", (pic.status_code, pic.mimetype, pic.data[:4]), (200, "image/png", b"\x89PNG"))
+    w = client.get("/api/clock/warnings").get_json()
+    check("  the warnings: KWO37's, the flood advisory over the QTH first",
+          (w["tx"]["call"], [(a["event"], a["over"]) for a in w["alerts"]]),
+          ("KWO37", [("Flood Advisory", True), ("High Surf Advisory", None)]))
+    check("  asked of the NWS for California only", [a for a in asked if not a.startswith("http")], ["CA"])
+    t = client.get("/api/clock/transmitters").get_json()
+    check("the settings offer the nearest transmitters, nearest first",
+          (t["near"][0]["call"], t["near"] == sorted(t["near"], key=lambda x: x["mi"])), ("KWO37", True))
+    check("  a transmitter on NOAA's list is taken",
+          client.post("/api/settings", json={"clock_nwr": "kwo37"}).status_code, 200)
+    check("  one that is not is refused", client.post("/api/settings", json={"clock_nwr": "W1AW"}).status_code, 400)
+    client.post("/api/settings", json={"location": {"lat": 51.5, "lon": -0.1, "short": "London", "grid": "IO91"}})
+    check("London: no radar region, no transmitter",
+          (client.get("/api/clock/radar").get_json().get("covered"), client.get("/api/clock/warnings").get_json().get("covered")),
+          (False, False))
+    client.post("/api/settings", json={"clock_fetch": False, "clock_nwr": ""})
+    forget_radar()
+    wxalerts._state.clear()
+    nwr._cache.update(listing=None, stamp=None)
+
+
+SERVE = """
+import io, json, sys
+sys.path.insert(0, %(root)r); sys.path.insert(0, %(tests)r)
+from datetime import datetime, timezone
+import test_clock_weather as T            # the fixtures; it isolates the state first, as it must
+from elmer import app as appmod, drap, nwr, places, propagation, radar, spotlog, wxalerts
+drap._fetch = lambda: open(%(quiet)r).read()
+propagation.snapshot = lambda *a, **k: {'ok': True, 'k_index': 2, 'sfi': 150, 'fetched': None}
+spotlog.live = lambda now=None: {'as_of': None, 'stale': False, 'spots': []}
+places.refresh_in_background = lambda *a, **k: None
+appmod._prefetch_regional = lambda place: None
+_png = T.radar_png(rain=%(wet)r)
+radar._get = lambda url, gzip_ok=False: (T.CAPS %% datetime.now(timezone.utc).strftime('%%Y-%%m-%%dT%%H:%%M:00Z')).encode() \\
+    if 'GetCapabilities' in url else _png
+_alerts = T.ALERTS if %(wet)r else {'features': [f for f in T.ALERTS['features'] if 'Small Craft' in f['properties']['event']]}
+wxalerts._fetch = lambda area: T.shifted(_alerts, datetime.now(timezone.utc))
+nwr._fetch = lambda: (_ for _ in ()).throw(OSError('not in a test'))
+appmod.app.run(host='127.0.0.1', port=%(port)d, threaded=True, use_reloader=False)
+"""
+
+LOOK = """
+new Promise(async resolve => {
+  const nap = ms => new Promise(r => setTimeout(r, ms || 150));
+  const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
+  await until(() => window.ckFitted && ckClock && ckRadar && ckWarn && (!ckRadar.wet || ckRadarImg), 15000);
+  const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).innerText || ''};
+  if (out.screens.includes('radar')) {
+    ckShow('radar');
+    out.label = document.getElementById('ck-canvas').getAttribute('aria-label');
+  }
+  out.away = performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin));
+  resolve(JSON.stringify(out));
+})
+"""
+
+
+def in_a_browser():
+    print("\n-- in a real browser --")
+    check("chromium is on this machine", bool(_browser.available()), True)
+    if not _browser.available():
+        return
+    for wet in (True, False):
+        port = _browser._free_port()
+        state = Path(tempfile.mkdtemp(dir=os.environ.get("ELMER_STATE")))
+        server = subprocess.Popen([sys.executable, "-c", SERVE % {
+            "root": str(ROOT), "tests": str(Path(__file__).parent), "quiet": str(DATA / "drap_quiet.txt"),
+            "wet": wet, "port": port}], env=dict(os.environ, ELMER_STATE=str(state)),
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            base = f"http://127.0.0.1:{port}"
+            for _ in range(100):
+                try:
+                    urllib.request.urlopen(base + "/api/ping", timeout=1)
+                    break
+                except OSError:
+                    time.sleep(0.2)
+            req = urllib.request.Request(base + "/api/settings", data=json.dumps(
+                {"clock_fetch": True, "location": {"lat": LA[0], "lon": LA[1], "short": "Los Angeles", "grid": "DM04"}}).encode(),
+                headers={"Content-Type": "application/json", "Cookie": "elmer_user=1"})
+            urllib.request.urlopen(req, timeout=10).read()
+            got = json.loads(_browser.evaluate(base + "/clock", LOOK, width=1280, height=720, settle=1.0,
+                                               cookies={"elmer_user": "1"}) or "{}")
+            sky = got.get("sky", "")
+            if wet:
+                check("rain round the QTH: the radar takes its turn", "radar" in (got.get("screens") or []), True)
+                check("  drawn and named", (got.get("label") or "").startswith("Weather radar"), True)
+                check("  the sky panel says the warning over the QTH, and the transmitter to listen on",
+                      ("Flood Advisory" in sky and "over the QTH" in sky, "NWR KWO37 Los Angeles, 162.550 MHz" in sky),
+                      (True, True))
+            else:
+                check("a clear sky: no radar screen", "radar" in (got.get("screens") or ["radar"]), False)
+                check("  one line in the sky panel says so, with the transmitter",
+                      bool(re.search(r"No weather warnings, radar clear \(NWR KWO37 Los Angeles, 162\.550 MHz\)", sky)), True)
+            check("  nothing asked of anywhere but the unit, by the page", got.get("away"), [])
+        finally:
+            server.terminate()
+            server.wait(timeout=10)
+
+
+def main():
+    transmitters()
+    refreshing()
+    warnings()
+    radar_asking()
+    routes()
+    in_a_browser()
+    if FAILS:
+        print(f"\n{len(FAILS)} failed: " + "; ".join(FAILS))
+        sys.exit(1)
+    print("\nall passed")
+
+
+if __name__ == "__main__":
+    main()

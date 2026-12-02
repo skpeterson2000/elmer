@@ -199,6 +199,14 @@ FIGURES = [
      "seed": "clock", "setup": CLOCK_DRAWN + "; if (ckScreens().length > 1) ckStep(1); else ckHold();"
      " await new Promise(r => setTimeout(r, 1500))",
      "why": "Opened by the Station clock button: the bar on the map to step between its screens, hold one, and go back."},
+    # The weather: real radar over southern California and the real warnings
+    # for Los Angeles, both taken the night of 2026-12-01 (seed below).
+    {"name": "clock-radar", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0,
+     "seed": "clock-radar", "setup": CLOCK_READY + ";"
+     " for (let i = 0; i < 60 && !(ckRadarImg && ckWarn && ckRegionalMaps && ckRegionalMaps.relief"
+     " && ckRegionalMaps.states && ckRegionalMaps.counties); i++) await new Promise(r => setTimeout(r, 250));"
+     " ckShow('radar'); await new Promise(r => setTimeout(r, 800))",
+     "why": "Radar round the QTH from NOAA nowCOAST, and the warnings its NOAA Weather Radio would sound, in the sky panel."},
     {"name": "clock-stale", "chapter": "clock", "url": "/clock", "region": ["#ck-head", "#ck-map"], "settle": 6.0,
      "seed": "clock-stale", "setup": CLOCK_READY,
      "why": "The strip that says the readings have stopped, and since when."},
@@ -364,6 +372,33 @@ def _example():
     return "\\n".join(out)
 drap._fetch = _example
 """.replace("ROOT_DIR", repr(str(ROOT)))
+# Rain over Los Angeles, for the radar screen: a clear sky is a figure of
+# nothing, and the weather where the example QTH is will be whatever it is.
+# NOAA nowCOAST's real radar for the lower 48 at the time it names
+# (tests/data/radar_socal.json), kept as its southern California part
+# (radar_socal.png) and put back in its place in the whole picture, and the
+# NWS's real alerts for Los Angeles and Ventura counties a minute later.
+# Nothing is asked of NOAA: D-RAP is the quiet file from the tests.
+RADAR_SOCAL = """
+import io, json
+from pathlib import Path
+from PIL import Image
+from elmer import drap, nwr, radar, wxalerts
+_d = Path(ROOT_DIR) / "tests" / "data"
+_meta = json.loads((_d / "radar_socal.json").read_text(encoding="utf-8"))
+_full = Image.new("RGBA", (4000, 2000), (0, 0, 0, 0))
+_full.paste(Image.open(_d / "radar_socal.png").convert("RGBA"), tuple(_meta["pixels"][:2]))
+_buf = io.BytesIO()
+_full.save(_buf, "PNG")
+_png = _buf.getvalue()
+radar._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">' % _meta["time"]).encode()
+                                         if "GetCapabilities" in url else _png)
+wxalerts._fetch = lambda area: _meta["alerts"]
+drap._fetch = lambda: (_d / "drap_quiet.txt").read_text(encoding="utf-8")
+def _no(*a, **k):
+    raise OSError("not for the figure")
+nwr._fetch = _no
+""".replace("ROOT_DIR", repr(str(ROOT)))
 # No connection to OpenStreetMap: what a unit holds is all it has.
 OFFLINE = """
 from elmer import geocode
@@ -388,6 +423,8 @@ SEEDS = {
     "clock-moon": lambda state: _unit(state, _under_the_moon()),
     "clock-drap": lambda state: (_unit(state, {"clock_fetch": True}), DRAP_FLARE)[1],
     "clock-stale": lambda state: (_unit(state), STALE)[1],
+    "clock-radar": lambda state: (_unit(state, {"clock_fetch": True, "location": {
+        "lat": 34.11, "lon": -118.33, "grid": "DM04", "short": "Example QTH"}}), RADAR_SOCAL)[1],
     "offline": lambda state: (_unit(state), OFFLINE)[1],
     # Two states' parks, held from POTA as a person would hold them.
     "parks": lambda state: _unit(state, python="from elmer import references\n"

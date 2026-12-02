@@ -208,6 +208,18 @@ def eme_view(lat, lon, partner=None, when=None):
 FETCHED = [
     {"key": "drap", "what": "HF absorption (D-RAP)", "who": "NOAA SWPC, services.swpc.noaa.gov",
      "every": "every ten minutes"},
+    {"key": "radar", "what": "Weather radar",
+     "who": "NOAA nowCOAST, nowcoast.noaa.gov - the whole region's picture (the lower 48, Alaska, Hawaii, "
+            "the Caribbean or Guam), about 250 KB, only when there is a newer one, and the QTH's part "
+            "cut out here",
+     "every": "every five minutes"},
+    {"key": "warnings", "what": "Weather warnings",
+     "who": "the National Weather Service, api.weather.gov - the state's, matched here to the counties "
+            "of the QTH's NOAA Weather Radio transmitter",
+     "every": "every two minutes"},
+    {"key": "nwr", "what": "NOAA Weather Radio's list of transmitters",
+     "who": "the National Weather Service, weather.gov - the whole country's, to keep their status current",
+     "every": "once a month"},
 ]
 
 

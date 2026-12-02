@@ -1,0 +1,623 @@
+{
+ "time": "2026-12-02T04:08:06Z",
+ "region": "conus",
+ "pixels": [
+  285,
+  857,
+  1142,
+  1542
+ ],
+ "note": "The lower 48's radar from NOAA nowCOAST at this time, cut to southern California, and the NWS alerts for Los Angeles and Ventura counties asked a minute later: real, for the guide's radar figure.",
+ "alerts": {
+  "type": "FeatureCollection",
+  "features": [
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.368f5f760240d69321a67d9ec791bf0497fb973c.001.1",
+    "type": "Feature",
+    "geometry": {
+     "type": "Polygon",
+     "coordinates": [
+      [
+       [
+        -117.92,
+        34.2
+       ],
+       [
+        -117.85,
+        34.22
+       ],
+       [
+        -117.81,
+        34.15
+       ],
+       [
+        -117.88,
+        34.12
+       ],
+       [
+        -117.92,
+        34.2
+       ]
+      ]
+     ]
+    },
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.368f5f760240d69321a67d9ec791bf0497fb973c.001.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.368f5f760240d69321a67d9ec791bf0497fb973c.001.1",
+     "areaDesc": "Los Angeles, CA",
+     "geocode": {
+      "SAME": [
+       "006037"
+      ],
+      "UGC": [
+       "CAC037"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/county/CAC037"
+     ],
+     "references": [],
+     "sent": "2026-12-01T20:12:00-08:00",
+     "effective": "2026-12-01T20:12:00-08:00",
+     "onset": "2026-12-01T20:12:00-08:00",
+     "expires": "2026-12-01T22:15:00-08:00",
+     "ends": "2026-12-01T22:15:00-08:00",
+     "status": "Actual",
+     "messageType": "Alert",
+     "category": "Met",
+     "severity": "Severe",
+     "certainty": "Likely",
+     "urgency": "Immediate",
+     "event": "Flash Flood Warning",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Los Angeles/Oxnard CA",
+     "headline": "Flash Flood Warning issued December 1 at 8:12PM PST until December 1 at 10:15PM PST by NWS Los Angeles/Oxnard CA",
+     "description": "FFWLOX\n\nThe National Weather Service in Los Angeles/Oxnard has issued a\n\n* Flash Flood Warning for...\nEast Central Los Angeles County specifically Glendora in\nsouthwestern California...\n\n* Until 1015 PM PST.\n\n* At 812 PM PST, Doppler radar and automated rain gauges indicated\nthunderstorms producing heavy rain across the warned area. Rainfall\nrates have been over 1\". Flash flooding is ongoing or expected to\nbegin shortly.\n\nHAZARD...Flash flooding caused by thunderstorms.\n\nSOURCE...Radar and automated gauges.\n\nIMPACT...Flash flooding of small creeks and streams, urban areas,\nhighways, streets and underpasses as well as other poor\ndrainage and low-lying areas.\n\n* Some locations that will experience flash flooding include...\nGlendora.",
+     "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.",
+     "response": "Avoid",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "FFWLOX"
+      ],
+      "WMOidentifier": [
+       "WGUS56 KLOX 020412"
+      ],
+      "flashFloodDetection": [
+       "RADAR AND GAUGE INDICATED"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "EAS-ORG": [
+       "WXR"
+      ],
+      "VTEC": [
+       "/O.NEW.KLOX.FF.W.0037.261202T0412Z-261202T0615Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-01T22:15:00-08:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "FFW"
+      ],
+      "NationalWeatherService": [
+       "FFW"
+      ]
+     }
+    }
+   },
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.9ce280a2c678e235f0eb295bcde3f75d4b1db894.002.1",
+    "type": "Feature",
+    "geometry": null,
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.9ce280a2c678e235f0eb295bcde3f75d4b1db894.002.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.9ce280a2c678e235f0eb295bcde3f75d4b1db894.002.1",
+     "areaDesc": "Ventura County Beaches",
+     "geocode": {
+      "SAME": [
+       "006111"
+      ],
+      "UGC": [
+       "CAZ354"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/forecast/CAZ354"
+     ],
+     "references": [
+      {
+       "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.0d84e4cda7ec193be9599d004b2c538e4e58c4bf.002.1",
+       "identifier": "urn:oid:2.49.0.1.840.0.0d84e4cda7ec193be9599d004b2c538e4e58c4bf.002.1",
+       "sender": "w-nws.webmaster@noaa.gov",
+       "sent": "2026-12-01T19:44:00-08:00"
+      },
+      {
+       "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.1a2243d6148a74a5c511480b97187db374fde4a6.002.1",
+       "identifier": "urn:oid:2.49.0.1.840.0.1a2243d6148a74a5c511480b97187db374fde4a6.002.1",
+       "sender": "w-nws.webmaster@noaa.gov",
+       "sent": "2026-12-01T08:27:00-08:00"
+      }
+     ],
+     "sent": "2026-12-01T19:48:00-08:00",
+     "effective": "2026-12-01T19:48:00-08:00",
+     "onset": "2026-12-01T19:48:00-08:00",
+     "expires": "2026-12-02T14:00:00-08:00",
+     "ends": "2026-12-02T22:00:00-08:00",
+     "status": "Actual",
+     "messageType": "Update",
+     "category": "Met",
+     "severity": "Minor",
+     "certainty": "Likely",
+     "urgency": "Expected",
+     "event": "High Surf Advisory",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Los Angeles/Oxnard CA",
+     "headline": "High Surf Advisory issued December 1 at 7:48PM PST until December 2 at 10:00PM PST by NWS Los Angeles/Oxnard CA",
+     "description": "* WHAT...Large breaking waves of 4 to 7 feet with dangerous rip\ncurrents.\n\n* WHERE...Ventura County Beaches.\n\n* WHEN...Until 10 PM PST Wednesday.\n\n* IMPACTS...There is an increased risk for ocean drowning. Rip\ncurrents can pull swimmers and surfers out to sea. Large\nbreaking waves can cause injury, wash people off beaches and\nrocks, and capsize small boats near shore.\n\n* ADDITIONAL DETAILS...There is a chance of thunderstorms\nthrough this evening. So, frequent lightning will be possible\nat the local beaches. Around high tide, there may be some\nminor coastal flooding.",
+     "instruction": "Remain out of the water due to dangerous surf conditions, or stay\nnear occupied lifeguard towers. Rock jetties can be deadly in\nsuch conditions, stay off the rocks.",
+     "response": "Avoid",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "CFWLOX"
+      ],
+      "WMOidentifier": [
+       "WHUS46 KLOX 020348"
+      ],
+      "NWSheadline": [
+       "HIGH SURF ADVISORY REMAINS IN EFFECT UNTIL 10 PM PST WEDNESDAY"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "VTEC": [
+       "/O.CON.KLOX.SU.Y.0028.000000T0000Z-261203T0600Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-02T22:00:00-08:00"
+      ],
+      "expiredReferences": [
+       "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.b745678f9427afcc1f9d2b3d605959c88893b170.002.1,2026-11-30T10:46:00-08:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "NWS"
+      ],
+      "NationalWeatherService": [
+       "SUY"
+      ]
+     }
+    }
+   },
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.9ce280a2c678e235f0eb295bcde3f75d4b1db894.003.1",
+    "type": "Feature",
+    "geometry": null,
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.9ce280a2c678e235f0eb295bcde3f75d4b1db894.003.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.9ce280a2c678e235f0eb295bcde3f75d4b1db894.003.1",
+     "areaDesc": "Catalina and Santa Barbara Islands; Malibu Coast; Los Angeles County Beaches",
+     "geocode": {
+      "SAME": [
+       "006037"
+      ],
+      "UGC": [
+       "CAZ087",
+       "CAZ362",
+       "CAZ366"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/forecast/CAZ087",
+      "https://api.weather.gov/zones/forecast/CAZ362",
+      "https://api.weather.gov/zones/forecast/CAZ366"
+     ],
+     "references": [
+      {
+       "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.0d84e4cda7ec193be9599d004b2c538e4e58c4bf.003.1",
+       "identifier": "urn:oid:2.49.0.1.840.0.0d84e4cda7ec193be9599d004b2c538e4e58c4bf.003.1",
+       "sender": "w-nws.webmaster@noaa.gov",
+       "sent": "2026-12-01T19:44:00-08:00"
+      },
+      {
+       "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.1a2243d6148a74a5c511480b97187db374fde4a6.003.1",
+       "identifier": "urn:oid:2.49.0.1.840.0.1a2243d6148a74a5c511480b97187db374fde4a6.003.1",
+       "sender": "w-nws.webmaster@noaa.gov",
+       "sent": "2026-12-01T08:27:00-08:00"
+      }
+     ],
+     "sent": "2026-12-01T19:48:00-08:00",
+     "effective": "2026-12-01T19:48:00-08:00",
+     "onset": "2026-12-01T19:48:00-08:00",
+     "expires": "2026-12-02T14:00:00-08:00",
+     "ends": "2026-12-02T22:00:00-08:00",
+     "status": "Actual",
+     "messageType": "Update",
+     "category": "Met",
+     "severity": "Minor",
+     "certainty": "Likely",
+     "urgency": "Expected",
+     "event": "High Surf Advisory",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Los Angeles/Oxnard CA",
+     "headline": "High Surf Advisory issued December 1 at 7:48PM PST until December 2 at 10:00PM PST by NWS Los Angeles/Oxnard CA",
+     "description": "* WHAT...Large breaking waves of 4 to 7 feet with dangerous rip\ncurrents.\n\n* WHERE...Catalina and Santa Barbara Islands, Malibu Coast and\nLos Angeles County Beaches.\n\n* WHEN...Until 10 PM PST Wednesday.\n\n* IMPACTS...There is an increased risk for ocean drowning. Rip\ncurrents can pull swimmers and surfers out to sea. Large\nbreaking waves can cause injury, wash people off beaches and\nrocks, and capsize small boats near shore.\n\n* ADDITIONAL DETAILS...There is a chance of thunderstorms\nthrough this evening. So, frequent lightning will be possible\nat the local beaches. Around high tide, there may be some\nminor coastal flooding.",
+     "instruction": "Remain out of the water due to dangerous surf conditions, or stay\nnear occupied lifeguard towers. Rock jetties can be deadly in\nsuch conditions, stay off the rocks.",
+     "response": "Avoid",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "CFWLOX"
+      ],
+      "WMOidentifier": [
+       "WHUS46 KLOX 020348"
+      ],
+      "NWSheadline": [
+       "HIGH SURF ADVISORY REMAINS IN EFFECT UNTIL 10 PM PST WEDNESDAY"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "VTEC": [
+       "/O.CON.KLOX.SU.Y.0028.000000T0000Z-261203T0600Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-02T22:00:00-08:00"
+      ],
+      "expiredReferences": [
+       "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.b745678f9427afcc1f9d2b3d605959c88893b170.003.1,2026-11-30T10:46:00-08:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "NWS"
+      ],
+      "NationalWeatherService": [
+       "SUY"
+      ]
+     }
+    }
+   },
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.dec877f729f577f839ee8b8c10b58b100c51efbc.001.1",
+    "type": "Feature",
+    "geometry": {
+     "type": "Polygon",
+     "coordinates": [
+      [
+       [
+        -119.27,
+        34.17
+       ],
+       [
+        -118.2,
+        34.69
+       ],
+       [
+        -118.33,
+        34.82
+       ],
+       [
+        -117.67,
+        34.82
+       ],
+       [
+        -117.65,
+        34.29
+       ],
+       [
+        -117.73,
+        34.02
+       ],
+       [
+        -117.79,
+        34
+       ],
+       [
+        -117.78,
+        33.95
+       ],
+       [
+        -117.98,
+        33.95
+       ],
+       [
+        -118.14,
+        33.67
+       ],
+       [
+        -118.37,
+        33.69
+       ],
+       [
+        -118.46,
+        33.75
+       ],
+       [
+        -118.43,
+        33.82
+       ],
+       [
+        -118.56,
+        34
+       ],
+       [
+        -118.79,
+        33.98
+       ],
+       [
+        -119.19,
+        34.06
+       ],
+       [
+        -119.27,
+        34.17
+       ]
+      ]
+     ]
+    },
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.dec877f729f577f839ee8b8c10b58b100c51efbc.001.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.dec877f729f577f839ee8b8c10b58b100c51efbc.001.1",
+     "areaDesc": "Los Angeles, CA; Ventura, CA",
+     "geocode": {
+      "SAME": [
+       "006037",
+       "006111"
+      ],
+      "UGC": [
+       "CAC037",
+       "CAC111"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/county/CAC037",
+      "https://api.weather.gov/zones/county/CAC111"
+     ],
+     "references": [],
+     "sent": "2026-12-01T19:17:00-08:00",
+     "effective": "2026-12-01T19:17:00-08:00",
+     "onset": "2026-12-01T19:17:00-08:00",
+     "expires": "2026-12-02T00:00:00-08:00",
+     "ends": "2026-12-02T00:00:00-08:00",
+     "status": "Actual",
+     "messageType": "Alert",
+     "category": "Met",
+     "severity": "Minor",
+     "certainty": "Likely",
+     "urgency": "Expected",
+     "event": "Flood Advisory",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Los Angeles/Oxnard CA",
+     "headline": "Flood Advisory issued December 1 at 7:17PM PST until December 2 at 12:00AM PST by NWS Los Angeles/Oxnard CA",
+     "description": "* WHAT...Flooding caused by excessive rainfall is expected.\n\n* WHERE...Los Angeles County in southwestern California...\nEast Central Ventura County in southwestern California...\n\n* WHEN...Until midnight PST tonight.\n\n* IMPACTS...Minor to moderate flooding in low-lying and poor drainage\nareas. Rock slides and mud slides possible near mountainous\nterrain.\n\n* ADDITIONAL DETAILS...\n- At 712 PM PST, Doppler radar and automated rain gauges indicated\nheavy rain due to thunderstorms. Minor flooding is ongoing or\nexpected to begin shortly in the advisory area.\n- Some locations that will experience flooding include...\nLong Beach, Oxnard, Thousand Oaks, Simi Valley, Camarillo,\nMalibu, Lake Los Angeles, Acton, Wrightwood, Burbank, Griffith\nPark, North Hollywood, Universal City, Pasadena, Hollywood, Van\nNuys, Mount Wilson, Downtown Los Angeles, Alhambra and Beverly\nHills.\n- http://www.weather.gov/safety/flood",
+     "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nBe aware of your surroundings and do not drive on flooded roads.",
+     "response": "Avoid",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "FLSLOX"
+      ],
+      "WMOidentifier": [
+       "WGUS86 KLOX 020317"
+      ],
+      "NWSheadline": [
+       "FLOOD ADVISORY IN EFFECT UNTIL MIDNIGHT PST TONIGHT"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "VTEC": [
+       "/O.NEW.KLOX.FA.Y.0111.261202T0317Z-261202T0800Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-02T00:00:00-08:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "NWS"
+      ],
+      "NationalWeatherService": [
+       "FAY"
+      ]
+     }
+    }
+   },
+   {
+    "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.c9a39c6ba9bcbdc27d344c25a6d662b77b17c3c3.002.1",
+    "type": "Feature",
+    "geometry": null,
+    "properties": {
+     "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.c9a39c6ba9bcbdc27d344c25a6d662b77b17c3c3.002.1",
+     "@type": "wx:Alert",
+     "id": "urn:oid:2.49.0.1.840.0.c9a39c6ba9bcbdc27d344c25a6d662b77b17c3c3.002.1",
+     "areaDesc": "Catalina and Santa Barbara Islands; Santa Clarita Valley; Santa Barbara County Southwestern Coast; Santa Barbara County Southeastern Coast; Santa Ynez Mountains Western Range; Santa Ynez Mountains Eastern Range; Ventura County Beaches; Ventura County Inland Coast; Lake Casitas; Ojai Valley; Central Ventura County Valleys; Malibu Coast; Los Angeles County Beaches; Palos Verdes Hills; Los Angeles County Inland Coast including Downtown Los Angeles; Western Santa Monica Mountains Recreational Area; Eastern Santa Monica Mountains Recreational Area; Calabasas and Agoura Hills; Western San Fernando Valley; Eastern San Fernando Valley; Southeastern Ventura County Valleys; Santa Susana Mountains; Southern Ventura County Mountains; Northern Ventura County Mountains; Interstate 5 Corridor; Western San Gabriel Mountains and Highway 14 Corridor; Eastern San Gabriel Mountains; Western Antelope Valley Foothills; Eastern Antelope Valley Foothills; Antelope Valley; Los Angeles County San Gabriel Valley; San Miguel and Santa Rosa Islands; Santa Cruz and Anacapa Islands",
+     "geocode": {
+      "SAME": [
+       "006037",
+       "006083",
+       "006111"
+      ],
+      "UGC": [
+       "CAZ087",
+       "CAZ088",
+       "CAZ349",
+       "CAZ350",
+       "CAZ351",
+       "CAZ352",
+       "CAZ354",
+       "CAZ355",
+       "CAZ356",
+       "CAZ357",
+       "CAZ358",
+       "CAZ362",
+       "CAZ366",
+       "CAZ367",
+       "CAZ368",
+       "CAZ369",
+       "CAZ370",
+       "CAZ371",
+       "CAZ372",
+       "CAZ373",
+       "CAZ374",
+       "CAZ375",
+       "CAZ376",
+       "CAZ377",
+       "CAZ378",
+       "CAZ379",
+       "CAZ380",
+       "CAZ381",
+       "CAZ382",
+       "CAZ383",
+       "CAZ548",
+       "CAZ549",
+       "CAZ550"
+      ]
+     },
+     "affectedZones": [
+      "https://api.weather.gov/zones/forecast/CAZ087",
+      "https://api.weather.gov/zones/forecast/CAZ088",
+      "https://api.weather.gov/zones/forecast/CAZ349",
+      "https://api.weather.gov/zones/forecast/CAZ350",
+      "https://api.weather.gov/zones/forecast/CAZ351",
+      "https://api.weather.gov/zones/forecast/CAZ352",
+      "https://api.weather.gov/zones/forecast/CAZ354",
+      "https://api.weather.gov/zones/forecast/CAZ355",
+      "https://api.weather.gov/zones/forecast/CAZ356",
+      "https://api.weather.gov/zones/forecast/CAZ357",
+      "https://api.weather.gov/zones/forecast/CAZ358",
+      "https://api.weather.gov/zones/forecast/CAZ362",
+      "https://api.weather.gov/zones/forecast/CAZ366",
+      "https://api.weather.gov/zones/forecast/CAZ367",
+      "https://api.weather.gov/zones/forecast/CAZ368",
+      "https://api.weather.gov/zones/forecast/CAZ369",
+      "https://api.weather.gov/zones/forecast/CAZ370",
+      "https://api.weather.gov/zones/forecast/CAZ371",
+      "https://api.weather.gov/zones/forecast/CAZ372",
+      "https://api.weather.gov/zones/forecast/CAZ373",
+      "https://api.weather.gov/zones/forecast/CAZ374",
+      "https://api.weather.gov/zones/forecast/CAZ375",
+      "https://api.weather.gov/zones/forecast/CAZ376",
+      "https://api.weather.gov/zones/forecast/CAZ377",
+      "https://api.weather.gov/zones/forecast/CAZ378",
+      "https://api.weather.gov/zones/forecast/CAZ379",
+      "https://api.weather.gov/zones/forecast/CAZ380",
+      "https://api.weather.gov/zones/forecast/CAZ381",
+      "https://api.weather.gov/zones/forecast/CAZ382",
+      "https://api.weather.gov/zones/forecast/CAZ383",
+      "https://api.weather.gov/zones/forecast/CAZ548",
+      "https://api.weather.gov/zones/forecast/CAZ549",
+      "https://api.weather.gov/zones/forecast/CAZ550"
+     ],
+     "references": [
+      {
+       "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.5641d0a8600a4890a96a56e1f32732600283980f.002.1",
+       "identifier": "urn:oid:2.49.0.1.840.0.5641d0a8600a4890a96a56e1f32732600283980f.002.1",
+       "sender": "w-nws.webmaster@noaa.gov",
+       "sent": "2026-11-30T11:29:00-08:00"
+      },
+      {
+       "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.78351aa174713c012cd8d9aebb7e718aaad01933.001.1",
+       "identifier": "urn:oid:2.49.0.1.840.0.78351aa174713c012cd8d9aebb7e718aaad01933.001.1",
+       "sender": "w-nws.webmaster@noaa.gov",
+       "sent": "2026-12-01T02:05:00-08:00"
+      }
+     ],
+     "sent": "2026-12-01T12:05:00-08:00",
+     "effective": "2026-12-01T12:05:00-08:00",
+     "onset": "2026-12-01T12:05:00-08:00",
+     "expires": "2026-12-01T22:00:00-08:00",
+     "ends": "2026-12-01T22:00:00-08:00",
+     "status": "Actual",
+     "messageType": "Update",
+     "category": "Met",
+     "severity": "Severe",
+     "certainty": "Possible",
+     "urgency": "Future",
+     "event": "Flood Watch",
+     "sender": "w-nws.webmaster@noaa.gov",
+     "senderName": "NWS Los Angeles/Oxnard CA",
+     "headline": "Flood Watch issued December 1 at 12:05PM PST until December 1 at 10:00PM PST by NWS Los Angeles/Oxnard CA",
+     "description": "* WHAT...Flooding caused by excessive rainfall continues to be\npossible.\n\n* WHERE...Los Angeles, Ventura, and southern Santa Barbara Counties.\n\n* WHEN...Until 10 PM PST this evening.\n\n* IMPACTS...Excessive rainfall may result in significant and\ndangerous flooding of low-lying areas and roads, mainly east of\nSanta Barbara County, with several lane and road closures. Heavy\nflows will rapidly fill creeks and canyons causing swift water\nrescues. There is a moderate risk of a few creeks overflowing its\nbanks, and a low but non-zero chance of a main stem river\noverflowing. There is a significant threat of rockslides and\nmudslides in mountain and canyon roads. There is high risk for\ndebris flows in recent burn areas of potentially dangerous\nseverity.\n\n* ADDITIONAL DETAILS...\n- Rain rates of 0.75 to 1.50 inch per hour will be likely, mainly\neast of Santa Barbara County with local rates of 1.50 to 2.00\ninches per hour especially near thunderstorms and coastal slopes.\nThere is also a risk for intense sub-hourly rain rates that will\nenhance the risk for dangerous flooding and burn scar debris\nflows.\n- http://www.weather.gov/safety/flood",
+     "instruction": "You should monitor later forecasts and be alert for possible Flood\nWarnings. Those living in areas prone to flooding should be prepared\nto take action should flooding develop.",
+     "response": "Prepare",
+     "note": null,
+     "parameters": {
+      "AWIPSidentifier": [
+       "FFALOX"
+      ],
+      "WMOidentifier": [
+       "WGUS66 KLOX 012005"
+      ],
+      "NWSheadline": [
+       "FLOOD WATCH REMAINS IN EFFECT UNTIL 10 PM PST THIS EVENING"
+      ],
+      "BLOCKCHANNEL": [
+       "EAS",
+       "NWEM",
+       "CMAS"
+      ],
+      "EAS-ORG": [
+       "WXR"
+      ],
+      "VTEC": [
+       "/O.CON.KLOX.FA.A.0005.000000T0000Z-261202T0600Z/"
+      ],
+      "eventEndingTime": [
+       "2026-12-01T22:00:00-08:00"
+      ],
+      "expiredReferences": [
+       "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.7d856d64c1d57ef98980a59d33395769b7688b6a.001.1,2026-11-29T10:56:00-08:00"
+      ]
+     },
+     "scope": "Public",
+     "code": "IPAWSv1.0",
+     "language": "en-US",
+     "web": "http://www.weather.gov",
+     "eventCode": {
+      "SAME": [
+       "FFA"
+      ],
+      "NationalWeatherService": [
+       "FAA"
+      ]
+     }
+    }
+   }
+  ]
+ }
+}

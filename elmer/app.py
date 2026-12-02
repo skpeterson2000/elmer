@@ -39,13 +39,13 @@ from . import (
     fieldreport, forecastlog, game, gating, geo, geocode, golf,
     golfmap, gps, groundwave, hall, host, ionosonde,
     landmarks, ledger, library, logbook, logs, mail, manuals, monitoring, nanovna,
-    netcontrol, netwatch, nightsky, op25, drap, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
+    netcontrol, netwatch, nightsky, nwr, op25, drap, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
     paths, personal, phonegps, places, pota, prints, programs, provenance,
-    palette, peeking, propagation, qr, ranks, reachout, references, regional,
+    palette, peeking, propagation, qr, radar, ranks, reachout, references, regional,
     repeaters, rfexposure, rfpdf, runladder, show, smith, spotlog,
     shackclock, srs, sweeps, terrain, ticket, touchstone, tournament, towerwitch,
     track, trivia, uls, units, update, upgrade, vna, voice, weather,
-    whipbuild, wsjtx,
+    whipbuild, wsjtx, wxalerts,
 )
 from . import supporter
 from . import qso as qso_mod
@@ -1281,6 +1281,113 @@ def api_clock_drap():
     if out.get("ok") and place.get("lat") is not None:
         out["here"] = drap.at(out, float(place["lat"]), float(place["lon"]))
     return jsonify(out)
+
+
+def _clock_place(connection, profile):
+    """The QTH for the clock's weather, as (lat, lon), or None."""
+    place = qth_for(connection, profile) or {}
+    if place.get("lat") is None:
+        return None
+    return float(place["lat"]), float(place["lon"])
+
+
+@app.route("/api/clock/radar")
+def api_clock_radar():
+    """Weather radar round the QTH, from NOAA's nowCOAST, for the station
+    clock - only when the operator has switched on the clock's pictures from
+    outside. The region's whole picture is asked for, never the QTH, at most
+    once in five minutes (radar.current), and the view round the QTH is cut
+    here; the picture itself is /api/clock/radar.png."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    if not profile["settings"].get("clock_fetch"):
+        return jsonify({"on": False})
+    here = _clock_place(connection, profile)
+    region = radar.region_for(*here) if here else None
+    if region is None:
+        return jsonify({"on": True, "covered": False, "located": here is not None})
+    out = radar.current(region)
+    out.update(on=True, covered=True, region=region["name"])
+    if out["ok"]:
+        try:
+            v = radar.view(region, here[0], here[1], out["time"])
+        except Exception:
+            log.exception("Radar: the view round the QTH could not be cut")
+            out["ok"] = False
+        else:
+            out.update({k: v[k] for k in ("west", "east", "south", "north", "echoes", "nearest")})
+            out["wet"] = v["nearest"] is not None
+            out["lat"], out["lon"] = here
+    return jsonify(out)
+
+
+@app.route("/api/clock/radar.png")
+def api_clock_radar_png():
+    """The radar round the QTH, cut from the region's picture last asked
+    for. Nothing is asked of nowCOAST here."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    here = _clock_place(connection, profile)
+    region = radar.region_for(*here) if here else None
+    if not profile["settings"].get("clock_fetch") or region is None:
+        return ("", 404)
+    when = radar.held(region)
+    if not when:
+        return ("", 404)
+    response = app.response_class(radar.view(region, here[0], here[1], when)["png"], mimetype="image/png")
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@app.route("/api/clock/warnings")
+def api_clock_warnings():
+    """The weather warnings a NOAA Weather Radio at the QTH would sound, for
+    a line in the station clock's sky panel - only when the operator has
+    switched on the clock's pictures from outside. The transmitter is chosen
+    here from the QTH and NOAA's list (nwr.choose: the operator's own while
+    in reach, else the nearest in service); the NWS is asked for the alerts
+    of its counties' states only (wxalerts.current), at most every two
+    minutes, and they are matched to the transmitter's counties and the QTH
+    here. Once a month the transmitter list itself is read again."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    settings = profile["settings"]
+    if not settings.get("clock_fetch"):
+        return jsonify({"on": False})
+    here = _clock_place(connection, profile)
+    tx = nwr.choose(here[0], here[1], settings.get("clock_nwr") or None) if here else None
+    if tx is None:
+        return jsonify({"on": True, "covered": False, "located": here is not None})
+    try:
+        nwr.refresh()
+    except Exception:
+        log.exception("NOAA Weather Radio: reading the transmitter list again")
+    covers = nwr.counties(tx["call"])
+    got = wxalerts.current({c["st"] for c in covers})
+    out = {"on": True, "covered": True, "ok": got["ok"], "error": got["error"],
+           "failing_since": got["failing_since"], "age_minutes": got.get("age_minutes"),
+           "tx": {k: tx[k] for k in ("call", "site", "freq", "mi", "bearing", "status", "chosen")},
+           "alerts": [{k: a[k] for k in ("event", "severity", "headline", "onset", "ends", "over", "sender", "polygon")}
+                      for a in wxalerts.watched(got["alerts"], [c["same"] for c in covers], here[0], here[1])]}
+    return jsonify(out)
+
+
+@app.route("/api/clock/transmitters")
+def api_clock_transmitters():
+    """The NOAA Weather Radio transmitters nearest the QTH, for the station
+    settings to offer as the one the warnings follow, and the one chosen
+    now. From the list the program carries; nothing is asked of anybody."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    here = _clock_place(connection, profile)
+    if not here:
+        return jsonify({"located": False, "near": []})
+    mine = profile["settings"].get("clock_nwr") or ""
+    keys = ("call", "site", "freq", "mi", "bearing", "status")
+    near = [{k: t[k] for k in keys} for t in nwr.nearest(here[0], here[1], n=8) if t["mi"] <= nwr.REACH_MI]
+    chosen = nwr.choose(here[0], here[1], mine or None)
+    return jsonify({"located": True, "mine": mine, "near": near, "reach_mi": nwr.REACH_MI,
+                    "chosen": {k: chosen[k] for k in keys + ("chosen",)} if chosen else None})
 
 
 _moon_png = {}
@@ -10344,6 +10451,14 @@ def api_settings():
         # The station clock's pictures from outside (shackclock.FETCHED):
         # off unless switched on, with what each asks listed on the switch.
         settings["clock_fetch"] = bool(body["clock_fetch"])
+    if "clock_nwr" in body:
+        # The NOAA Weather Radio transmitter whose warnings the clock watches:
+        # the one the operator's own radio is on. Empty is the nearest in
+        # service (nwr.choose); anything not on NOAA's list is refused.
+        call = str(body["clock_nwr"] or "").strip().upper()
+        if call and not nwr.known(call):
+            abort(400, "that is not a NOAA Weather Radio transmitter")
+        settings["clock_nwr"] = call
     if "clock_cycle" in body:
         # The map's place on the station clock shared with the moon and the
         # night sky in turn. On unless switched off.

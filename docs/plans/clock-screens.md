@@ -279,9 +279,11 @@ Pillow cuts and recolors on the server once per fetch.
 
 **Questions:**
 
-5. **Which first.** Suggested: radar with the warning areas, and the
-   warnings as a line in the sky panel; then clouds from the global mosaic
-   (answering question 2); lightning after.
+5. **Which first** - answered by Scott on 2026-12-01: radar first, with
+   the warnings as a line in the sky panel. Built (`radar.py`,
+   `wxalerts.py`, `nwr.py`, tests/test_clock_weather.py), with a watched
+   warning's own area drawn on the radar. Clouds from the global mosaic
+   next (answering question 2), lightning after.
 6. **Which warnings to watch** - answered by Scott on 2026-12-01: worked
    out by the program from the QTH and the NOAA transmitters (above),
    nothing sent. The transmitters' status goes stale in a shipped list,
@@ -289,8 +291,8 @@ Pillow cuts and recolors on the server once per fetch.
    weather pictures are switched on the unit reads NOAA's listing again
    once a month, as one more line in the settings' list of what is asked.
 7. **A unit outside the US.** None of this covers it except the cloud
-   mosaic. Suggested: offer only what covers the QTH, and say so in the
-   settings list.
+   mosaic. Built as suggested: a unit is offered only the radar region and
+   the transmitter that cover its QTH, and none where none does.
 8. **Lightning's source.** nowCOAST's layer does not name its detection
    network. To be found out before it is built: whose data it is and on
    what terms, since some lightning networks are licensed.

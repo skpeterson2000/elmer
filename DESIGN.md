@@ -128,8 +128,13 @@ release ELMER does not know - and, when you press **Pack for the day** on
 a day out, each stop's record from its program and the weather at each
 stop's coordinates and hour from the National Weather Service - and, when
 you switch on the station clock's pictures from outside, NOAA SWPC's
-D-region absorption map (D-RAP), at most every ten minutes and only while
-the clock is showing; nothing
+D-region absorption map (D-RAP), at most every ten minutes; NOAA nowCOAST's
+radar picture for the whole region the QTH is in (the lower 48, Alaska,
+Hawaii, the Caribbean or Guam), at most every five minutes and only when
+there is a newer one; the National Weather Service's alerts for the state
+or states of the QTH's NOAA Weather Radio transmitter, at most every two
+minutes; and NOAA's list of its weather radio transmitters, once a month -
+each only while the clock is showing, and never the QTH itself; nothing
 about you travels with those requests beyond the thing asked. The moon, the meteor calendar and the sun come
 from a clock and arithmetic, and fetch nothing. Three things can be sent
 *from* a unit, and all are entirely voluntary: a **problem report**, when you
@@ -3353,7 +3358,43 @@ time. The field is drawn one pixel a cell and scaled up smoothed, as the
 night is, in a ramp from dark red to white-hot so night vision still ranks
 it by brightness; the words go in whichever corner keeps the QTH in sight
 and covers least of the absorption, and name the bands lost at the QTH.
-The rest of the fetched screens are planned in docs/plans/clock-screens.md.
+
+**The weather round the QTH** came second, at Scott's word that radar come
+first, with the warnings as a line in the sky panel (plan, section 6). The
+first look at the fetched screens asked only for whole-world maps, and so
+missed NOAA's best, which is the US. **Radar** is nowCOAST's
+(`radar.py`), NOAA's operational map service: the NWS base reflectivity
+mosaic as a WMS picture in latitude and longitude, the projection ELMER's
+map is drawn in, transparent where it is dry. Asking for a box round the
+QTH would tell NOAA where the station is, so the whole region is asked for
+- the lower 48 at 4000 by 2000, 250 KB, a pixel every 1.9 km - and the
+view, five degrees of latitude high and twice as wide in miles, is cut on
+the unit with numpy. The region's capabilities say when its newest picture
+was made, and a picture held is not asked for again, so the five-minute
+floor costs 10 KB when the radar has not moved. The picture is decoded
+whole before it is kept: opening one reads only its header, and the test
+caught a cut-off picture passing that and breaking the view later. The
+screen takes its turn only when there are echoes in the view, thirty
+pixels or more, so a bird or a speck of clutter is not weather; the
+nearest echo's distance and bearing are measured on the unit. It is drawn
+on the relief and the state, county and coast lines ELMER ships, which the
+band plan's map uses, loaded only the first time there is rain to draw.
+**Warnings** (`wxalerts.py`, `nwr.py`) are the ones a NOAA Weather Radio
+at the QTH would sound - Scott's idea: the program knows the QTH and the
+transmitters, so which warnings to watch comes from the program, not from
+asking anybody. NOAA's NWR County Coverage Listing, the whole country's
+transmitters with the SAME codes of the counties each covers, ships as
+`data/nwr/ccl.json` (`tools/nwrlist.py`); the unit reads it again once a
+month into its own state, refusing a short one, because it is the data of a
+web page's script and a script can change shape. The transmitter is the
+operator's own choice while it is within 100 miles, else the nearest in
+service, so a jeep Pi follows where it is. The NWS is asked for the alerts
+of that transmitter's states, never a point, and an alert is watched when
+it names one of its counties' SAME codes; a storm warning's polygon is
+tested against the QTH for "over the QTH". The arithmetic is a thousand
+distances and stays on the unit: Scott offered TowerWitch for it, but the
+clock should not wait on a second Pi being on. The rest of the fetched
+screens are planned in docs/plans/clock-screens.md.
 
 **The aurora's edge** is drawn on the map for the K index in hand, by NOAA
 SWPC's rule of thumb ("Tips on viewing the aurora"): the oval's equatorward
