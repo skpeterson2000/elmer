@@ -76,7 +76,7 @@ def main():
     check("  the track gains the GMRS step, before the exam", [s["key"] for s in d["track"]], ["listen", "personal", "gmrs", "exam"])
     step = next(s for s in d["track"] if s["key"] == "gmrs")
     check("  which names the machine and the call", step["title"], "Key the GMRS repeater at Nisswa - say WRMP909")
-    check("  the band plan strip says so", "operate under it as family" in c.get("/bandplan").get_data(as_text=True), True)
+    check("  the dashboard line says so", "you under it as family" in c.get("/").get_data(as_text=True), True)
     check("  and the Station panel", "as immediate family" in c.get("/").get_data(as_text=True), True)
     p = c.get("/api/personal").get_json()
     check("  the GMRS fold too", (p["gmrs_license"].get("covered_by"), p["gmrs_repeaters"][0]["reach"]), ("Scott", "inside a handheld's radio horizon"))
@@ -99,7 +99,7 @@ def main():
     html = c.get("/").get_data(as_text=True)
     check("  the Station panel links the ULS renewal and says there is no grace period",
           "renew at ULS" in html and "no grace period after" in html, True)
-    check("  and the band plan strip", "renew at ULS" in c.get("/bandplan").get_data(as_text=True), True)
+    check("  and the dashboard line says renew soon", "<b>renew soon</b>, and there is no grace period" in html, True)
 
     print("\n" + ("ALL PASS" if not FAILS else f"FAILURES: {FAILS}"))
     return 1 if FAILS else 0

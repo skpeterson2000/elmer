@@ -174,7 +174,7 @@ def refresh_status(record):
     it is stored. The amateur record was already being recomputed on its way
     to the page and the others were not, which is how a GMRS license
     thirty-five days from expiry went on reporting four hundred days and
-    never tripped the renew-soon warning the band plan draws.
+    never tripped the renew-soon warning.
 
     Each service keeps its own grace: two years for amateur under 47 CFR
     97.21(b), none at all for GMRS, where past the date the license is

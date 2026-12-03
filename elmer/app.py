@@ -850,7 +850,10 @@ def profile_block(connection):
             "gmrs_covers": prof["settings"].get("gmrs_covers") or [],
             "others_here": [{"id": p["id"], "name": p["display_name"]}
                             for p in db.users(connection) if p["id"] != connection.user_id],
-            "commercial_license": prof["settings"].get("commercial_license") or {}}
+            # Worked out as of today, like the GMRS one: most are for life,
+            # but the GMDSS licenses have dates, and a stored day count goes
+            # stale the day it is written.
+            "commercial_license": callsign.refresh_status(prof["settings"].get("commercial_license")) or {}}
 
 
 # --------------------------------------------------------------------------
@@ -1588,10 +1591,6 @@ def bandplan_page():
         # With no location, "none" is a dead end that explains nothing.
         has_location=bool((profile["settings"].get("location") or {}).get("lat")
                           is not None),
-        # Whether the person's own paper is on the unit, for a link from the strip.
-        paper_amateur=papers.paper(connection.user_id, "amateur") is not None,
-        paper_gmrs=papers.paper(connection.user_id, "gmrs") is not None,
-        paper_commercial=any(papers.paper(connection.user_id, k) is not None for k in ("grol", "mrop", "radar")),
         # The single-band sheet's radius, opened at fifty miles in whatever
         # the operator counts in.
         sheet_radius=round(units.from_km(bandsheet.DEFAULT_RADIUS_KM, profile["settings"].get("units"))),

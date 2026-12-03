@@ -131,6 +131,24 @@
       {%- endif %}
     </p>
     {%- endif %}
+
+    {#- A commercial operator license, when one has been entered on the
+        Station panel, and nothing at all when not: there is no use in a
+        line saying somebody holds none. It used to be drawn on the band
+        plan, which is about amateur privileges and not this. -#}
+    {%- set com = commercial_license %}
+    {%- if com.callsign %}
+    <p class="small license-line
+        {%- if com.found and com.status and com.status.state != 'current' %} warntext{% endif %}">
+      <b class="mono">{{ com.callsign }}</b> &middot; {{ com.license_class or 'commercial operator' }}
+      {%- if com.radar %}, with the Ship Radar endorsement{% endif %}
+      {%- if not com.found %} &middot; {{ com.reason or 'the FCC record has not been read yet' }}
+      {%- elif com.status.lifetime %} &middot; for life
+      {%- elif com.status.state == 'current' %} &middot; expires <b>{{ com.expires }}</b>, {{ com.status.days }} days
+      {%- elif com.expires %} &middot; <b>expired {{ com.expires }}</b>
+      {%- endif %}
+    </p>
+    {%- endif %}
     <p class="muted small">
       {{ answered }} questions answered all-time &middot; {{ today }} today &middot;
       {{ profile.streak_days }}-day streak (best {{ profile.best_streak }}) &middot;

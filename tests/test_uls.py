@@ -129,11 +129,19 @@ def main():
           ("KC9SP", "WRMP909", "PG1136564"))
     check("  the commercial record read, with the class", d["settings"]["commercial_license"]["license_class"][:37], "General Radiotelephone Operator Licen")
     check("  and the commercial pools switched on with it", d["settings"].get("commercial"), True)
+    home = c.get("/").get_data(as_text=True)
+    check("  the dashboard has a line for the commercial license, with its class",
+          ('<b class="mono">PG1136564</b>' in home, "General Radiotelephone Operator License" in home), (True, True))
     r = c.post("/api/settings", json={"callsign": "MP0000001"})
     check("a commercial call typed into the amateur box is filed as commercial, the amateur call untouched",
           (r.get_json()["callsign"], r.get_json()["settings"]["commercial_call"]), ("KC9SP", "MP0000001"))
     html = c.get("/bandplan").get_data(as_text=True)
-    check("the band plan shows a strip for each", html.count('class="panel tight mt license-strip'), 3)
+    check("the band plan leaves all three to the dashboard", html.count('license-strip'), 0)
+    check("  the dashboard follows the commercial call to its new one",
+          '<b class="mono">MP0000001</b>' in c.get("/").get_data(as_text=True), True)
+    c.post("/api/settings", json={"commercial_call": ""})
+    check("no commercial call, no commercial line on the dashboard",
+          '<b class="mono">MP0000001</b>' in c.get("/").get_data(as_text=True), False)
 
     print("\n" + ("ALL PASS" if not FAILS else f"FAILURES: {FAILS}"))
     return 1 if FAILS else 0

@@ -8,8 +8,7 @@ ten, for GMRS - so the day count written into it is stale the moment it is
 stored. The amateur record was already being recomputed on its way to the
 page. The GMRS one was not, so a license thirty-five days from expiry went
 on reporting whatever it reported the day the call was typed in, and the
-band plan's "renew soon" - which it draws below ninety days - could not
-fire at all.
+"renew soon" - drawn below ninety days - could not fire at all.
 
 Each service keeps its own grace and they are not the same: two years for
 amateur under 47 CFR 97.21(b), none whatever for GMRS, where past the date
@@ -53,7 +52,7 @@ def main():
           gmrs_license_for(None, {"gmrs": record("gmrs", 35)})["status"]["days"], 35)
     check("  and the amateur one, which already did",
           _license_now({"settings": {"license": record("amateur", 35)}})["status"]["days"], 35)
-    check("  so the band plan's renew-soon can fire at all",
+    check("  so renew-soon can fire at all",
           gmrs_license_for(None, {"gmrs": record("gmrs", 35)})["status"]["days"] < 90, True)
 
     print("\n-- each service by its own grace --")

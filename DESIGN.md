@@ -525,10 +525,18 @@ because they carry very different authority:
 - **Privileges are law**, and they come from your actual license. Enter your
   callsign once and ELMER reads the FCC's record: license class, grant and
   expiry dates. The band plan then shows *your* privileges rather than a
-  class you picked from a list, and the page tells you how long the license
-  has left — flagging the last 90 days, and the two-year grace period after
-  expiry during which you may not transmit but can still renew without
-  re-testing. Only the class, the dates, the FRN and the town are kept; the
+  class you picked from a list, and the dashboard tells you how long the
+  license has left — flagging the last 90 days, and the two-year grace
+  period after expiry during which you may not transmit but can still renew
+  without re-testing. The band plan used to draw a strip for each license
+  held - amateur, GMRS, commercial - under its controls, and since
+  2026-12-03 it does not: the dashboard line under the greeting says the
+  same thing where the operator looks first, nobody forgets their own
+  class, and the strip pushed the bands down the page. The commercial
+  license, which only the band plan drew, has a dashboard line of its own,
+  under the GMRS one, shown only when a commercial callsign is entered. The class picker
+  keeps its **verified** mark, and a station with no callsign still gets
+  the box to enter one, because that changes what the band plan draws. Only the class, the dates, the FRN and the town are kept; the
   name and street address on the record are public but ELMER has no use for
   them, so they are discarded. 47 CFR 97.301 and 97.305 per class. Anything
   outside your class is hatched out on the bar and marked "no" in the table,

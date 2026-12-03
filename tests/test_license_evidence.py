@@ -4,8 +4,8 @@
 Status - in force, renew, expired, cancelled, no FCC record - is one thing,
 drawn in color, from one record. Evidence is another: the FCC record, the
 operator's own paper, both, or nothing. This walks all five states through
-the real pages - the account menu's list, the dashboard line and the band
-plan - because each of them used to know only the FCC half:
+the real pages - the account menu's list and the dashboard line - because
+each of them used to know only the FCC half:
 
   none     a callsign and nothing to go on: "not confirmed", with why
   paper    the paper alone, with the network cut - how a unit in a camp
@@ -129,7 +129,7 @@ def main():
     home, plan = pages()
     check("  the dashboard carries the paper mark and the words", ('class="ev ev-paper"' in home, "from your paper, dated" in home),
           (True, True))
-    check("  the band plan shows the paper's strip", ("from your paper, dated" in plan, "Extra" in plan), (True, True))
+    check("  the band plan leaves the license to the dashboard", "from your paper, dated" in plan, False)
     check("  and none of it touched the network", len(REACHED), before)
     # A paper past its date, inside the two years to renew.
     add_paper("Amateur Extra", TODAY - timedelta(days=30))
@@ -159,8 +159,7 @@ def main():
     ev = u["evidence"]
     check("state both, both marks", (ev["state"], ev["marks"], ev["differs"]), ("both", ["fcc", "paper"], []))
     home, plan = pages()
-    check("  the dashboard and the band plan say they agree",
-          ("your paper agrees" in home, "your paper agrees" in plan), (True, True))
+    check("  the dashboard says they agree", "your paper agrees" in home, True)
 
     print("\n-- both, differing --")
     callsign.lookup = lambda call, refresh=False: record(klass="General", expires=TODAY + timedelta(days=6 * 365))
@@ -173,7 +172,6 @@ def main():
     home, plan = pages()
     check("  the dashboard says they differ, in words, with the FCC's answer",
           ("Your paper and the FCC differ" in home, "General" in home, "may be out of date" in home), (True, True, True))
-    check("  and the band plan", "Your paper and the FCC differ" in plan, True)
     check("  the look is its own shape, not a status color", 'class="small license-differ"' in home, True)
     callsign.lookup = lambda call, refresh=False: record(found=False)
     cl.post("/api/settings", json={"callsign": "KC9SP"})
@@ -181,8 +179,8 @@ def main():
     check("the FCC with no record, and a paper that shows one, differ too",
           (u["standing"], u["evidence"]["state"], u["evidence"]["differs"]), ("unfound", "differ", ["record"]))
     home, plan = pages()
-    check("  and the band plan still shows it, with no FCC license to hang it on",
-          "Your paper and the FCC differ" in plan, True)
+    check("  and the dashboard still shows it, with no FCC license to hang it on",
+          "Your paper and the FCC differ" in home, True)
 
     print("\n-- another account on the unit --")
     callsign.lookup = lambda call, refresh=False: record()
