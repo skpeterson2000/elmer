@@ -77,9 +77,13 @@ BANDPLAN = STUB + r"""
   canvas.setPointerCapture = () => {};          // synthetic pointers are not capturable
   const r = canvas.getBoundingClientRect(), k = canvas.width / r.width;
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  bpSpotHits = [{x: (cx - r.left) * k, y: (cy - r.top) * k, kind: 'pota', age: 3,
-                 s: {ref: 'US-0001', call: 'W0TST', name: 'Test State Park'}}];
+  // The stand-in tree is laid again before every press: the map's own spots
+  // arriving late redraw the layer, and a redraw starts its trees afresh -
+  // on a busy Windows runner that took the tree away before the press.
+  const tree = () => { bpSpotHits = [{x: (cx - r.left) * k, y: (cy - r.top) * k, kind: 'pota', age: 3,
+                                      s: {ref: 'US-0001', call: 'W0TST', name: 'Test State Park'}}]; };
   const press = (x0, y0, x1, y1) => {
+    tree();
     canvas.dispatchEvent(new PointerEvent('pointerdown', {clientX: x0, clientY: y0, pointerId: 7, bubbles: true}));
     canvas.dispatchEvent(new PointerEvent('pointerup', {clientX: x1, clientY: y1, pointerId: 7, bubbles: true}));
   };
