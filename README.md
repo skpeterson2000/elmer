@@ -286,8 +286,10 @@ part at a time, with a picture of each and its switches beside it.
   ELMER through TowerWitch, which holds the station's repeater data, or a
   CSV import. The FCC license files
   have been read on the laptop and not yet timed on a Pi.
-- LoRa: not started. The design is in [DESIGN.md](DESIGN.md), the radios are
-  not on the bench.
+- LoRa: not in ELMER. It is [ROXY](https://github.com/skpeterson2000/ROXY),
+  a program of its own. ROXY is a work in progress, and it will be
+  available soon, built to work with ELMER seamlessly: ELMER will read
+  ROXY's API over the network.
 - iOS cannot be a LoRa station (no Web Bluetooth in Safari); an iPhone plays
   through a table's wifi like any phone.
 - The propagation forecast loses to persistence on the ledger it keeps
