@@ -411,6 +411,9 @@
    is not an offer made at the start of a session. */
 window.OFFER_PASSWORD = {{ offer_password|default(false)|tojson }};
 window.BAND_PALETTE = {{ band_palette|tojson }};
+/* The station's antenna, kept with the account (elmer.js stationAntenna);
+   undefined on a page that is nobody's, which then reads this browser's. */
+window.STATION_ANTENNA = {{ station_antenna|default(none)|tojson if station_antenna is defined else 'undefined' }};
 /* The opening announcement - see announce.js, and the switch for it in the
    Station panel. {on, de}: whether to key it, and the name keyed after DE. */
 window.ELMER_ANNOUNCE = {{ announce|tojson }};

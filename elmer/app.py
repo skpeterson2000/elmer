@@ -833,6 +833,9 @@ def profile_block(connection):
             # been given again. Shown until it is, because taking it in
             # silence was the mistake.
             "class_cleared": prof["settings"].get("license_class_cleared") or "",
+            # The station's antenna, kept with the account, for every page
+            # that draws or designs one (elmer.js stationAntenna).
+            "station_antenna": prof["settings"].get("station_antenna"),
             "announce": {"on": prof["settings"].get("announce", True) is not False,
                          "de": cw.keyable(supporter.named_holder(connection))},
             # What class this station holds and whose word that is, handed to
@@ -1179,6 +1182,7 @@ def clock_page():
                            eme=on["clock_eme"], fetch=on["clock_fetch"], drap=on["clock_drap"],
                            band_spots=on["clock_band_spots"],
                            reach_band=shackclock.reach_band(settings),
+                           station_antenna=settings.get("station_antenna"),
                            screens={k[6:]: on["clock_" + k[6:]] for k in shackclock.TURN_SCREENS},
                            panels={k[6:]: on["clock_" + k[6:]] for k in shackclock.PANELS},
                            license_class=held, permitted=shackclock.permitted(held),
@@ -1238,7 +1242,9 @@ def api_clock():
            "log": logbook.glance(connection, now),
            # The band the reach screen draws, so one picked on the Band Plan
            # from another screen reaches the clock within the minute.
-           "reach_band": shackclock.reach_band(profile["settings"])}
+           "reach_band": shackclock.reach_band(profile["settings"]),
+           # and the antenna it is drawn for, which may change elsewhere too
+           "station_antenna": profile["settings"].get("station_antenna")}
     lat = lon = None
     if out["located"]:
         lat, lon = float(place["lat"]), float(place["lon"])
@@ -10547,6 +10553,17 @@ def api_settings():
             settings[callsign.SOURCE] = callsign.OWN
     if "state" in body:
         settings["state"] = body["state"]
+    if "station_antenna" in body:
+        # The station's antenna, one record for the account, which the Lab,
+        # the Band Plan, Tools and the station clock read and write
+        # (patterns.station_record, elmer.js setStationAntenna).
+        if body["station_antenna"] is None:
+            settings.pop("station_antenna", None)
+        else:
+            record = patterns.station_record(body["station_antenna"])
+            if record is None:
+                abort(400, "station_antenna needs a kind this program knows")
+            settings["station_antenna"] = record
     if "focus_band" in body:
         # The band this account is looking at, pressed on the Band Plan or
         # tapped on the station clock; each opens on the other's choice

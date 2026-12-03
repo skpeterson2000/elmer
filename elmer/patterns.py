@@ -1970,3 +1970,37 @@ def advise_empty(span, mhz, kind, height_ft, use=None, bundled=False):
                     "that; waiting does."),
         })
     return out
+
+
+# The station's antenna, as the account keeps it (Scott, 2026-12-03): the
+# Lab, the Band Plan's reach map, the analyzer on Tools and the station
+# clock all read one record and write to it, and it was kept per browser,
+# so the unit's own screen and a phone each had their own. It is kept with
+# the account now. What a page sends is cleaned here - the known fields,
+# each in its range - so the settings never hold more than an antenna.
+STATION_FIELDS = {"height_ft": (0.0, 500.0), "heading_deg": (0.0, 360.0), "length_ft": (20.0, 2000.0),
+                  "ends_ft": (0.0, 100.0), "cut_mhz": (0.1, 3000.0)}
+
+
+def station_record(raw):
+    """The station antenna record, cleaned, or None for one that is not an
+    antenna this program knows."""
+    if not isinstance(raw, dict) or raw.get("kind") not in ANTENNA_Q:
+        return None
+    out = {"kind": raw["kind"]}
+    for key, (low, high) in STATION_FIELDS.items():
+        try:
+            value = float(raw[key])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if value == value and low <= value <= high:      # not NaN, and in range
+            out[key] = round(value, 3)
+    if raw.get("ground") in GROUNDS and raw["ground"] != "perfect":
+        out["ground"] = raw["ground"]
+    try:
+        out["at"] = int(raw.get("at") or 0)
+    except (TypeError, ValueError):
+        pass
+    if isinstance(raw.get("from"), str):
+        out["from"] = raw["from"][:20]
+    return out

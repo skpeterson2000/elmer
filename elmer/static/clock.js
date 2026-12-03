@@ -385,7 +385,7 @@ let ckClouds = null, ckCloudImg = null, ckCloudKey = '';
 let ckLightning = null;
 let ckAurora = null, ckAuroraImg = null, ckAuroraKey = '';
 let ckPins = [], ckPinKey = '';   // the parks the panel shows, marked on the map (fit)
-let ckReach = null, ckReachBand = CK.reach_band || '20m', ckReachField = null, ckSpots = null;
+let ckReach = null, ckReachBand = CK.reach_band || '20m', ckReachField = null, ckSpots = null, ckReachAnt = '';
 
 /* The moon's face from the unit (/api/clock/moon.png): NASA's LRO map on a
    sphere turned to tonight's libration and lit from the sun's side, renewed
@@ -759,8 +759,8 @@ function drawDrap() {
    the Band Plan asks for it. 6 m and 2 m have no forecast, so for them it
    is who is on the band now - heard here and spotted - as on the Band Plan.
 
-   It is drawn for the station antenna this browser keeps (the Band Plan's
-   and the Lab's), and says which; with none kept, for the sky alone. */
+   It is drawn for the station's antenna, kept with the account (the one the
+   Band Plan and the Lab set), and says which; with none, for the sky alone. */
 const SPOTS_ONLY = ['6m', '2m'];
 const REACH_WORDS = {
   '6m': '6 m has no forecast: past line of sight it opens by sporadic E, meteor scatter and, near the top of the ' +
@@ -773,27 +773,39 @@ const bandWords = key => String(key || '').replace(/^(\d+(?:\.\d+)?)(c?m)$/, '$1
 // The Band Plan's names for them (its antenna list).
 const ANTENNA_WORDS = {dipole: 'a dipole', invertedv: 'an inverted V', efhw: 'an end-fed half wave', bowtie: 'a bowtie dipole', loop: 'a loop', quarter: 'a quarter-wave vertical', fiveeighth: 'a 5/8-wave vertical', jpole: 'a J-pole', groundplane: 'a ground plane', whip: 'a vehicle whip', whipdipole: 'a hamstick dipole', screwdriver: 'a screwdriver antenna', yagi: 'a Yagi', moxon: 'a Moxon', hexbeam: 'a hexbeam', quad: 'a quad', phased2: 'two phased verticals', foursquare: 'a 4-square', deltaloop: 'a delta loop', collinear: 'a collinear vertical', duck: 'a handheld\'s rubber duck', vbeam: 'a V-beam', rhombic: 'a rhombic', tefv: 'a terminated end-fed vee', termsloper: 'a terminated sloping wire'};
 
+/* The station's antenna, kept with the account: as the page came, then as
+   the minute answer has it, so one changed in the Lab on a phone reaches the
+   clock; this browser's own copy only where the account has none. */
 function ckStationAntenna() {
+  const kept = ckClock && 'station_antenna' in ckClock ? ckClock.station_antenna : CK.station_antenna;
+  if (kept && kept.kind && kept.kind !== 'none') return kept;
   try {
     const a = JSON.parse(localStorage.getItem('elmer.station.antenna') || 'null');
     return a && a.kind && a.kind !== 'none' ? a : null;
   } catch (e) { return null; }
 }
 
-async function loadReach() {
-  const band = ckReachBand;
-  if (!CK.screens.reach) return;
-  const ask = {band: band};
+/* What the reach map is asked for: the band, and the antenna it is drawn for. */
+function ckReachQuestion() {
+  const band = ckReachBand, ask = {band: band};
   const ant = ckStationAntenna();
   if (ant && !SPOTS_ONLY.includes(band)) {
     ask.antenna = ant.kind;
     if (ant.height_ft) ask.height = ant.height_ft;
-    if (ant.heading != null && ant.heading !== '') ask.heading = ant.heading;
+    if (ant.heading_deg != null && ant.heading_deg !== '') ask.heading = ant.heading_deg;
     if (ant.ground) ask.ground = ant.ground;
     if (ant.length_ft) ask.length = ant.length_ft;
     if (ant.ends_ft != null) ask.ends = ant.ends_ft;
-    if (ant.watts) ask.watts = ant.watts;
   }
+  return ask;
+}
+const ckReachAsk = () => JSON.stringify(ckReachQuestion());
+
+async function loadReach() {
+  const band = ckReachBand;
+  if (!CK.screens.reach) return;
+  const ask = ckReachQuestion();
+  const ant = ckStationAntenna();
   let d;
   try {
     const r = await fetch('/api/bandplan/reach?' + new URLSearchParams(ask), {cache: 'no-store'});
@@ -805,6 +817,7 @@ async function loadReach() {
   if (band !== ckReachBand) return;            // another band was picked meanwhile
   d.band_key = band;
   d.antenna_kind = ask.antenna ? ant : null;
+  ckReachAnt = JSON.stringify(ask);
   ckReach = d; ckReachField = null;
   if (d.ok && d.spots_only) {
     try { ckSpots = await (await fetch('/api/spots', {cache: 'no-store'})).json(); } catch (e) { ckSpots = null; }
@@ -1801,6 +1814,8 @@ async function loadClock() {
   if (ckClock.reach_band && ckClock.reach_band !== ckReachBand) {
     ckReachBand = ckClock.reach_band;
     loadReach();
+  } else if (ckReach && ckReachAnt && ckReachAsk() !== ckReachAnt) {
+    loadReach();                                   // the antenna was changed elsewhere
   }
   if (ckOutlook) paintBands(ckOutlook);
   paintWhere(ckClock); paintSky(ckClock.sky); paintEme(ckClock); paintSun(ckClock); paintSpots(ckClock.spots);

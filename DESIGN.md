@@ -3631,9 +3631,19 @@ the absorption screen, so the band's color is the one bright thing. Clear
 where the band is shut, its color where it reaches, more of it and lifted
 toward white where it is best, fading in from nothing so the edge of the
 reach is soft rather than the 5-degree grid's steps. It is drawn for the
-station antenna this browser keeps (`elmer.station.antenna`, which the
-Band Plan and the Lab write), and says which; with none, for the sky
-alone. That antenna is still per browser; the band is not.
+station's antenna, kept with the account like the band (below), and says
+which; with none, for the sky alone.
+
+The station's antenna moved to the account the same day, at Scott's word.
+The Lab, the Band Plan's reach map, the analyzer on Tools and now the
+clock read one record (`elmer.js` `stationAntenna`), and it was kept per
+browser, so the unit's screen drew its reach map for whatever antenna its
+own browser had last been told about. It is kept in the settings as
+`station_antenna`, cleaned by `patterns.station_record` (a known kind, each
+field in its range), handed to every page with the profile, and sent back
+a moment after a page changes it, only when it has changed. A browser
+keeps a copy so another tab hears of a change at once, and the first page
+an account opens with none on the unit hands over the browser's, once.
 
 The focal band is the account's, kept on the unit (`focus_band`, and
 `clock_band` for the last one the clock can draw; `shackclock.set_focus`).

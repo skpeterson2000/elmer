@@ -473,32 +473,72 @@ function recall(key, fallback) {
    opening, the newest word winning: the kind, its height, which way it is
    laid, the ground under it, and a terminated wire's length and ends. Watts
    and mode are not the antenna, and stay with the page that set them.
-   Kept like everything remembered here - per browser (see remember above). */
+
+   Kept with the account, on the unit (Scott, 2026-12-03), and handed to the
+   page with it (window.STATION_ANTENNA): it was kept per browser, so the
+   unit's own screen and a phone each had an antenna of their own, and the
+   station clock drew its reach map for whichever its browser had. A copy
+   stays in this browser, so another tab hears of a change at once and a
+   page that is nobody's still has one. The newest word wins, by when it
+   was set: a page that opens before a change made a moment ago has reached
+   the unit takes this browser's newer one and sends it on, rather than
+   putting the older one back over it. An account with none yet takes this
+   browser's the same way. */
 const STATION_ANTENNA_KEY = 'station.antenna';
 const ANTENNA_KINDS = ['dipole', 'invertedv', 'efhw', 'bowtie', 'loop', 'quarter', 'fiveeighth',
                        'jpole', 'groundplane', 'yagi', 'whip', 'whipdipole', 'screwdriver', 'tefv',
                        'termsloper', 'vbeam', 'rhombic', 'moxon', 'hexbeam', 'quad', 'phased2', 'foursquare', 'deltaloop', 'collinear',
                        'duck'];
+const antennaOk = a => !!(a && ANTENNA_KINDS.includes(a.kind));
+let stationAntennaNow = (() => {
+  const kept = window.STATION_ANTENNA, local = recall(STATION_ANTENNA_KEY, null);
+  if (kept === undefined) return antennaOk(local) ? local : null;     // a page that is nobody's
+  if (antennaOk(local) && (!antennaOk(kept) || (+local.at || 0) > (+kept.at || 0))) {
+    setTimeout(() => postJSON('/api/settings', {station_antenna: local}).catch(() => {}), 0);
+    return local;
+  }
+  if (antennaOk(kept)) { remember(STATION_ANTENNA_KEY, kept); return kept; }
+  return null;
+})();
 
 function stationAntenna() {
-  const got = recall(STATION_ANTENNA_KEY, null);
-  return got && ANTENNA_KINDS.includes(got.kind) ? got : null;
+  return antennaOk(stationAntennaNow) ? stationAntennaNow : null;
 }
 
 /* Merge what this page knows into the record. A new kind drops the details
-   that belonged to the old one - a Yagi does not inherit a vee's length. */
+   that belonged to the old one - a Yagi does not inherit a vee's length.
+   Sent to the unit when it has changed, a moment after the last change, so
+   a height typed a digit at a time is one request, not three. */
+let stationAntennaSend = null;
 function setStationAntenna(fields, from) {
   if (!fields || (fields.kind && !ANTENNA_KINDS.includes(fields.kind))) return;
-  const was = recall(STATION_ANTENNA_KEY, null) || {};
+  const was = stationAntennaNow || {};
   const base = fields.kind && fields.kind !== was.kind ? {kind: fields.kind} : was;
   const next = Object.assign({}, base, fields, {at: Date.now(), from: from || ''});
   Object.keys(next).forEach(k => { if (next[k] === undefined || next[k] === null || next[k] === '') delete next[k]; });
+  const same = (a, b) => JSON.stringify(Object.assign({}, a, {at: 0, from: ''})) ===
+                         JSON.stringify(Object.assign({}, b, {at: 0, from: ''}));
+  const changed = !same(was, next);
+  stationAntennaNow = next;
   remember(STATION_ANTENNA_KEY, next);
+  if (!changed || window.STATION_ANTENNA === undefined) return;
+  clearTimeout(stationAntennaSend);
+  stationAntennaSend = setTimeout(stationAntennaFlush, 400);
 }
+function stationAntennaFlush() {
+  if (!stationAntennaSend) return;
+  clearTimeout(stationAntennaSend); stationAntennaSend = null;
+  // keepalive, so a change made just before leaving the page still arrives
+  fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, keepalive: true,
+                          body: JSON.stringify({station_antenna: stationAntennaNow})}).catch(() => {});
+}
+window.addEventListener('pagehide', stationAntennaFlush);
 
 /* Another page of ELMER open in this browser changed it: tell this one. */
 window.addEventListener('storage', e => {
   if (e.key === 'elmer.' + STATION_ANTENNA_KEY) {
+    const got = recall(STATION_ANTENNA_KEY, null);
+    if (antennaOk(got)) stationAntennaNow = got;
     document.dispatchEvent(new CustomEvent('station-antenna', {detail: stationAntenna()}));
   }
 });

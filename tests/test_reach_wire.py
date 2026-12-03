@@ -127,7 +127,15 @@ def the_pages(handbook, given):
               (kept or {}).get("kind"), "tefv")
         check("  with its length", (kept or {}).get("length_ft"), 50)
 
-        # The band plan, with that record in the browser.
+        # The band plan, with that record in the browser. The Lab's choice
+        # also went to the account (the station's antenna is kept there),
+        # and the band plan would open with its 50 ft in the box; what is
+        # held here is the Lab's own wire record, so the account's is
+        # cleared first.
+        req = urllib.request.Request(f"http://127.0.0.1:{port}/api/settings",
+                                     json.dumps({"station_antenna": None}).encode(),
+                                     {"Content-Type": "application/json", "Cookie": "elmer_user=1"})
+        urllib.request.urlopen(req, timeout=10).close()
         bp_js = """new Promise(async r => {
           const until = (f, ms) => new Promise(res => { const t0 = Date.now(); const go = () => (f() || Date.now() - t0 > ms) ? res(f()) : setTimeout(go, 100); go(); });
           await until(() => typeof bpReachAntenna === 'function', 8000);
