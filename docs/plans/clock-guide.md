@@ -83,7 +83,10 @@ page, and the gear says where they went.
    parks panel's switch, once 5 gives it one.
 5. **The Station clock page**: the topics, the pictures, the switches
    moved there from the gear, the links home, and a tap on a panel by the
-   button opening its topic.
+   button opening its topic. Built: `/clock/guide`, with **About** on the
+   bar for the screen showing. The weather topic got a switch for the radar
+   screen as well, so that the old single switch's work - every screen in
+   turn - is still all switchable.
 
 Until 5, a new switch lives in the gear's station settings with the
 clock's others, and moves with them.

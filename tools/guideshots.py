@@ -166,17 +166,6 @@ FIGURES = [
     {"name": "clock-counts", "chapter": "clock", "url": "/clock", "where": "#ck-bands", "settle": 6.0,
      "seed": "clock-counts", "setup": CLOCK_READY,
      "why": "Spots per band: what WSJT-X heard here in each band's color, and the parks in theirs."},
-    # The settings are a dialog that scrolls inside itself, and a shot cropped
-    # to part of one lands somewhere else; so the clock's part is copied out
-    # onto the page, in the dialog's own styling, and photographed there.
-    {"name": "clock-settings", "chapter": "clock", "url": "/", "where": "#gs-clock", "settle": 2.0,
-     "seed": "clock",
-     "setup": "const gsSrc = document.getElementById('setup-clock').cloneNode(true); gsSrc.removeAttribute('id');"
-              " const gsBox = document.createElement('div'); gsBox.id = 'gs-clock'; gsBox.className = 'setup';"
-              " gsBox.style.cssText = 'display:block;position:relative;max-width:760px;margin:1rem;padding:1rem;"
-              "border:1px solid var(--line);border-radius:8px;background:var(--panel, #11161d)';"
-              " gsBox.appendChild(gsSrc); document.body.prepend(gsBox); scrollTo(0, 0)",
-     "why": "Its settings, in the station settings: when it comes up, local time, night vision, EME."},
     {"name": "clock-eme", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0,
      "seed": "clock-eme", "setup": CLOCK_READY,
      "why": "Local time large, and the moon for EME: its footprint, its panel and a sked partner."},
@@ -224,6 +213,47 @@ FIGURES = [
     {"name": "clock-stale", "chapter": "clock", "url": "/clock", "region": ["#ck-head", "#ck-map"], "settle": 6.0,
      "seed": "clock-stale", "setup": CLOCK_READY,
      "why": "The strip that says the readings have stopped, and since when."},
+    # The parts of the clock, one at a time, for the pictures on the Station
+    # clock page (/clock/guide): each panel cropped out of the clock as it
+    # comes, the map with nothing else on it, and NOAA's aurora on the map.
+    {"name": "clock-head", "chapter": "clock", "url": "/clock", "where": "#ck-head", "settle": 6.0,
+     "seed": "clock", "setup": CLOCK_READY,
+     "why": "The clocks: UTC large, local beside it, and the station over its QTH."},
+    {"name": "clock-map", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
+     "seed": "clock", "setup": CLOCK_READY + "; ckHeld = true; ckShow('map'); await new Promise(r => setTimeout(r, 800))",
+     "why": "The map: day and night, the gray line, the QTH, the sun and moon, the aurora line and the parks."},
+    {"name": "clock-skypanel", "chapter": "clock", "url": "/clock", "where": "#ck-sky", "settle": 6.0,
+     "seed": "clock", "setup": CLOCK_READY,
+     "why": "The sky panel: the solar flux, sunspots, K and A, X-ray and solar wind."},
+    {"name": "clock-sun", "chapter": "clock", "url": "/clock", "where": "#ck-sun", "settle": 6.0,
+     "seed": "clock", "setup": CLOCK_READY,
+     "why": "The sun and the moon panel: rise and set, the gray line windows, the moon."},
+    {"name": "clock-parks", "chapter": "clock", "url": "/clock", "where": "#ck-spots", "settle": 6.0,
+     "seed": "clock", "setup": CLOCK_READY,
+     "why": "On the air at parks: the activators rated from here."},
+    {"name": "clock-beacons", "chapter": "clock", "url": "/clock", "where": "#ck-beacons", "settle": 6.0,
+     "seed": "clock", "setup": CLOCK_READY,
+     "why": "The NCDXF beacons by the schedule."},
+    {"name": "clock-log", "chapter": "clock", "url": "/clock", "where": "#ck-log", "settle": 6.0,
+     "seed": "clock", "setup": CLOCK_READY,
+     "why": "The log panel: this UTC day's contacts and the last one."},
+    {"name": "clock-emepanel", "chapter": "clock", "url": "/clock", "where": "#ck-eme", "settle": 6.0,
+     "seed": "clock-eme", "setup": CLOCK_READY,
+     "why": "The moon for EME: where to point, the path, and a sked partner's window."},
+    {"name": "clock-aurora", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
+     "seed": "clock-clouds", "setup": CLOCK_READY + ";"
+     " for (let i = 0; i < 60 && !(ckAurora && (!ckAurora.ok || ckAuroraImg)); i++)"
+     " await new Promise(r => setTimeout(r, 250));"
+     " ckHeld = true; ckShow('map'); await new Promise(r => setTimeout(r, 800))",
+     "why": "NOAA's aurora forecast as a green glow on the clock's map."},
+    # The Station clock page itself, its head and first topics, taken last
+    # of the clock's so the pictures on it are this run's.
+    {"name": "clock-guide", "chapter": "clock", "url": "/clock/guide", "settle": 2.0, "seed": "clock",
+     "region": [".cg-head", ".cg-contents", "#topic-clocks", "#topic-map"],
+     "setup": "for (let i = 0; i < 40 && [...document.querySelectorAll('#topic-clocks img, #topic-map img')]"
+              ".some(im => !im.complete); i++)"
+              " await new Promise(r => setTimeout(r, 250))",
+     "why": "The Station clock page: each part of the clock with its picture, what it is for, and its switch."},
     # -- Places by name, from a unit whose connection is off (seed_offline):
     # a town spelled wrong, read and said so; a park in a state not held.
     {"name": "out-readas", "chapter": "out", "url": "/out", "settle": 2.0, "seed": "offline",
@@ -418,13 +448,23 @@ drap._fetch = _example
 # and the aurora, NOAA's real OVATION forecast of the same night, under its
 # own times - so a figure taken more than half an hour past 07:09Z on
 # 2026-12-02 shows the rule of thumb instead, as a unit would.
+# The cloud mosaic and NOAA's aurora forecast kept in the tests, both real,
+# with their times moved to now - the mosaic two and a half hours behind, as
+# NOAA makes it, and the forecast an hour ahead of its observation - so the
+# figure shows what the screen shows on any day, not a day-old picture and a
+# forecast gone by (which put the aurora back to the K index's line).
 CLOUDS = """
 import gzip, json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from elmer import clouds, drap, ovation
-ovation._fetch = lambda: gzip.decompress((Path(ROOT_DIR) / "tests" / "data" / "ovation_latest.json.gz").read_bytes()).decode()
 _d = Path(ROOT_DIR) / "tests" / "data"
-_made = json.loads((_d / "clouds_mosaic.json").read_text(encoding="utf-8"))["time"]
+_now = datetime.now(timezone.utc).replace(second=0, microsecond=0)
+_stamp = lambda t: t.strftime("%Y-%m-%dT%H:%M:%SZ")
+_ov = json.loads(gzip.decompress((_d / "ovation_latest.json.gz").read_bytes()).decode())
+_ov["Observation Time"], _ov["Forecast Time"] = _stamp(_now - timedelta(minutes=10)), _stamp(_now + timedelta(minutes=50))
+ovation._fetch = lambda: json.dumps(_ov)
+_made = _stamp(_now.replace(minute=0) - timedelta(hours=2))
 clouds._get = lambda url, gzip_ok=False: (('<Dimension name="time" default="%s">' % _made).encode()
                                           if "GetCapabilities" in url else (_d / "clouds_mosaic.jpg").read_bytes())
 drap._fetch = lambda: (_d / "drap_quiet.txt").read_text(encoding="utf-8")

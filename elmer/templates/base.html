@@ -288,83 +288,10 @@
       bar to open it any time. Only on the screen the unit runs on; a phone or
       a laptop browsing in opens it from the clocks.</p>
 
-    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
-      <input type="checkbox" id="setup-local-first" {% if profile.settings.clock_local_first %}checked{% endif %}>
-      Local time large on the station clock
-    </label>
-    <p class="tiny muted">Local time big, with its seconds, and UTC smaller beside
-      it. Off, UTC is the big one, as a log is kept.</p>
-
-    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
-      <input type="checkbox" id="setup-clock-night" {% if profile.settings.clock_night %}checked{% endif %}>
-      Protect night vision on the station clock
-    </label>
-    <p class="tiny muted">The whole station clock in shades of red, the type and
-      the map alike, with no white, green or blue in it, so it does not spoil the
-      eyes&rsquo; dark adaptation in a shack at night. Brighter is better: the
-      bands from Excellent down to Closed go from bright red to dark.</p>
-
-    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
-      <input type="checkbox" id="setup-clock-band-spots" {% if profile.settings.clock_band_spots %}checked{% endif %}>
-      Spots per band on the station clock
-    </label>
-    <p class="tiny muted">Beside each band, in small boxes: how many stations WSJT-X or
-      JTDX on this unit has decoded there in the last fifteen minutes, in the
-      band&rsquo;s own color, and how many POTA activators are on it, in green.
-      Nothing is fetched for it: WSJT-X is heard on the unit, and the parks are
-      the sample the unit takes anyway.</p>
-
-    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
-      <input type="checkbox" id="setup-clock-cycle" {% if profile.settings.get('clock_cycle', True) %}checked{% endif %}>
-      The moon and the night sky in the map&rsquo;s place, in turn
-    </label>
-    <p class="tiny muted">The map gives way for a while to the moon as it looks
-      from here, then to the sky over the QTH: the navigational stars and
-      planets, where each is, and the three best placed for a fix. Then the map
-      comes back. Worked out on the unit; nothing is fetched.</p>
-
-    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
-      <input type="checkbox" id="setup-clock-fetch" {% if profile.settings.clock_fetch %}checked{% endif %}>
-      Pictures from outside on the station clock
-    </label>
-    <p class="tiny muted">Screens that need something from the internet, each taking
-      the map&rsquo;s place in turn like the moon and the sky. Asked for only while the
-      clock is showing, with nothing about you in the request:</p>
-    <ul class="tiny muted" style="margin:.1rem 0 .6rem 1.2rem;padding:0">
-      {% for f in clock_fetched %}<li>{{ f.what }}: {{ f.who }}, {{ f.every }} at most</li>{% endfor %}
-    </ul>
-
-    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
-      <input type="checkbox" id="setup-clock-drap" {% if profile.settings.clock_drap %}checked{% endif %}>
-      HF absorption on the station clock
-    </label>
-    <p class="tiny muted">NOAA&rsquo;s map of where the D layer is swallowing HF after a
-      flare or a proton event, on a plain map of its own in turn: no night and no
-      gray line, only the day-night edge as a thin line, so the absorption is the
-      one thing shaded. A good picture for learning what a flare does; needs the
-      pictures from outside above.</p>
-
-    <label class="setup-label" for="setup-clock-nwr">The weather warnings follow this NOAA Weather Radio transmitter</label>
-    <select id="setup-clock-nwr" data-mine="{{ profile.settings.get('clock_nwr', '') }}">
-      <option value="">The nearest in service</option>
-    </select>
-    <p class="tiny muted">The warnings on the clock are the ones a weather radio on
-      this transmitter would sound: those for the counties it covers, from NOAA&rsquo;s
-      own list, which the program carries. Choose the one your radio is tuned to.
-      Out of its reach, the nearest in service is used, so a unit that travels
-      follows where it is.</p>
-
-    <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">
-      <input type="checkbox" id="setup-clock-eme" {% if profile.settings.clock_eme %}checked{% endif %}>
-      The moon for EME on the station clock
-    </label>
-    <label class="setup-label" for="setup-eme-partner">Sked partner&rsquo;s grid square</label>
-    <input id="setup-eme-partner" maxlength="8" spellcheck="false" autocomplete="off" placeholder="FN31pr"
-           value="{{ profile.settings.get('clock_eme_partner', '') }}">
-    <p class="tiny muted">Where on Earth the moon is up, drawn on the map, and a
-      panel of its own: where to point from here, how good a path it is and
-      why, and when it rises and sets. With a partner&rsquo;s grid, when the
-      moon is up at both ends in the next day. Leave the grid blank for none.</p>
+    <p class="tiny muted">Everything else about the clock &mdash; what is on it, what
+      each part is for, and its switches &mdash; is on the
+      <a href="/clock/guide">Station clock page</a>, a part at a time with a picture
+      of each.</p>
     </div>
 
     <label class="setup-label" style="display:flex;align-items:center;gap:.4rem">

@@ -1170,20 +1170,39 @@ def clock_page():
     # The amateur bands this class may transmit on, so the clock can dim the
     # rest. With no class on the record nothing is dimmed: the clock is not
     # the place to tell anybody what is not theirs.
+    on = shackclock.switches(settings)
     return render_template("clock.html", clock24=bool(settings.get("clock24")),
-                           local_first=bool(settings.get("clock_local_first")),
-                           night=bool(settings.get("clock_night")),
-                           eme=bool(settings.get("clock_eme")),
-                           cycle=settings.get("clock_cycle", True) is not False,
-                           fetch=bool(settings.get("clock_fetch")),
-                           drap=bool(settings.get("clock_drap")),
-                           band_spots=bool(settings.get("clock_band_spots")),
+                           local_first=on["clock_local_first"], night=on["clock_night"],
+                           eme=on["clock_eme"], fetch=on["clock_fetch"], drap=on["clock_drap"],
+                           band_spots=on["clock_band_spots"],
+                           screens={k[6:]: on["clock_" + k[6:]] for k in shackclock.TURN_SCREENS},
+                           panels={k[6:]: on["clock_" + k[6:]] for k in shackclock.PANELS},
                            license_class=held, permitted=shackclock.permitted(held),
                            callsign=(profile.get("callsign") or "").strip().upper(),
                            d_layer_dip=round(propagation.D_LAYER_DIP, 3),
                            unit=units.short(settings.get("units")),
                            unit_name=settings.get("units") or units.DEFAULT,
                            beacons=shackclock.BEACONS, beacon_khz=shackclock.BEACON_KHZ)
+
+
+@app.route("/clock/guide")
+def clock_guide_page():
+    """The Station clock page: everything on the clock, a topic at a time,
+    each with a picture of it, what it shows and why a station cares, its
+    switches, and the page in ELMER that goes deeper.
+
+    Scott, 2026-12-02: the settings had grown into a list under the gear that
+    meant little to somebody new to the hobby. Each part of the clock has a
+    natural home, and a place that explains the screen part by part is where
+    its switches belong. The gear keeps only when the clock comes up."""
+    connection = conn()
+    settings = db.get_profile(connection)["settings"]
+    return render_template("clock_guide.html", on=shackclock.switches(settings),
+                           rest=settings.get("rest_minutes", shackclock.REST_MINUTES),
+                           rest_choices=shackclock.REST_CHOICES,
+                           nwr_mine=settings.get("clock_nwr", ""),
+                           partner=settings.get("clock_eme_partner", ""),
+                           **profile_block(connection))
 
 
 @app.route("/api/clock")
@@ -1414,12 +1433,12 @@ def api_clock_aurora_png():
 def api_clock_clouds():
     """Cloud cover over the whole world, NOAA's global infrared mosaic from
     nowCOAST, for the station clock - only when the operator has switched
-    on the clock's pictures from outside. The whole world is asked for, at
-    most every twenty minutes and the picture only when there is a newer
-    one (clouds.current); the layer the clock lays on its map is
-    /api/clock/clouds.png."""
-    profile = db.get_profile(conn())
-    if not profile["settings"].get("clock_fetch"):
+    on the clock's pictures from outside, and not the cloud screen off. The
+    whole world is asked for, at most every twenty minutes and the picture
+    only when there is a newer one (clouds.current); the layer the clock
+    lays on its map is /api/clock/clouds.png."""
+    settings = db.get_profile(conn())["settings"]
+    if not settings.get("clock_fetch") or not shackclock.switches(settings)["clock_clouds"]:
         return jsonify({"on": False})
     out = clouds.current()
     out["on"] = True
@@ -10547,6 +10566,18 @@ def api_settings():
         # The station clock in shades of red only, to keep the eyes' dark
         # adaptation in a shack at night.
         settings["clock_night"] = bool(body["clock_night"])
+    if "clock_cycle" in body:
+        # The old single switch for the screens in turn, still taken: it
+        # sets every one of them (shackclock.switches), and a screen's own
+        # switch in the same save has the last word.
+        settings["clock_cycle"] = bool(body["clock_cycle"])
+        for key in shackclock.TURN_SCREENS:
+            settings[key] = bool(body["clock_cycle"])
+    for key in shackclock.TURN_SCREENS + shackclock.PANELS:
+        # The screens that take the map's place in turn, and the panels that
+        # may be left off, one switch each (shackclock.SWITCHES).
+        if key in body:
+            settings[key] = bool(body[key])
     if "clock_fetch" in body:
         # The station clock's pictures from outside (shackclock.FETCHED):
         # off unless switched on, with what each asks listed on the switch.
@@ -10568,10 +10599,6 @@ def api_settings():
         if call and not nwr.known(call):
             abort(400, "that is not a NOAA Weather Radio transmitter")
         settings["clock_nwr"] = call
-    if "clock_cycle" in body:
-        # The map's place on the station clock shared with the moon and the
-        # night sky in turn. On unless switched off.
-        settings["clock_cycle"] = bool(body["clock_cycle"])
     if "clock_eme" in body:
         # The moon for moonbounce on the station clock: its footprint on the
         # map and a panel of its own. Off unless asked; few operators bounce.

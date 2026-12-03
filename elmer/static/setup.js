@@ -76,30 +76,7 @@
     }
     if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.show();
     nameBox.focus();
-    fillTransmitters();
   });
-
-  /* The NOAA Weather Radio transmitters nearest the QTH, for the station
-     clock's warnings to follow (nwr.py). Filled when the panel opens; until
-     it is, nothing is sent for it, so a quick save cannot clear the choice. */
-  async function fillTransmitters() {
-    const box = document.getElementById('setup-clock-nwr');
-    if (!box || box.dataset.filled) return;
-    let got;
-    try { got = await api('/api/clock/transmitters'); } catch (err) { return; }
-    const mine = box.dataset.mine || '';
-    const name = t => t.call + ' ' + t.site + ', ' + t.freq + ' MHz, ' + Math.round(t.mi) + ' mi' +
-      (t.status === 'OUT OF SERVICE' ? ', out of service' : '');
-    const first = box.options[0];
-    const auto = got.chosen && !got.chosen.chosen ? got.chosen : (got.near || []).find(t => t.status !== 'OUT OF SERVICE');
-    if (auto) first.textContent = 'The nearest in service: ' + name(auto);
-    (got.near || []).forEach(t => box.add(new Option(name(t), t.call)));
-    if (mine && !(got.near || []).some(t => t.call === mine)) {
-      box.add(new Option(mine + ' (out of reach from here; the nearest is used)', mine));
-    }
-    box.value = mine;
-    box.dataset.filled = '1';
-  }
 
   document.getElementById('setup-here').addEventListener('click', async e => {
     const btn = e.currentTarget;
@@ -180,24 +157,6 @@
       if (commercialBox) body.commercial = commercialBox.checked;
       const clockBox = document.getElementById('setup-clock24');
       if (clockBox) body.clock24 = clockBox.checked;
-      const firstBox = document.getElementById('setup-local-first');
-      if (firstBox) body.clock_local_first = firstBox.checked;
-      const nightBox = document.getElementById('setup-clock-night');
-      if (nightBox) body.clock_night = nightBox.checked;
-      const fetchBox = document.getElementById('setup-clock-fetch');
-      if (fetchBox) body.clock_fetch = fetchBox.checked;
-      const drapBox = document.getElementById('setup-clock-drap');
-      if (drapBox) body.clock_drap = drapBox.checked;
-      const bandSpotsBox = document.getElementById('setup-clock-band-spots');
-      if (bandSpotsBox) body.clock_band_spots = bandSpotsBox.checked;
-      const cycleBox = document.getElementById('setup-clock-cycle');
-      if (cycleBox) body.clock_cycle = cycleBox.checked;
-      const emeBox = document.getElementById('setup-clock-eme');
-      if (emeBox) body.clock_eme = emeBox.checked;
-      const partnerBox = document.getElementById('setup-eme-partner');
-      if (partnerBox) body.clock_eme_partner = partnerBox.value.trim();
-      const nwrBox = document.getElementById('setup-clock-nwr');
-      if (nwrBox && nwrBox.dataset.filled) body.clock_nwr = nwrBox.value;
       const restBox = document.getElementById('setup-rest');
       if (restBox) body.rest_minutes = +restBox.value;
       const announceBox = document.getElementById('setup-announce');

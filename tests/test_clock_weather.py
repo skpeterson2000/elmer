@@ -577,7 +577,7 @@ def routes():
           ({"on": False}, {"on": False}, {"on": False}, {"on": False}, {"on": False}, 404, 404, 404))
     check("  and nothing was asked of anybody", asked, [])
     from markupsafe import escape
-    page = client.get("/").get_data(as_text=True)
+    page = client.get("/clock/guide").get_data(as_text=True)
     check("the switch lists each source before it is on",
           [f["key"] for f in shackclock.FETCHED if str(escape(f["what"] + ": " + f["who"])) in page],
           ["drap", "ovation", "radar", "lightning", "clouds", "warnings", "nwr"])

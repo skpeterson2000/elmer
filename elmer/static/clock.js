@@ -91,7 +91,7 @@ function tick() {
     now.toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric'}) +
     ' · UTC day ends ' + localTime(next);
   const beacons = document.querySelector('#ck-beacons .body');
-  if (beacons) {
+  if (beacons && CK.panels.beacons) {
     beacons.innerHTML = ckBeaconsAt(now).map(b =>
       '<div class="ck-row"><span class="mono">' + (b.khz / 1000).toFixed(3) + '</span> <b>' + b.call +
       '</b> <span class="k">' + esc(b.where) + '</span><span class="v">' + b.left + '&nbsp;s</span></div>').join('') +
@@ -401,18 +401,18 @@ function ckScreens() {
   const list = ['map'];
   // HF absorption, when something is being absorbed: a quiet sun is a line
   // in the sky panel instead (drap.QUIET_MHZ).
-  if (CK.cycle && ckDrap && ckDrap.ok && !ckDrap.quiet) list.push('drap');
+  if (ckDrap && ckDrap.ok && !ckDrap.quiet) list.push('drap');
   // Radar round the QTH, when there is rain or snow on it: a clear sky is a
   // line in the sky panel instead (loadRadar, paintSky).
-  if (CK.cycle && ckRadar && ckRadar.ok && (ckRadar.wet || ckStrikes().length) && ckRadarImg) list.push('radar');
+  if (CK.screens.radar && ckRadar && ckRadar.ok && (ckRadar.wet || ckStrikes().length) && ckRadarImg) list.push('radar');
   // The world's cloud, whenever there is a picture: there is always cloud.
-  if (CK.cycle && ckClouds && ckClouds.ok && ckCloudImg) list.push('clouds');
-  if (CK.cycle && ckClock && ckClock.located) {
+  if (CK.screens.clouds && ckClouds && ckClouds.ok && ckCloudImg) list.push('clouds');
+  if (ckClock && ckClock.located) {
     // The moon only when there is one to look at or work: up, rising
     // within the hour, or a sked window open or opening (moon_screen).
-    if (ckClock.moon_view && ckClock.moon_view.show) list.push('moon');
+    if (CK.screens.moon && ckClock.moon_view && ckClock.moon_view.show) list.push('moon');
     // The stars only once the sun is down, at the QTH.
-    if (ckClock.sun && ckClock.sun.altitude < 0) list.push('sky');
+    if (CK.screens.sky && ckClock.sun && ckClock.sun.altitude < 0) list.push('sky');
   }
   return list;
 }
@@ -502,12 +502,19 @@ function turnScreens() {
 
 /* Opened by the Station clock button: the screens there are now, by name,
    with the one showing lit; arrows and a swipe on the map step between them;
-   Hold keeps the one showing and Resume starts the turn again from it; and
+   Hold keeps the one showing and Resume starts the turn again from it;
+   About opens what the screen showing is, on the Station clock page; and
    Return goes back. A screen chosen by hand is held - it was chosen to be
    looked at. The bar fades after ten seconds without a touch, so the map is
    the map again, and comes back at the next. The screens are the turn's own
    (ckScreens): no sky by day, no moon when there is none to see. */
 const SCREEN_NAMES = {map: 'Map', drap: 'Absorption', radar: 'Radar', clouds: 'Clouds', moon: 'Moon', sky: 'Sky'};
+// Each screen's and each panel's topic on the Station clock page, which
+// explains it and holds its switches (clock_guide.html).
+const SCREEN_TOPIC = {map: 'map', drap: 'absorption', radar: 'weather', clouds: 'clouds', moon: 'sun', sky: 'stars'};
+const PANEL_TOPIC = {'ck-head': 'clocks', 'ck-bands': 'bands', 'ck-sky': 'sky', 'ck-eme': 'eme', 'ck-sun': 'sun',
+                     'ck-spots': 'parks', 'ck-beacons': 'beacons', 'ck-log': 'log'};
+function ckAbout(topic) { location.href = '/clock/guide#topic-' + topic; }
 const BAR_FADE_S = 10;
 
 function ckBar() {
@@ -552,7 +559,15 @@ function ckBarWire() {
     if (b.dataset.screen) { ckHeld = true; ckShow(b.dataset.screen); }
     else if (b.dataset.go) ckStep(Number(b.dataset.go));
     else if (b.id === 'ck-hold') ckHold();
+    else if (b.id === 'ck-about') ckAbout(SCREEN_TOPIC[ckScreen] || 'map');
     else if (b.id === 'ck-return') leave();
+  });
+  // A tap on a panel, or on the clocks, opens its topic on the Station
+  // clock page; that page's Back comes here again.
+  document.getElementById('ck').classList.add('asks');
+  document.getElementById('ck').addEventListener('click', e => {
+    const part = e.target.closest('.ck-p, #ck-head');
+    if (part && PANEL_TOPIC[part.id] && !e.target.closest('a, button')) ckAbout(PANEL_TOPIC[part.id]);
   });
   let fade = null;
   const wake = () => {
@@ -589,6 +604,7 @@ function ckBarWire() {
 }
 window.ckStep = ckStep;
 window.ckHold = ckHold;
+window.ckAbout = ckAbout;
 
 /* Lines of words beside a picture on the canvas: a title, then the rest.
    Dry, it only measures: the height the lines would take. */
@@ -738,13 +754,15 @@ async function loadRadar() {
     console.warn('station clock: /api/clock/radar did not answer: ' + e);
     return;
   }
-  const key = ckRadar.ok ? ckRadar.time + '|' + ckRadar.west + '|' + ckRadar.north : '';
+  // With the radar screen off, the reading is still wanted - the sky panel
+  // says where the nearest rain is - but not the picture or its maps.
+  const key = ckRadar.ok && CK.screens.radar ? ckRadar.time + '|' + ckRadar.west + '|' + ckRadar.north : '';
   if (key && key !== ckRadarKey) {
     const img = new Image();
     img.onload = () => { ckRadarImg = img; ckRadarKey = key; if (ckScreen === 'radar') drawScreen(); };
     img.src = '/api/clock/radar.png?at=' + encodeURIComponent(key);
   }
-  if (ckRadar.wet) ckRegional();
+  if (ckRadar.wet && CK.screens.radar) ckRegional();
   if (ckClock) { paintSky(ckClock.sky); fit(); }
   if (ckScreen === 'radar') drawScreen();
 }
@@ -938,7 +956,7 @@ function wordsClear(ctx, w, h, words, img, qx, qy) {
    over the night, on ground taken down. Asked for every twenty minutes; the
    picture is hourly. */
 async function loadClouds() {
-  if (!CK.fetch) return;
+  if (!CK.fetch || !CK.screens.clouds) return;
   try {
     const r = await fetch('/api/clock/clouds');
     if (!r.ok) throw new Error(r.status);
@@ -1321,6 +1339,8 @@ function paintEme(d) {
 }
 
 function paintSpots(sp) {
+  // Switched off, no panel, and so no parks on the map (fit) or in the bands.
+  if (!CK.panels.parks) { show('ck-spots', false); return; }
   const rows = (sp && sp.rows) || [];
   if (!rows.length) {
     body('ck-spots').innerHTML = '<span class="muted">' +
@@ -1347,7 +1367,7 @@ function paintSpots(sp) {
 }
 
 function paintLog(lg) {
-  if (!lg || !lg.last) { show('ck-log', false); return; }
+  if (!CK.panels.log || !lg || !lg.last) { show('ck-log', false); return; }
   const when = lg.last.utc ? lg.last.utc.slice(11, 16) + 'Z' : '';
   body('ck-log').innerHTML =
     '<div class="ck-row"><span class="k">This UTC day</span><span class="v">' + lg.today +
@@ -1414,14 +1434,14 @@ function bandCounts(name) {
   return '<span class="ck-counts">' +
     (heard ? '<b class="ck-n heard"' + (css ? ' style="--band:var(--' + css + ')"' : '') + '>' + heard + '</b>'
            : '<b class="ck-n none"></b>') +
-    (pota ? '<b class="ck-n pota">' + pota + '</b>' : '<b class="ck-n none"></b>') + '</span>';
+    (!CK.panels.parks ? '' : pota ? '<b class="ck-n pota">' + pota + '</b>' : '<b class="ck-n none"></b>') + '</span>';
 }
 
 /* What the boxes are, under the bands. */
 function countsKey(c) {
   return (c.hearing ? 'Boxes: stations WSJT-X decoded here in the last ' + c.minutes + ' minutes, in the band\'s color'
                     : 'Boxes: WSJT-X has not been heard from in ' + c.minutes + ' minutes') +
-    '; <b class="ck-n pota" style="display:inline-block">n</b> POTA activators.';
+    (CK.panels.parks ? '; <b class="ck-n pota" style="display:inline-block">n</b> POTA activators.' : '.');
 }
 
 function paintBands(o) {

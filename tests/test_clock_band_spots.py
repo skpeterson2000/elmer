@@ -100,8 +100,9 @@ def the_api():
     client.set_cookie("elmer_user", "1")
     client.post("/api/settings", json={"location": {"lat": 46.6, "lon": -94.3, "short": "Example", "grid": "EN26"}})
     check("off as it comes: no counts", "per_band" in client.get("/api/clock").get_json(), False)
-    check("  and the switch is in the station settings, off",
-          'id="setup-clock-band-spots" >' in client.get("/").get_data(as_text=True), True)
+    check("  and the switch is on the Station clock page, off",
+          '<input type="checkbox" id="cg-clock_band_spots" data-setting="clock_band_spots">'
+          in client.get("/clock/guide").get_data(as_text=True), True)
     client.post("/api/settings", json={"clock_band_spots": True})
     d = client.get("/api/clock").get_json()["per_band"]
     check("on: the parks counted, and no WSJT-X heard from here", (d["pota"]["20m"], d["hearing"]), (5, False))

@@ -95,6 +95,17 @@ html.night #ck-canvas, html.night #ck-fade { filter: brightness(.45); }
 #ck-ctl #ck-hold { color: var(--text); border-color: var(--line); }
 #ck-ctl #ck-hold[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
 #ck-ctl #ck-return { color: var(--text); border-color: var(--line); margin-left: .3rem; }
+#ck-ctl #ck-about { color: var(--text); border-color: var(--line); }
+/* A seven-inch screen: every screen named, with Hold, About and Return, ran
+   past the foot of a 500-pixel map; tighter buttons keep it inside. */
+@media (max-width: 900px) {
+  #ck-ctl { gap: .2rem; }
+  #ck-ctl .ck-names { gap: .1rem; }
+  #ck-ctl button { font-size: .82rem; padding: 0 .4rem; min-width: 2.2rem; }
+  #ck-ctl .ck-step { padding: 0 .3rem; }
+}
+/* Opened by the button, a panel is a way in to the Station clock page. */
+.ck.asks .ck-p, .ck.asks #ck-head { cursor: pointer; }
 #ck-map canvas { display: block; border-radius: 1vmin; }
 #ck-fade { position: absolute; pointer-events: none; }
 #ck-side { min-height: 0; overflow: hidden; display: flex; flex-direction: column;
@@ -149,7 +160,7 @@ html.night #ck-canvas, html.night #ck-fade { filter: brightness(.45); }
    asking, and the station's class so the bands it may not use are dimmed. #}
 <script type="application/json" id="ck-data">{{ {"clock24": clock24, "local_first": local_first, "license_class": license_class, "callsign": callsign,
   "unit": unit, "beacons": beacons, "beacon_khz": beacon_khz, "permitted": permitted,
-  "d_layer_dip": d_layer_dip, "eme": eme, "cycle": cycle, "fetch": fetch, "drap": drap, "band_spots": band_spots,
+  "d_layer_dip": d_layer_dip, "eme": eme, "screens": screens, "panels": panels, "fetch": fetch, "drap": drap, "band_spots": band_spots,
   "palette": band_palette}|tojson }}</script>
 <div class="ck" id="ck">
   <div id="ck-left">
@@ -167,6 +178,7 @@ html.night #ck-canvas, html.night #ck-fade { filter: brightness(.45); }
         <span class="ck-names"></span>
         <button type="button" class="ck-step" data-go="1" aria-label="The next screen">&rsaquo;</button>
         <button type="button" id="ck-hold" aria-pressed="false">Hold</button>
+        <button type="button" id="ck-about" title="What this screen shows, and its switches">About</button>
         <button type="button" id="ck-return">Return</button>
       </div></div>
     <div id="ck-under">

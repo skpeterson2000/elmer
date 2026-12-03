@@ -261,7 +261,9 @@ Weather Radio would sound in the sky panel, and to the whole world's cloud
 from NOAA's satellites; it comes up over an idle kiosk after ten quiet minutes, never
 over an exam, a net or CW, and the clocks in the top bar open it on any
 page; opened by the Station clock button it is a page to look at, with a bar
-on the map to step between its screens, hold one, and return.
+on the map to step between its screens, hold one, and return, and a tap on
+any part of it opens the Station clock page, which explains the clock a
+part at a time, with a picture of each and its switches beside it.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.
 
 **What does not work yet.**

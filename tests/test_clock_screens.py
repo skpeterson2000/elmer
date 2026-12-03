@@ -251,10 +251,17 @@ def routes():
     check("with a QTH, the sky answers", (s.get("located"), len(s.get("fix", []))),
           (True, 3 if s.get("sun_alt", 0) < nightsky.CIVIL else 0))
     page = client.get("/clock").get_data(as_text=True)
-    check("the cycle is on as it comes", '"cycle": true' in page, True)
+    on = '"screens": {"clouds": true, "moon": true, "radar": true, "sky": true}'
+    check("the screens in turn are on as they come", on in page, True)
     client.post("/api/settings", json={"clock_cycle": False})
-    check("  and the setting turns it off", '"cycle": false' in client.get("/clock").get_data(as_text=True), True)
-    client.post("/api/settings", json={"clock_cycle": True})
+    check("  and the old single switch still turns every one off",
+          '"screens": {"clouds": false, "moon": false, "radar": false, "sky": false}'
+          in client.get("/clock").get_data(as_text=True), True)
+    client.post("/api/settings", json={"clock_cycle": True, "clock_sky": False})
+    check("  each has a switch of its own now",
+          '"screens": {"clouds": true, "moon": true, "radar": true, "sky": false}'
+          in client.get("/clock").get_data(as_text=True), True)
+    client.post("/api/settings", json={"clock_sky": True})
 
 
 SERVE = (

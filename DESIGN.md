@@ -3224,7 +3224,7 @@ a narrow panel a sked's window ran over its label.
 **UTC is the large clock unless the operator says otherwise.** A log is
 kept in UTC, and an activation's day is UTC's. But once a station clock is
 the screen a licensed operator leaves up all day, it is also the clock on
-the wall, and a household lives by local time. So the station settings have
+the wall, and a household lives by local time. So the Station clock page has
 a switch (`clock_local_first`) that trades the two: local large and first,
 with its seconds, UTC smaller beside it to the minute and still in amber, so
 it still reads as the log's time. AM and PM are set small, so a large
@@ -3294,8 +3294,8 @@ grid, and anything that is not one is refused rather than guessed at. The
 panel is ranked third, under the sky: an operator who switched it on wants
 it before the sun and the parks.
 
-**The moon and the night sky take the map's place in turn** (`clock_cycle`,
-on as it comes): a minute of the map, twenty seconds of each, then the map
+**The moon and the night sky take the map's place in turn** (`clock_moon`
+and `clock_sky`, on as they come, once both `clock_cycle`): a minute of the map, twenty seconds of each, then the map
 again, and only with a QTH, because both are the view from somewhere. They
 share the map's canvas at the map's size, so the clocks and the panels never
 move as the screens turn, and night vision reddens them with everything
@@ -3363,6 +3363,41 @@ draws the night once, not every frame. The words are whole each time a
 screen comes round: a screen saver's watcher changes, and the eight
 seconds are cheap. A tap on the map, by the button, gives eight seconds
 more; a swipe is still a step. The guide's figures hold the full words.
+
+**The Station clock page** (`/clock/guide`, `clock_guide.html`; Scott,
+2026-12-02) is where the clock's switches live, a topic at a time. They had
+grown into a list under the gear - eleven of them by the time spots per
+band arrived - and a list of switches means little to somebody new to a
+hobby this size: "spots per band" says nothing to a person who does not
+yet know what a spot is. Each part of the clock already had a page in
+ELMER that goes deeper, and the clock is the thing being explained, so the
+page shows each part as a picture of itself (the guide's own figures,
+cropped from the running clock by `tools/guideshots.py`, so they stay what
+the clock looks like), says what it is for in a few sentences, puts its
+switch beside it and links its home. The gear keeps when the clock comes up
+on the unit's own screen, which is a station matter, and says where the
+rest went; the 24-hour switch stays there too, because it is the top bar's
+clock's as well. A switch saves when it is changed: a page of explanations
+with a Save button at its foot would ask somebody to remember to scroll
+there. By the button, a tap on any panel opens its topic, and **About** on
+the bar opens the screen showing; the page's Back goes back in the history
+when the clock opened it, so the clock's Return still leads to wherever
+the clock was opened from. The page is in `NEVER`: it is read, like a book.
+
+The screens in turn got a switch each there (`shackclock.switches`):
+`clock_moon`, `clock_sky`, `clock_clouds` and `clock_radar`, where one,
+`clock_cycle`, had covered the moon and the night sky and, as screens were
+added, the rest. Each defaults to what `clock_cycle` was, so a unit that had
+turned the turn off keeps every screen off, and the old key, still taken,
+sets them all; a screen's own key in the same save has the last word. The
+parks, the beacons and the log got switches too (`clock_parks`,
+`clock_beacons`, `clock_log`, on as they come): a panel left off is left
+out whole, as `fit()` leaves out one there is no room for, and with the
+parks off neither the trees on the map nor the POTA box beside the bands
+are drawn. The cloud screen switched off is not asked for at all, on the
+page or by the server. The radar switched off is still read, because the
+sky panel's line about the nearest rain is drawn from it, but its picture
+and the maps under it are not drawn.
 
 **Pictures from outside** (`clock_fetch`, off as it comes) are the clock's
 screens that need the internet. The switch lists each source before it is

@@ -155,12 +155,12 @@ def routes():
     client.set_cookie("elmer_user", "1")
     check("off as it comes: the clock's D-RAP says off", client.get("/api/clock/drap").get_json(), {"on": False})
     check("  and nothing was asked of NOAA", asked, [])
-    settings_page = client.get("/").get_data(as_text=True)
+    settings_page = client.get("/clock/guide").get_data(as_text=True)
     check("the switch lists what it would ask, before it is on",
-          "HF absorption (D-RAP), with its own switch below on: NOAA SWPC, services.swpc.noaa.gov, "
+          "HF absorption (D-RAP), when its own switch is on as well: NOAA SWPC, services.swpc.noaa.gov, "
           "every ten minutes at most" in settings_page, True)
-    check("  and the absorption screen's own switch is there, off",
-          'id="setup-clock-drap" >' in settings_page, True)
+    check("  and the absorption screen's own switch is on the Station clock page, off",
+          '<input type="checkbox" id="cg-clock_drap" data-setting="clock_drap">' in settings_page, True)
     client.post("/api/settings", json={"clock_fetch": True,
                                        "location": {"lat": -20.0, "lon": -88.0, "short": "Example", "grid": "EH30"}})
     check("pictures from outside on, absorption off: still off", client.get("/api/clock/drap").get_json(), {"on": False})

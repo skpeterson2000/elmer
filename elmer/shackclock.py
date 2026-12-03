@@ -70,10 +70,35 @@ CYCLE_S = SLOT_S * len(BEACONS)          # three minutes, starting on the hour
 REST_MINUTES = 10
 REST_CHOICES = (0, 5, 10, 15, 30, 60)          # 0 is off
 
+# The clock's switches, each with how it comes, as the Station clock page
+# (/clock/guide) sets them and the clock reads them. On means shown.
+#
+# The screens that take the map's place in turn were once one switch,
+# clock_cycle, "the moon and the night sky in turn"; it became one a screen
+# on 2026-12-02, when the clock's settings moved from a list under the gear
+# to a page that explains each thing on the clock beside its switch. A unit
+# that had turned the old one off keeps every one of them off, so nothing
+# appears on a screen its operator had quieted. The absorption screen has
+# been its own switch, off as it comes, since it was added.
+TURN_SCREENS = ("clock_moon", "clock_sky", "clock_clouds", "clock_radar")
+PANELS = ("clock_parks", "clock_beacons", "clock_log")
+OFF_AS_IT_COMES = ("clock_local_first", "clock_night", "clock_fetch", "clock_drap", "clock_band_spots",
+                   "clock_eme")
+SWITCHES = OFF_AS_IT_COMES + TURN_SCREENS + PANELS
+
+
+def switches(settings):
+    """Every one of the clock's switches, on or off, for these settings."""
+    cycle = settings.get("clock_cycle", True) is not False
+    out = {k: bool(settings.get(k)) for k in OFF_AS_IT_COMES}
+    out.update({k: settings.get(k, cycle) is not False for k in TURN_SCREENS})
+    out.update({k: settings.get(k, True) is not False for k in PANELS})
+    return out
+
 COVERS = ("/", "/activations", "/bandplan", "/eme", "/lab", "/tools", "/out", "/propagation",
           "/prints", "/prints/", "/progress/", "/browse/", "/library", "/papers/")
 NEVER = ("/exam/", "/study/", "/net", "/net/", "/board", "/party", "/party/", "/j/", "/lounge", "/cw",
-         "/logbook", "/library/read/", "/away", "/who", "/clock")
+         "/logbook", "/library/read/", "/away", "/who", "/clock", "/clock/guide")
 
 
 def named(path, entries):
@@ -240,7 +265,7 @@ def eme_view(lat, lon, partner=None, when=None):
 # waits for a switch of its own (clock_drap, off as it comes). Each is
 # asked only while the clock is showing, and only by the page that shows it.
 FETCHED = [
-    {"key": "drap", "what": "HF absorption (D-RAP), with its own switch below on",
+    {"key": "drap", "what": "HF absorption (D-RAP), when its own switch is on as well",
      "who": "NOAA SWPC, services.swpc.noaa.gov",
      "every": "every ten minutes"},
     {"key": "ovation", "what": "The aurora forecast (OVATION), in place of the K index's rule of thumb",
