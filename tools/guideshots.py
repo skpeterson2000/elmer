@@ -222,6 +222,13 @@ FIGURES = [
     {"name": "clock-map", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
      "seed": "clock", "setup": CLOCK_READY + "; ckHeld = true; ckShow('map'); await new Promise(r => setTimeout(r, 800))",
      "why": "The map: day and night, the gray line, the QTH, the sun and moon, the aurora line and the parks."},
+    # The focal band's reach: 20 m, the band the example unit has picked.
+    {"name": "clock-reach", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
+     "seed": "clock-reach", "setup": CLOCK_READY + ";"
+     " for (let i = 0; i < 60 && !(typeof ckReach !== 'undefined' && ckReach && ckReach.ok); i++)"
+     " await new Promise(r => setTimeout(r, 250));"
+     " ckHeld = true; ckShow('reach'); await new Promise(r => setTimeout(r, 800))",
+     "why": "Where the focal band reaches from here now, in its own color, on the clock's map."},
     {"name": "clock-skypanel", "chapter": "clock", "url": "/clock", "where": "#ck-sky", "settle": 6.0,
      "seed": "clock", "setup": CLOCK_READY,
      "why": "The sky panel: the solar flux, sunspots, K and A, X-ray and solar wind."},
@@ -527,6 +534,7 @@ installreport.record(False, "System packages needed", "sudo apt-get install -y p
 SEEDS = {
     "field": seed_field,
     "clock": lambda state: _unit(state),
+    "clock-reach": lambda state: _unit(state, {"focus_band": "20 m", "clock_band": "20m"}),
     "clock-counts": lambda state: (_unit(state, {"clock_band_spots": True}), HEARD_HERE)[1],
     "clock-eme": lambda state: _unit(state, {"clock_eme": True, "clock_eme_partner": "JO62qm",
                                              "clock_local_first": True}),

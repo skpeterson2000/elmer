@@ -80,7 +80,11 @@ REST_CHOICES = (0, 5, 10, 15, 30, 60)          # 0 is off
 # that had turned the old one off keeps every one of them off, so nothing
 # appears on a screen its operator had quieted. The absorption screen has
 # been its own switch, off as it comes, since it was added.
-TURN_SCREENS = ("clock_moon", "clock_sky", "clock_clouds", "clock_radar")
+#
+# The band's reach (2026-12-03) is one of them, on as it comes like the moon:
+# where the focal band - the one picked on the Band Plan or on the clock -
+# reaches from here now. See focal_name() and reach_band() below.
+TURN_SCREENS = ("clock_moon", "clock_sky", "clock_clouds", "clock_radar", "clock_reach")
 PANELS = ("clock_parks", "clock_beacons", "clock_log")
 OFF_AS_IT_COMES = ("clock_local_first", "clock_night", "clock_fetch", "clock_drap", "clock_band_spots",
                    "clock_eme")
@@ -210,6 +214,48 @@ def band_key(name):
     the other, and compared as written they never matched - every spot went
     unrated and every band looked like somebody else's."""
     return "".join(str(name or "").split()).lower()
+
+
+# The focal band (Scott, 2026-12-03). One band an account is looking at,
+# kept on the unit rather than in a browser, so a band pressed on the Band
+# Plan from a phone moves the clock on the unit's own screen, and a band
+# tapped on the clock is what the Band Plan opens on. Only a band pressed
+# counts: a link that opens the Band Plan on a band is a visit.
+#
+# The clock's map of it is the Band Plan's reach map, which there is for the
+# HF bands and CB, and for 6 m and 2 m as the spots alone. Above 2 m there is
+# none, so a band up there picked on the Band Plan leaves the clock on the
+# last band it can draw: `focus_band` is what was picked, `clock_band` the
+# last of those the clock can show.
+REACH_BANDS = tuple(name for name, _mhz, _group in propagation.BANDS) + ("2m",)
+REACH_DEFAULT = "20m"
+
+
+def focal_name(text):
+    """The band plan's own name for a band asked for as "20 m", "20m" or
+    "20M", or None for something that is not one of its bands."""
+    from . import bandplan
+    want = band_key(text)
+    return next((b["name"] for b in list(bandplan.BANDS) + list(bandplan.PERSONAL_BANDS)
+                 if band_key(b["name"]) == want), None) if want else None
+
+
+def set_focus(settings, text):
+    """Make `text` the account's focal band, and the clock's too where the
+    clock can draw it. False, and nothing changed, for a band it does not know."""
+    name = focal_name(text)
+    if not name:
+        return False
+    settings["focus_band"] = name
+    if band_key(name) in REACH_BANDS:
+        settings["clock_band"] = band_key(name)
+    return True
+
+
+def reach_band(settings):
+    """The band the clock's reach screen draws, as a band_key()."""
+    got = band_key((settings or {}).get("clock_band"))
+    return got if got in REACH_BANDS else REACH_DEFAULT
 
 
 def permitted(license_class):

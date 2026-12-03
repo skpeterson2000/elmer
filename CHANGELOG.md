@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-03
 
+- The station clock shows where a band reaches from here, now - the Band Plan's reach map in the band's own color on its darkened map, as one of its screens in turn, with a switch of its own on the Station clock page - for the band last pressed on the Band Plan; opened by its button, a band tapped in the bands panel is shown and held, and the Band Plan opens on it too, the band kept for the account until it is changed in either place. 6 m and 2 m show who is on the band; a link to a band changes nothing.
 - The band plan no longer repeats your licenses in a strip under its controls - amateur, GMRS and commercial, with their dates - because the dashboard already shows them under the greeting, and the bands come up higher on the page; a station with no callsign still gets the box to enter one there. A commercial operator license, which only the band plan showed, now has a line of its own on the dashboard under the GMRS one, with its class and its expiry or "for life", whenever a commercial callsign is entered, and no line when none is.
 - The band plan opens on what is wanted in the field: the band buttons across the top, then how the band is doing now and over the next 24 hours, then its bar, with a key that lists only the kinds of activity on that band; the license class, the regional coordinator, the printed charts and the trip sheet are at the foot of the page. The README's picture of the band plan is retaken to match.
 

@@ -127,6 +127,11 @@ async function bpLoad() {
     btn.addEventListener('click', () => {
       bpBand = btn.dataset.band;
       remember('bandplan.band', bpBand);
+      /* A band pressed is the account's focal band: the station clock's
+         reach map follows it, and a band tapped there comes back here.
+         A link to a band (below) is a visit, and changes nothing. */
+      window.BP_FOCUS = bpBand;
+      postJSON('/api/settings', {focus_band: bpBand}).catch(() => {});
       /* In the address, so a band can be linked to and comes back on reload. */
       history.replaceState(null, '', '#' + bpBand.replace(/\s+/g, ''));
       bpRender();
@@ -159,8 +164,10 @@ async function bpLoad() {
   if (linked) {
     bpBand = linked.name;
   } else if (!known(bpBand)) {
+    /* The account's focal band, pressed here or tapped on the station
+       clock, kept on the unit; then this browser's own last look. */
     const last = recall('bandplan.band');
-    bpBand = known(last) ? last : bpDefaultBand();
+    bpBand = known(window.BP_FOCUS) ? window.BP_FOCUS : known(last) ? last : bpDefaultBand();
   }
   remember('bandplan.band', bpBand);
   await bpLoadRegional();

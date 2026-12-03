@@ -251,7 +251,8 @@ beacons - fits whatever screen it is on, with UTC or local time as the
 large clock, in shades of red to protect night vision, and with the moon's
 footprint and a sked partner's window for EME; the aurora's edge for the K index
 is on its map - NOAA's own OVATION forecast in its place with the pictures
-from outside on - and the map gives way in turn to the moon as it looks from
+from outside on - and the map gives way in turn to where the band last
+pressed on the Band Plan, or tapped on the clock, reaches from here, to the moon as it looks from
 here and, after sunset, to the night sky over the QTH, with the navigational stars, the
 planets and, once the stars are out, three placed for a fix, and - with its pictures from
 outside switched on - to NOAA's map of HF absorption, on a plain map and with a switch of its own, when the sun is
@@ -261,8 +262,8 @@ Weather Radio would sound in the sky panel, and to the whole world's cloud
 from NOAA's satellites; it comes up over an idle kiosk after ten quiet minutes, never
 over an exam, a net or CW, and the clocks in the top bar open it on any
 page; opened by the Station clock button it is a page to look at, with a bar
-on the map to step between its screens, hold one, and return, and a tap on
-any part of it opens the Station clock page, which explains the clock a
+on the map to step between its screens, hold one, and return, a tap on a
+band shows where it reaches, and a tap on any other part of it opens the Station clock page, which explains the clock a
 part at a time, with a picture of each and its switches beside it.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.
 

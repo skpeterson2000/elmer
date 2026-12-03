@@ -130,7 +130,8 @@ def the_page():
     clock = client.get("/clock").get_data(as_text=True)
     check("  and the clock is told",
           ('"panels": {"beacons": false, "log": false, "parks": false}' in clock,
-           '"screens": {"clouds": false, "moon": false, "radar": false, "sky": false}' in clock), (True, True))
+           '"screens": {"clouds": false, "moon": false, "radar": false, "reach": false, "sky": false}' in clock),
+          (True, True))
     client.post("/api/settings", json={"clock_fetch": True})
     check("  the clouds off, with pictures from outside on: nothing asked for them",
           client.get("/api/clock/clouds").get_json(), {"on": False})

@@ -251,15 +251,15 @@ def routes():
     check("with a QTH, the sky answers", (s.get("located"), len(s.get("fix", []))),
           (True, 3 if s.get("sun_alt", 0) < nightsky.CIVIL else 0))
     page = client.get("/clock").get_data(as_text=True)
-    on = '"screens": {"clouds": true, "moon": true, "radar": true, "sky": true}'
+    on = '"screens": {"clouds": true, "moon": true, "radar": true, "reach": true, "sky": true}'
     check("the screens in turn are on as they come", on in page, True)
     client.post("/api/settings", json={"clock_cycle": False})
     check("  and the old single switch still turns every one off",
-          '"screens": {"clouds": false, "moon": false, "radar": false, "sky": false}'
+          '"screens": {"clouds": false, "moon": false, "radar": false, "reach": false, "sky": false}'
           in client.get("/clock").get_data(as_text=True), True)
     client.post("/api/settings", json={"clock_cycle": True, "clock_sky": False})
     check("  each has a switch of its own now",
-          '"screens": {"clouds": true, "moon": true, "radar": true, "sky": false}'
+          '"screens": {"clouds": true, "moon": true, "radar": true, "reach": true, "sky": false}'
           in client.get("/clock").get_data(as_text=True), True)
     client.post("/api/settings", json={"clock_sky": True})
 
@@ -411,7 +411,10 @@ def in_a_browser():
                                          headers={"Content-Type": "application/json", "Cookie": "elmer_user=1"})
             urllib.request.urlopen(req, timeout=10).read()
 
-        post({"location": {"lat": 46.6, "lon": -94.31, "short": "Pequot Lakes", "grid": "EN26"}})
+        # The band's reach is a screen in the turn too, held in
+        # test_clock_reach; off here, so the turn is the moon's and the sky's.
+        post({"location": {"lat": 46.6, "lon": -94.31, "short": "Pequot Lakes", "grid": "EN26"},
+              "clock_reach": False})
         got = json.loads(_browser.evaluate(base + "/clock", TURN, width=1280, height=720, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")
         check("with a QTH, the map, the moon and the sky take turns", got.get("screens"), ["map", "moon", "sky"])

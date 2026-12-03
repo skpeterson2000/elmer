@@ -130,6 +130,10 @@ html.night #ck-canvas, html.night #ck-fade { filter: brightness(.45); }
 .ck-band { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr) auto; gap: .5rem;
            align-items: center; font-size: .9rem; line-height: 1.5; }
 .ck-band.not-yours { opacity: .45; }
+/* The focal band - the one the reach screen draws - underlined in its own
+   color; opened by the button, a band is tapped to make it the focal one. */
+.ck-band.focal { box-shadow: inset 0 -2px 0 var(--band, rgba(255,255,255,.6)); }
+.ck-band.focal .name { font-weight: 700; }
 /* Spots per band: two fixed slots at the row's end, so the boxes line up
    down the panel - WSJT-X's in the band's color, the parks' in theirs. */
 .ck-band.counted { grid-template-columns: 3.4rem minmax(0, 1fr) auto 3.3rem; }
@@ -161,6 +165,7 @@ html.night #ck-canvas, html.night #ck-fade { filter: brightness(.45); }
 <script type="application/json" id="ck-data">{{ {"clock24": clock24, "local_first": local_first, "license_class": license_class, "callsign": callsign,
   "unit": unit, "beacons": beacons, "beacon_khz": beacon_khz, "permitted": permitted,
   "d_layer_dip": d_layer_dip, "eme": eme, "screens": screens, "panels": panels, "fetch": fetch, "drap": drap, "band_spots": band_spots,
+  "reach_band": reach_band,
   "palette": band_palette}|tojson }}</script>
 <div class="ck" id="ck">
   <div id="ck-left">

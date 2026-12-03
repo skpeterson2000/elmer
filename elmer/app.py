@@ -1178,6 +1178,7 @@ def clock_page():
                            local_first=on["clock_local_first"], night=on["clock_night"],
                            eme=on["clock_eme"], fetch=on["clock_fetch"], drap=on["clock_drap"],
                            band_spots=on["clock_band_spots"],
+                           reach_band=shackclock.reach_band(settings),
                            screens={k[6:]: on["clock_" + k[6:]] for k in shackclock.TURN_SCREENS},
                            panels={k[6:]: on["clock_" + k[6:]] for k in shackclock.PANELS},
                            license_class=held, permitted=shackclock.permitted(held),
@@ -1234,7 +1235,10 @@ def api_clock():
                     "phase": celestial.moon_phase(now)},
            "meteors": celestial.meteor_outlook(now),
            "beacons": shackclock.beacons_at(now),
-           "log": logbook.glance(connection, now)}
+           "log": logbook.glance(connection, now),
+           # The band the reach screen draws, so one picked on the Band Plan
+           # from another screen reaches the clock within the minute.
+           "reach_band": shackclock.reach_band(profile["settings"])}
     lat = lon = None
     if out["located"]:
         lat, lon = float(place["lat"]), float(place["lon"])
@@ -1595,6 +1599,9 @@ def bandplan_page():
         # the operator counts in.
         sheet_radius=round(units.from_km(bandsheet.DEFAULT_RADIUS_KM, profile["settings"].get("units"))),
         sheet_unit=units.short(profile["settings"].get("units")),
+        # The band this account last pressed, here or on the station clock,
+        # which the page opens on when no link asks for another.
+        focus_band=profile["settings"].get("focus_band") or "",
         **profile_block(connection))
 
 
@@ -10540,6 +10547,12 @@ def api_settings():
             settings[callsign.SOURCE] = callsign.OWN
     if "state" in body:
         settings["state"] = body["state"]
+    if "focus_band" in body:
+        # The band this account is looking at, pressed on the Band Plan or
+        # tapped on the station clock; each opens on the other's choice
+        # (shackclock.set_focus).
+        if not shackclock.set_focus(settings, body["focus_band"]):
+            abort(400, "focus_band is one of the band plan's bands, like 20 m")
     if "commercial" in body:
         settings["commercial"] = bool(body["commercial"])
     if "print_cards" in body:

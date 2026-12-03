@@ -3619,6 +3619,39 @@ first fit it added a line to a column just measured as full. It is now
 written in before anything is measured, and taken away afterward if
 nothing was trimmed, which can only make room.
 
+**Where the focal band reaches** (`clock_reach`, one of the turn's screens,
+on as it comes; Scott, 2026-12-03: "a projection map ... the band selected
+on the Band Plan page", which the clock opened by its button can change,
+the change standing "until altered on the screen by the user, or on the
+Band Plan page"). It is the Band Plan's reach map - the same
+`/api/bandplan/reach`, from the reading every page has, kept ten minutes,
+about a second on a Pi - drawn on the clock's flat map: the ground
+darkened, no night, no aurora, the day-night edge as a thin line, as on
+the absorption screen, so the band's color is the one bright thing. Clear
+where the band is shut, its color where it reaches, more of it and lifted
+toward white where it is best, fading in from nothing so the edge of the
+reach is soft rather than the 5-degree grid's steps. It is drawn for the
+station antenna this browser keeps (`elmer.station.antenna`, which the
+Band Plan and the Lab write), and says which; with none, for the sky
+alone. That antenna is still per browser; the band is not.
+
+The focal band is the account's, kept on the unit (`focus_band`, and
+`clock_band` for the last one the clock can draw; `shackclock.set_focus`).
+The Band Plan kept its band in the browser, so the unit's own screen and a
+phone each had their own, and Scott's "until altered on the screen ... or
+on the Band Plan page" needed one band between them. A band button pressed
+on the Band Plan sets it, and so does a band tapped in the clock's bands
+panel when it is opened by its button; the Band Plan opens on it; the
+clock reads it with its minute answer, so a band pressed on a phone is on
+the unit's screen within the minute. A link that opens the Band Plan on a
+band - the POTA page's "20 m, with spots" - is a visit, and changes
+nothing, as the class picker is a view and not a claim. Above 2 m there
+is no reach map, so a band up there leaves the clock on the last band it
+could draw; 6 m and 2 m are drawn as the Band Plan draws them, as who is
+on the band now, heard here and spotted, with no forecast. A tap on a band
+row used to open the bands topic on the Station clock page, like a tap on
+any panel; a tap on the rest of the panel still does.
+
 **It comes up by itself, over the page rather than instead of it.** On the
 unit's own screen - the kiosk, a loopback request - a page carries the
 operator's quiet minutes (`body data-rest`, ten unless changed, and the

@@ -354,7 +354,8 @@
 {% endblock %}
 {% block scripts %}
 {# The activity colors, from palette.py - the same ones the PDF prints. #}
-<script>window.KIND_COLOR = {{ kind_colors|tojson }}; window.CLASS_COLOR = {{ class_colors|tojson }};</script>
+<script>window.KIND_COLOR = {{ kind_colors|tojson }}; window.CLASS_COLOR = {{ class_colors|tojson }};
+  window.BP_FOCUS = {{ focus_band|tojson }};</script>
 <script src="{{ asset('parkcard.js') }}"></script>
 <script src="{{ asset('bandplan.js') }}"></script>
 {% endblock %}

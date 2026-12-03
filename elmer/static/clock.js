@@ -168,7 +168,9 @@ function drawMap() {
   // HF absorption is drawn on a plain map: no night, no gray line, no aurora
   // and no moon's footprint, so the absorption is the one thing shaded, and
   // the day-night edge is a thin line (dayNightEdge).
-  const plain = ckScreen === 'drap';
+  // The band's reach is drawn the same way, on the ground darkened, so the
+  // band's color is the one thing on the map that is bright.
+  const plain = ckScreen === 'drap' || ckScreen === 'reach';
   const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
   if (ckRelief) ctx.drawImage(ckRelief, 0, 0, w, h);
   else {
@@ -185,6 +187,7 @@ function drawMap() {
   // infrared sees cloud at night as well as by day, and so should the map.
   const clouded = ckScreen === 'clouds' && ckCloudImg;
   if (clouded) { ctx.fillStyle = 'rgba(5,9,14,.5)'; ctx.fillRect(0, 0, w, h); }
+  if (ckScreen === 'reach') { ctx.fillStyle = 'rgba(5,9,14,.62)'; ctx.fillRect(0, 0, w, h); }
   if (ckClock && !plain) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(nightLayer(ckClock.sun.lat, ckClock.sun.lon), 0, 0, w, h);
@@ -382,6 +385,7 @@ let ckClouds = null, ckCloudImg = null, ckCloudKey = '';
 let ckLightning = null;
 let ckAurora = null, ckAuroraImg = null, ckAuroraKey = '';
 let ckPins = [], ckPinKey = '';   // the parks the panel shows, marked on the map (fit)
+let ckReach = null, ckReachBand = CK.reach_band || '20m', ckReachField = null, ckSpots = null;
 
 /* The moon's face from the unit (/api/clock/moon.png): NASA's LRO map on a
    sphere turned to tonight's libration and lit from the sun's side, renewed
@@ -407,6 +411,9 @@ function ckScreens() {
   if (CK.screens.radar && ckRadar && ckRadar.ok && (ckRadar.wet || ckStrikes().length) && ckRadarImg) list.push('radar');
   // The world's cloud, whenever there is a picture: there is always cloud.
   if (CK.screens.clouds && ckClouds && ckClouds.ok && ckCloudImg) list.push('clouds');
+  // Where the focal band reaches from here now: whenever there is a map of
+  // it, which needs a QTH and, on HF, a reading of the sky (loadReach).
+  if (CK.screens.reach && ckReach && ckReach.ok && ckClock && ckClock.located) list.push('reach');
   if (ckClock && ckClock.located) {
     // The moon only when there is one to look at or work: up, rising
     // within the hour, or a sked window open or opening (moon_screen).
@@ -419,7 +426,8 @@ function ckScreens() {
 
 function drawScreen() {
   ckDrawnShort = ckShort();
-  if (ckScreen === 'drap' && ckDrap && ckDrap.ok) drawDrap();
+  if (ckScreen === 'reach' && ckReach && ckReach.ok) drawReach();
+  else if (ckScreen === 'drap' && ckDrap && ckDrap.ok) drawDrap();
   else if (ckScreen === 'radar' && ckRadar && ckRadar.ok && ckRadarImg) drawRadar();
   else if (ckScreen === 'clouds' && ckClouds && ckClouds.ok && ckCloudImg) drawClouds();
   else if (ckScreen === 'moon' && ckClock && ckClock.moon_view) drawMoon();
@@ -508,10 +516,10 @@ function turnScreens() {
    looked at. The bar fades after ten seconds without a touch, so the map is
    the map again, and comes back at the next. The screens are the turn's own
    (ckScreens): no sky by day, no moon when there is none to see. */
-const SCREEN_NAMES = {map: 'Map', drap: 'Absorption', radar: 'Radar', clouds: 'Clouds', moon: 'Moon', sky: 'Sky'};
+const SCREEN_NAMES = {map: 'Map', reach: 'Reach', drap: 'Absorption', radar: 'Radar', clouds: 'Clouds', moon: 'Moon', sky: 'Sky'};
 // Each screen's and each panel's topic on the Station clock page, which
 // explains it and holds its switches (clock_guide.html).
-const SCREEN_TOPIC = {map: 'map', drap: 'absorption', radar: 'weather', clouds: 'clouds', moon: 'sun', sky: 'stars'};
+const SCREEN_TOPIC = {map: 'map', reach: 'reach', drap: 'absorption', radar: 'weather', clouds: 'clouds', moon: 'sun', sky: 'stars'};
 const PANEL_TOPIC = {'ck-head': 'clocks', 'ck-bands': 'bands', 'ck-sky': 'sky', 'ck-eme': 'eme', 'ck-sun': 'sun',
                      'ck-spots': 'parks', 'ck-beacons': 'beacons', 'ck-log': 'log'};
 function ckAbout(topic) { location.href = '/clock/guide#topic-' + topic; }
@@ -566,6 +574,9 @@ function ckBarWire() {
   // clock page; that page's Back comes here again.
   document.getElementById('ck').classList.add('asks');
   document.getElementById('ck').addEventListener('click', e => {
+    // A band tapped is the focal band: its reach, held on the map.
+    const row = e.target.closest('.ck-band[data-band]');
+    if (row) { ckPickBand(row.dataset.band); return; }
     const part = e.target.closest('.ck-p, #ck-head');
     if (part && PANEL_TOPIC[part.id] && !e.target.closest('a, button')) ckAbout(PANEL_TOPIC[part.id]);
   });
@@ -733,6 +744,215 @@ function drawDrap() {
     return c;
   };
   const [bx0, by0] = corners.reduce((a, b) => cost(b) < cost(a) ? b : a);
+  ctx.fillStyle = 'rgba(3,6,10,.78)'; ctx.fillRect(bx0, by0, boxW, boxH);
+  canvasWords(ctx, bx0 + tsize * 0.6, by0 + tsize * 0.5, tw, lines, tsize);
+}
+
+/* ---------- where the focal band reaches ---------- */
+
+/* The Band Plan's reach map, on the clock's own map (Scott, 2026-12-03):
+   where the focal band - the one last pressed on the Band Plan, or tapped
+   here in the bands panel - reaches from the QTH now, in the band's own
+   color, brighter where it is better. The server works it out from the
+   reading every page has, keeps it ten minutes, and costs a Pi about a
+   second; asked for here every ten minutes and when the band changes, as
+   the Band Plan asks for it. 6 m and 2 m have no forecast, so for them it
+   is who is on the band now - heard here and spotted - as on the Band Plan.
+
+   It is drawn for the station antenna this browser keeps (the Band Plan's
+   and the Lab's), and says which; with none kept, for the sky alone. */
+const SPOTS_ONLY = ['6m', '2m'];
+const REACH_WORDS = {
+  '6m': '6 m has no forecast: past line of sight it opens by sporadic E, meteor scatter and, near the top of the ' +
+        'sun\'s cycle, the F layer. The spots are the evidence: a cluster several hundred to about 1,400 miles off is ' +
+        'sporadic E open that way.',
+  '2m': '2 m has no forecast: past line of sight it is carried by ducting, now and then sporadic E, meteor scatter ' +
+        'and aurora. The spots show what is getting through now; most 2 m contacts are line of sight, or a repeater.'};
+const bandWords = key => String(key || '').replace(/^(\d+(?:\.\d+)?)(c?m)$/, '$1 $2');
+
+// The Band Plan's names for them (its antenna list).
+const ANTENNA_WORDS = {dipole: 'a dipole', invertedv: 'an inverted V', efhw: 'an end-fed half wave', bowtie: 'a bowtie dipole', loop: 'a loop', quarter: 'a quarter-wave vertical', fiveeighth: 'a 5/8-wave vertical', jpole: 'a J-pole', groundplane: 'a ground plane', whip: 'a vehicle whip', whipdipole: 'a hamstick dipole', screwdriver: 'a screwdriver antenna', yagi: 'a Yagi', moxon: 'a Moxon', hexbeam: 'a hexbeam', quad: 'a quad', phased2: 'two phased verticals', foursquare: 'a 4-square', deltaloop: 'a delta loop', collinear: 'a collinear vertical', duck: 'a handheld\'s rubber duck', vbeam: 'a V-beam', rhombic: 'a rhombic', tefv: 'a terminated end-fed vee', termsloper: 'a terminated sloping wire'};
+
+function ckStationAntenna() {
+  try {
+    const a = JSON.parse(localStorage.getItem('elmer.station.antenna') || 'null');
+    return a && a.kind && a.kind !== 'none' ? a : null;
+  } catch (e) { return null; }
+}
+
+async function loadReach() {
+  const band = ckReachBand;
+  if (!CK.screens.reach) return;
+  const ask = {band: band};
+  const ant = ckStationAntenna();
+  if (ant && !SPOTS_ONLY.includes(band)) {
+    ask.antenna = ant.kind;
+    if (ant.height_ft) ask.height = ant.height_ft;
+    if (ant.heading != null && ant.heading !== '') ask.heading = ant.heading;
+    if (ant.ground) ask.ground = ant.ground;
+    if (ant.length_ft) ask.length = ant.length_ft;
+    if (ant.ends_ft != null) ask.ends = ant.ends_ft;
+    if (ant.watts) ask.watts = ant.watts;
+  }
+  let d;
+  try {
+    const r = await fetch('/api/bandplan/reach?' + new URLSearchParams(ask), {cache: 'no-store'});
+    d = await r.json();
+  } catch (e) {
+    console.warn('station clock: the reach map did not answer: ' + e);
+    return;
+  }
+  if (band !== ckReachBand) return;            // another band was picked meanwhile
+  d.band_key = band;
+  d.antenna_kind = ask.antenna ? ant : null;
+  ckReach = d; ckReachField = null;
+  if (d.ok && d.spots_only) {
+    try { ckSpots = await (await fetch('/api/spots', {cache: 'no-store'})).json(); } catch (e) { ckSpots = null; }
+  }
+  if (!d.ok) console.warn('station clock: no reach map for ' + band + ': ' + (d.error || 'no answer'));
+  if (ckOutlook) paintBands(ckOutlook);
+  ckBar();
+  if (ckScreen === 'reach') drawScreen();
+}
+
+/* A band tapped in the bands panel, opened by the button: the account's
+   focal band from now on, here and on the Band Plan, and its reach held
+   on the map. */
+function ckPickBand(key) {
+  if (!BY_BUTTON || !CK.screens.reach) return;
+  if (key !== ckReachBand) {
+    ckReachBand = key;
+    ckReach = null; ckReachField = null;
+    fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'},
+                            body: JSON.stringify({focus_band: key})})
+      .catch(e => console.warn('station clock: the focal band was not kept: ' + e));
+    if (ckOutlook) paintBands(ckOutlook);
+    loadReach().then(() => { if (ckReach && ckReach.ok) { ckHeld = true; ckShow('reach'); } });
+    return;
+  }
+  if (ckReach && ckReach.ok) { ckHeld = true; ckShow('reach'); }
+}
+window.ckPickBand = ckPickBand;
+
+function hexRGB(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
+  return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)) : [120, 200, 255];
+}
+
+function cubic(p0, p1, p2, p3, t) {
+  return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
+}
+
+/* The score at a point, a cubic pass across the nearest cells, as the Band
+   Plan reads its map (reachAt in bandplan.js): the world grid wraps. */
+function reachAt(d, lat, lon) {
+  const fy = (d.lat0 - lat) / d.step, fx = ((((lon - d.lon0) % 360) + 360) % 360) / d.step;
+  const y1 = Math.floor(fy), x1 = Math.floor(fx), ty = fy - y1, tx = fx - x1;
+  const rows = d.rows, cols = d.cols, c = d.cells;
+  const cell = (r, k) => c[Math.min(rows - 1, Math.max(0, r)) * cols + (((k % cols) + cols) % cols)];
+  const row = r => cubic(cell(r, x1 - 1), cell(r, x1), cell(r, x1 + 1), cell(r, x1 + 2), tx);
+  return Math.max(0, Math.min(100, cubic(row(y1 - 1), row(y1), row(y1 + 1), row(y1 + 2), ty)));
+}
+
+/* The band's reach as a picture a degree a pixel, made once a map: clear
+   where the band is shut, the band's color where it reaches, more of it
+   where it is better. Smoothed when it is laid over the map, as the night is. */
+// From nothing at shut, so the edge of the reach is soft, not a step.
+const reachAlpha = t => 0.92 * Math.sqrt(t) * Math.min(1, t / 0.2);
+
+function reachField(d, rgb) {
+  const field = document.createElement('canvas');
+  field.width = 360; field.height = 180;
+  const fx = field.getContext('2d'), px = fx.createImageData(360, 180);
+  for (let i = 0; i < 180; i++) {
+    for (let j = 0; j < 360; j++) {
+      const v = reachAt(d, 89.5 - i, -179.5 + j), k = 4 * (i * 360 + j);
+      if (v < 1) continue;
+      const t = v / 100, lift = Math.max(0, t - 0.7) / 0.3 * 0.35;  // the best is lifted toward white
+      px.data[k] = rgb[0] + (255 - rgb[0]) * lift; px.data[k + 1] = rgb[1] + (255 - rgb[1]) * lift;
+      px.data[k + 2] = rgb[2] + (255 - rgb[2]) * lift; px.data[k + 3] = Math.round(255 * reachAlpha(t));
+    }
+  }
+  fx.putImageData(px, 0, 0);
+  return field;
+}
+
+function drawReach() {
+  drawMap();
+  const {ctx, w, h, canvas} = ckCanvas.last;
+  const d = ckReach, key = d.band_key, name = bandWords(key);
+  const rgb = hexRGB(BAND_COLOR[key]);
+  canvas.setAttribute('aria-label', d.spots_only ? 'Who is on ' + name + ' now, heard here and spotted'
+                                                   : 'Where ' + name + ' reaches from here now');
+  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  const fill = 'rgb(' + rgb.join(',') + ')';
+  let count = 0;
+  if (!d.spots_only) {
+    if (!ckReachField) ckReachField = reachField(d, rgb);
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(ckReachField, 0, 0, w, h);
+  } else if (ckSpots) {
+    // Who is on the band: a dot for a station heard here, a tree for a park.
+    const s = Math.max(4, w / 160), now = Date.now() / 1000;
+    const heard = ((ckSpots.heard && ckSpots.heard.spots) || []).filter(p => bandKey(p.band) === key && p.lat != null);
+    const parks = ((ckSpots.pota && ckSpots.pota.spots) || []).filter(p => bandKey(p.band) === key && p.lat != null);
+    heard.forEach(p => {
+      ctx.globalAlpha = Math.max(0.4, 1 - 0.6 * Math.min(1, (now - p.at) / 1800));
+      ctx.beginPath(); ctx.arc(X(p.lon), Y(p.lat), 0.6 * s, 0, 2 * Math.PI);
+      ctx.lineWidth = 0.45 * s; ctx.strokeStyle = 'rgba(13,17,23,.95)'; ctx.stroke();
+      ctx.fillStyle = fill; ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    parks.forEach(p => parkTree(ctx, X(p.lon), Y(p.lat), s, fill));
+    count = heard.length + parks.length;
+  }
+  // The QTH, over the color, so it is never lost in it.
+  if (ckClock && ckClock.located) {
+    const size = Math.max(12, w / 38);
+    ctx.font = size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText('◯', X(ckClock.lon) + 1, Y(ckClock.lat) + 1);
+    ctx.fillStyle = '#ffffff'; ctx.fillText('◯', X(ckClock.lon), Y(ckClock.lat));
+  }
+  // The scale, bottom right: shut to the best, in the band's color.
+  const size = Math.max(9, h / 40);
+  if (!d.spots_only) {
+    const bw = w * 0.22, bh = Math.max(6, h / 60), bx = w - bw - w * 0.03, by = h - bh - h * 0.07;
+    ctx.fillStyle = 'rgba(3,6,10,.72)'; ctx.fillRect(bx - size * 0.6, by - size * 1.9, bw + size * 1.2, bh + size * 3.4);
+    for (let x = 0; x < bw; x++) {
+      const t = x / bw;
+      ctx.fillStyle = 'rgba(' + rgb.join(',') + ',' + reachAlpha(t) + ')';
+      ctx.fillRect(bx + x, by, 1.2, bh);
+    }
+    ctx.font = size + 'px sans-serif'; ctx.fillStyle = 'rgba(225,232,242,.92)';
+    ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillText('shut', bx, by + bh + 2);
+    ctx.textAlign = 'right'; ctx.fillText('best', bx + bw, by + bh + 2);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('How well it reaches', bx, by - 3);
+  }
+  // The words, top left, on a backing.
+  const short = ckShort();
+  const ant = d.antenna_kind;
+  const antWords = d.spots_only ? null
+    : ant ? 'For ' + (ANTENNA_WORDS[ant.kind] || ant.kind) +
+            (ant.height_ft ? ' at ' + Math.round(ant.height_ft) + ' ft' : '') + ', ' + Math.round(d.watts_in || d.watts || 100) + ' W'
+          : 'The sky alone, for any antenna, at ' + Math.round(d.watts_in || d.watts || 100) + ' W';
+  const lines = d.spots_only
+    ? [{text: 'Who is on ' + name + ' now', big: true},
+       short ? null : {text: REACH_WORDS[key] || '', small: true},
+       count ? count + ' station' + (count === 1 ? '' : 's') + ' heard here or spotted' : 'Nobody heard here or spotted on ' + name + ' just now',
+       short ? null : {text: 'The focal band: tap another in the bands panel, or press one on the Band Plan.', small: true}]
+    : [{text: name + ' from here, now', big: true},
+       short ? null : {text: 'Where ' + name + ' reaches from your QTH this hour, brighter where it is better: the Band Plan\'s ' +
+                       'reach map, a model from today\'s sky. Tap another band in the bands panel, or press one on the Band Plan.', small: true},
+       antWords,
+       {text: (d.cached ? 'Worked out within the last ten minutes' : 'Worked out just now') +
+              (ckClock && ckClock.sky && ckClock.sky.fetched ? ', from the sky as read ' + when(ckClock.sky.fetched) : ''), small: true}];
+  const tsize = Math.max(10, h / 30), tw = w * 0.38;
+  const th = canvasWords(ctx, 0, 0, tw, lines, tsize, true);
+  const boxW = tw + tsize * 1.2, boxH = th + tsize, m = w * 0.02;
+  // Whichever top corner keeps the QTH in sight.
+  let bx0 = m;
+  if (ckClock && ckClock.located && X(ckClock.lon) < boxW + m + 12 && Y(ckClock.lat) < boxH + h * 0.04 + 12) bx0 = w - boxW - m;
+  const by0 = h * 0.04;
   ctx.fillStyle = 'rgba(3,6,10,.78)'; ctx.fillRect(bx0, by0, boxW, boxH);
   canvasWords(ctx, bx0 + tsize * 0.6, by0 + tsize * 0.5, tw, lines, tsize);
 }
@@ -1458,7 +1678,11 @@ function paintBands(o) {
     const cells = (b.hours || []).slice(0, 7).map(h => '<i class="' + QUALITY(h.score) + '" title="' +
       at(h.at) + ' ' + h.score + '/100"></i>').join('');
     const mine = !CK.permitted || CK.permitted.indexOf(bandKey(b.band)) >= 0;
-    return '<div class="ck-band ' + QUALITY(score) + (mine ? '' : ' not-yours') + (counts ? ' counted' : '') + '">' +
+    const focal = CK.screens.reach && bandKey(b.band) === ckReachBand;
+    return '<div class="ck-band ' + QUALITY(score) + (mine ? '' : ' not-yours') + (counts ? ' counted' : '') +
+      (focal ? ' focal' : '') + '" data-band="' + esc(bandKey(b.band)) + '"' +
+      (focal && BAND_CSS[bandKey(b.band)] ? ' style="--band:var(--' + BAND_CSS[bandKey(b.band)] + ')"' : '') +
+      (BY_BUTTON && CK.screens.reach ? ' role="button" tabindex="0" title="Show where ' + esc(b.band) + ' reaches from here"' : '') + '>' +
       bandName(b.band) + '<span class="word">' + esc((b.now && b.now.label) || '') +
       '</span><span class="ck-strip">' + cells + '</span>' + bandCounts(b.band) + '</div>';
   }).join('');
@@ -1573,6 +1797,11 @@ async function loadClock() {
   }
   ckAnswered = Date.now();
   paintStale();
+  // Picked on the Band Plan, perhaps from another screen: follow it.
+  if (ckClock.reach_band && ckClock.reach_band !== ckReachBand) {
+    ckReachBand = ckClock.reach_band;
+    loadReach();
+  }
   if (ckOutlook) paintBands(ckOutlook);
   paintWhere(ckClock); paintSky(ckClock.sky); paintEme(ckClock); paintSun(ckClock); paintSpots(ckClock.spots);
   paintLog(ckClock.log);
@@ -1606,6 +1835,8 @@ loadClock();
 loadBands();
 loadDrap();
 setInterval(loadDrap, 10 * 60 * 1000);
+loadReach();
+setInterval(loadReach, 10 * 60 * 1000);
 loadRadar();
 setInterval(loadRadar, 10 * 60 * 1000);
 loadWarnings();
