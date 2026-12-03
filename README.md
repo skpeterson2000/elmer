@@ -34,7 +34,7 @@ deliberately not an OSI open-source license.
 | ![The dashboard: standing, band conditions, the class cards](docs/screenshots/dashboard.png) | ![A drill question answered, with the explanation and the concept beneath it](docs/screenshots/drill.png) |
 | The dashboard — your standing by class, live band conditions, every pool a card. | A drill: the answer, the explanation, the concept it belongs to, and a note of your own. |
 | ![The band plan on 20 m, colored by activity, hatched outside your privileges](docs/screenshots/bandplan.png) | ![Band conditions: the live figures and the wall chart, with the hour-by-hour verdict](docs/screenshots/propagation.png) |
-| The band plan — privileges from 47 CFR, activity by color, and what the band is doing this hour. | Band conditions — the live figures, and where this hour's measured sky disagrees with the wall chart, it says so. |
+| The band plan — what the band is doing now and through the next day, then privileges from 47 CFR and activity by color. | Band conditions — the live figures, and where this hour's measured sky disagrees with the wall chart, it says so. |
 | ![The tournament board mid-evening: the question, the tables, the round's top five](docs/screenshots/board.png) | |
 | The hall's big board, six tables in, round five. | |
 

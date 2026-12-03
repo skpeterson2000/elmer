@@ -1225,6 +1225,11 @@ tr.law td { background: rgba(255,180,84,.08); }
 .pill.q3 { color: #7ac74f;      border-color: rgba(122,199,79,.4); background: rgba(122,199,79,.08); }
 .pill.q4 { color: var(--green); border-color: rgba(63,185,80,.4);  background: rgba(63,185,80,.08); }
 .condbox { margin-top: .9rem; padding-top: .7rem; border-top: 1px solid var(--line); }
+/* On the band plan the conditions have a panel of their own, at the top,
+   so the first box in it needs no rule to set it off from the bar. */
+#bp-cond > .condbox:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+#bp-cond > .tiny:first-child { margin-top: 0 !important; }
+.bp-legend { margin: .55rem 0 .1rem; gap: 0; }
 .condhead { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap;
             margin-bottom: .45rem; }
 .condmeter {

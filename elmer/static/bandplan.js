@@ -117,11 +117,6 @@ async function bpLoad() {
   bpData = await api('/api/bandplan?class=' + encodeURIComponent(bpClass()));
   bpNotYours(bpData);
   bpChannels = bpData.channels_60m || [];
-  document.getElementById('bp-legend').innerHTML =
-    bpData.kinds.map(([k, label]) =>
-      '<span class="legend"><i style="background:' + KIND_COLOR[k] + '"></i>' +
-      escapeHTML(label) + '</span>').join('') +
-    '<span class="legend"><i class="legend-gap"></i>outside your privileges</span>';
 
   /* One button a band, outlined in the band's own color and filled with it
      when it is the one open: the row is the palette, learned by using it. */
@@ -223,6 +218,25 @@ function bpRender() {
     Math.max(0.3, pct(hi) - pct(lo)).toFixed(3) + '%" title="outside ' +
     escapeHTML(bpClass()) + ' privileges"></i>').join('');
 
+  /* The key: only the kinds this band's bar has, in the usual order, and
+     the hatching only where there is some. A key listing what is not on
+     the bar sends the eye looking for it. The hatching names the class
+     being read, which is not always the one held. */
+  const here = new Set(band.activity.map(a => a.kind));
+  const classSel = document.getElementById('bp-class');
+  const gapWord = bpData.class === 'none' ? 'needs a license'
+    : bpData.reciprocal ? 'outside the Amateur Extra ceiling'
+    : bpData.class === bpData.own_class || !classSel ? 'outside your privileges'
+    : 'outside ' + ((classSel.selectedOptions[0] || {}).text || bpClass()) + ' privileges';
+  const legend = '<div class="row bp-legend">' +
+    bpData.kinds.filter(([k]) => here.has(k)).map(([k, label]) =>
+      '<span class="legend"><i style="background:' + KIND_COLOR[k] + '"></i>' +
+      escapeHTML(label) + '</span>').join('') +
+    (band.gaps.length
+      ? '<span class="legend"><i class="legend-gap"></i>' + escapeHTML(gapWord) + '</span>'
+      : '') +
+    '</div>';
+
   const priv = band.privileges.length
     ? band.privileges.map(([lo, hi, modes]) =>
         '<li><span class="mono">' + lo + ' – ' + hi + ' MHz</span> — ' +
@@ -260,15 +274,20 @@ function bpRender() {
       '&nbsp;&middot;&nbsp; <span class="pill bad">no</span> none of it' +
     '</div>';
 
+  /* How the band is doing comes first, in a panel of its own, and what is
+     where on it second. */
+  document.getElementById('bp-cond').innerHTML =
+    band.personal === 'CB' ? cbConditions() : conditionBar(band);
+
   document.getElementById('bp-out').innerHTML =
     '<div class="panel">' +
       '<div class="spread"><h2 class="band-tag" style="margin:0;' + bandStyle(band.name) + '">' + bandSwatch(band.name) + escapeHTML(band.name) + '</h2>' +
       '<span class="mono tiny muted">' + band.low + ' – ' + band.high + ' MHz · ' +
         escapeHTML(band.group) + (band.personal ? ' · ' + escapeHTML(band.personal) + ', no license' : '') + '</span></div>' +
+      legend +
       '<div class="bandbar">' + bars + gaps + '</div>' +
       channelTicks(band) +
       '<div class="bandscale"><span>' + band.low + '</span><span>' + band.high + '</span></div>' +
-      (band.personal === 'CB' ? cbConditions() : conditionBar(band)) +
       '<div class="grid cols-2 mt">' +
         '<div><div class="panel-title">Your privileges — ' + escapeHTML(band.rule || '47 CFR 97.301') + '</div>' +
           '<ul class="privlist">' + priv + '</ul></div>' +
@@ -653,6 +672,7 @@ function psRender() {
    costs nothing beyond the one fetch this page makes at load. */
 
 let bpProp = null;
+let bpPropAsked = true;    // until the outlook answers, one way or the other
 /* The moon and the meteor calendar, kept apart from the outlook because they
    come from a clock rather than the network: they are on the page when the
    space weather is not. */
@@ -670,11 +690,12 @@ document.addEventListener('click', e => {
    and hour by hour. It costs no network of its own - the unit works it out
    from the reading the dashboard already fetched. */
 api('/api/propagation/outlook').then(d => {
+  bpPropAsked = false;
   bpProp = d.ok ? d : null;
   bpSky = (d.moon || d.meteors) ? {moon: d.moon || null, meteors: d.meteors || null} : null;
-  if ((bpProp || bpSky) && bpData) bpRender();       // it arrived after the first draw
+  if (bpData) bpRender();                            // it arrived after the first draw
   if (bpProp) psRender();                            // the CB fold's forecast
-}).catch(() => {});
+}).catch(() => { bpPropAsked = false; if (bpData) bpRender(); });
 
 function conditionsFor(band) {
   if (!bpProp) return null;
@@ -2916,6 +2937,7 @@ function conditionBar(band, given) {
   }
   const cond = given || conditionsFor(band);
   if (!cond || !cond.now) {
+    if (bpPropAsked) return '<div class="condbox"><div class="tiny muted">Reading the band conditions&hellip;</div></div>';
     return '<div class="condbox"><div class="tiny muted">Band conditions ' +
       'unavailable &mdash; the space-weather feed could not be reached.</div></div>';
   }

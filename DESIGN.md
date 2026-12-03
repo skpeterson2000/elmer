@@ -528,19 +528,33 @@ because they carry very different authority:
   class you picked from a list, and the dashboard tells you how long the
   license has left — flagging the last 90 days, and the two-year grace
   period after expiry during which you may not transmit but can still renew
-  without re-testing. The band plan used to draw a strip for each license
-  held - amateur, GMRS, commercial - under its controls, and since
-  2026-12-03 it does not: the dashboard line under the greeting says the
-  same thing where the operator looks first, nobody forgets their own
-  class, and the strip pushed the bands down the page. The commercial
-  license, which only the band plan drew, has a dashboard line of its own,
-  under the GMRS one, shown only when a commercial callsign is entered. The class picker
-  keeps its **verified** mark, and a station with no callsign still gets
-  the box to enter one, because that changes what the band plan draws. Only the class, the dates, the FRN and the town are kept; the
-  name and street address on the record are public but ELMER has no use for
-  them, so they are discarded. 47 CFR 97.301 and 97.305 per class. Anything
-  outside your class is hatched out on the bar and marked "no" in the table,
-  so the legal picture is never in doubt.
+  without re-testing. Only the class, the dates, the FRN and the town are
+  kept; the name and street address on the record are public but ELMER has
+  no use for them, so they are discarded. 47 CFR 97.301 and 97.305 per
+  class. Anything outside your class is hatched out on the bar and marked
+  "no" in the table, so the legal picture is never in doubt.
+
+  The band plan used to draw a strip for each license held - amateur,
+  GMRS, commercial - under its controls, and since 2026-12-03 it does not:
+  the dashboard line under the greeting says the same thing where the
+  operator looks first, nobody forgets their own class, and the strip
+  pushed the bands down the page. The commercial license, which only the
+  band plan drew, has a dashboard line of its own, under the GMRS one,
+  shown only when a commercial callsign is entered. The class picker keeps
+  its **verified** mark, and a station with no callsign still gets the box
+  to enter one, because that changes what the band plan draws.
+
+  The page is in the order somebody in the field reaches for things
+  (2026-12-03): the band buttons first, then how that band is doing now and
+  over the next 24 hours, in a panel of its own, then the bar with its key,
+  the privileges and the table, then the reach map. The key lists only the
+  kinds of activity on the band showing, and the hatching only where there
+  is some, because a key naming colors the bar does not have sends the eye
+  looking for them. The class picker, the coordinator, the printed charts
+  and the trip sheet were above the bands and are now at the foot of the
+  page: it opens on the class held and the coordinator for the QTH, so they
+  are settings, looked at once. The note for reading a class not held, or
+  none, or a visit, stays beside the chart it is about.
 
   Where the record comes from: the FCC itself. Its lookup API is gone, but
   the Universal Licensing System still publishes the whole database every
