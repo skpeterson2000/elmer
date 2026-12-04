@@ -150,6 +150,13 @@ FIGURES = [
     {"name": "log-contacts", "chapter": "activations", "url": "/logbook", "where": "#lb-list",
      "settle": 2.5, "seed": "field",
      "why": "The contacts, newest first, the duplicate struck through and not counted."},
+    {"name": "log-start", "chapter": "activations", "url": "/logbook", "where": "#lb-act",
+     "settle": 2.5, "seed": "log-home",
+     "setup": "localStorage.removeItem('elmer.logbook.program'); lbRenderAct()",
+     "why": "Nothing open: None offered first, with a label in place of a park, and nothing to start at home."},
+    {"name": "log-worked", "chapter": "activations", "url": "/logbook", "where": "#lb-worked-panel",
+     "settle": 2.5, "seed": "log-home",
+     "why": "What the log has worked: stations, states lit among the fifty, grid squares and a park hunted."},
     {"name": "outing", "chapter": "activations", "url": "/activations", "where": "#ot", "settle": 3.0,
      "seed": "field",
      "why": "A day out: two parks, each with its leg, its light, its bands and its weather."},
@@ -330,6 +337,40 @@ p = outing.plan(conn)
 p["weather"] = {"US-0716": {"temperature_f": 41, "wind_mph": 9, "wind_from": "NW",
                             "sky_text": "Partly Sunny", "rain_chance": 0.05}}
 db.kv_set(conn, outing.KEY, p)
+""" % str(ROOT)
+    subprocess.run([sys.executable, "-c", code], env=dict(os.environ, ELMER_STATE=str(state)), check=True)
+
+
+def seed_log_home(state):
+    """A log kept at home and on a day away, for the Log page's own figures:
+    contacts with their states and grid squares, a park hunted, and a Field
+    Day session that has ended. Example calls, in a throwaway state."""
+    code = r"""
+import sys
+from datetime import timedelta
+sys.path.insert(0, %r)
+from elmer import db, logbook
+conn = db.connect()
+conn.execute("UPDATE profile SET callsign = 'K0DEMO', name = 'Demo' WHERE id = 1")
+conn.commit()
+s = db.get_profile(conn)["settings"]
+s["location"] = {"lat": 46.6, "lon": -94.3, "grid": "EN26"}
+db.save_settings(conn, s)
+now = logbook.utc_now()
+fd = now - timedelta(days=9)
+logbook.start(conn, "none", "", "K0DEMO/P", "EN36", note="Field Day", now=fd)
+for i, (c, st, g) in enumerate([("W0AAA", "MN", "EN34"), ("K9BBB", "WI", "EN53"), ("N0CCC", "IA", "EN42"),
+                                ("W5DDD", "TX", "EM12"), ("K6EEE", "CA", "CM87")]):
+    logbook.add(conn, {"call": c, "band": "40m", "mode": "SSB", "their_state": st, "their_grid": g,
+                       "utc": fd + timedelta(minutes=9 * i + 4)})
+logbook.finish(conn, now=fd + timedelta(hours=3))
+for i, (c, b, m, st, g, ref) in enumerate([
+        ("W1AW", "20m", "CW", "CT", "FN31", ""), ("N4XYZ", "20m", "SSB", "FL", "EL96", ""),
+        ("KB9ZZZ", "20m", "SSB", "IL", "EN52", "US-4567"), ("VE3AAA", "40m", "CW", "ON", "FN03", ""),
+        ("W7FTE", "20m", "FT8", "WA", "CN87", ""), ("K0NET", "2m", "FM", "MN", "EN35", ""),
+        ("N8OHO", "40m", "SSB", "OH", "EN80", ""), ("K2NYC", "20m", "SSB", "NY", "FN30", "")]):
+    logbook.add(conn, {"call": c, "band": b, "mode": m, "their_state": st, "their_grid": g, "their_refs": ref,
+                       "utc": now - timedelta(days=6 - i * 0.7)})
 """ % str(ROOT)
     subprocess.run([sys.executable, "-c", code], env=dict(os.environ, ELMER_STATE=str(state)), check=True)
 
@@ -542,6 +583,7 @@ installreport.record(False, "System packages needed", "sudo apt-get install -y p
 
 SEEDS = {
     "field": seed_field,
+    "log-home": seed_log_home,
     "clock": lambda state: _unit(state),
     "clock-reach": lambda state: _unit(state, {"focus_band": "20 m", "clock_band": "20m"}),
     "clock-counts": lambda state: (_unit(state, {"clock_band_spots": True}), HEARD_HERE)[1],

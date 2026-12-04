@@ -932,21 +932,38 @@ Under each stop:
 
 ## The log
 
-Your contacts, kept on this unit under your account. Whoever is signed in sees their own log and nobody else's, at the unit or on a phone, so each person on a shared unit keeps a log of their own. Contacts made at home go in it, and so do the contacts of each activation, kept apart.
+Your contacts, kept on this unit under your account, whatever they were for: a chat across town, a net, a new state, a park. Whoever is signed in sees their own log and nobody else's, at the unit or on a phone, so each person on a shared unit keeps a log of their own.
+
+### Operating, with or without a program
+
+At home there is nothing to start: type the call under **Log a contact** and it goes in **Your log**. The **Operating** panel at the top is for operating somewhere else, and its **Program** starts at **None - just operating**:
+
+- **None** starts a *session* away from home - a Field Day site, the car, a cabin. Give it a label if you like ("Field Day", "the jeep at Lake Itasca"), the call you are signing (K0ABC/P), and the grid you are in. Its contacts carry that call and grid, and **ADIF** writes them in one file signed with both. Nothing is counted toward anything, and a second contact with a friend is not a duplicate. **End this session** goes back to your log.
+- **POTA** or **SOTA** starts an activation, below.
+
+The page remembers which program you last started, so an activator who starts a POTA activation every weekend finds POTA offered first.
+
+![Nothing open: None offered first, with a label in place of a park, and nothing to start at home](docs/screenshots/guide/log-start.png)
 
 ### Starting an activation
 
-Under **Start an activation**, choose POTA or SOTA, and name the park, both parks of a two-fer (US-1234, US-5678), or the summit. Type part of a name and the parks and summits this unit holds are offered. **Signing as** starts with the callsign on your account; change it if you are operating a club call. **Grid** starts with where the station is now, from the GPS if there is one; correct it if you are setting this up at home the night before. Press **Start**, and every contact you log goes to that activation until you press **End this activation**. Starting another ends the one before. An ended activation can be opened again from the list with **Carry on with it**.
+Choose POTA or SOTA under **Program**, and name the park, both parks of a two-fer (US-1234, US-5678), or the summit. Type part of a name and the parks and summits this unit holds are offered. **Signing as** starts with the callsign on your account; change it if you are operating a club call. **Grid** starts with where the station is now, from the GPS if there is one; correct it if you are setting this up at home the night before. Press **Start the activation**, and every contact you log goes to that activation until you press **End this activation**. Starting another ends the one before. An ended activation can be opened again from the list with **Carry on with it**.
 
 ![An activation under way: the count in its UTC day, a duplicate, a park-to-park, and a spot](docs/screenshots/guide/log-activation.png)
 
 ### Logging a contact
 
-Type their call and press Enter. The band, the frequency and the mode stay as they were from the last contact, because an activator calls on one frequency for an hour and should have to type the other station's call and nothing else. Type a frequency and the band follows it; a frequency on the wrong band is refused, in words. The reports start at 59 for phone and 599 for CW, and change with the mode until you type your own. **Their park or summit** is for a park-to-park or a summit-to-summit. The time is now, in UTC, unless you type one: four figures, like 1432, and a date beside it for a contact from another day. That is how a paper log is copied in afterwards.
+Type their call and press Enter. The band, the frequency and the mode stay as they were from the last contact, because an activator calls on one frequency for an hour and should have to type the other station's call and nothing else. Type a frequency and the band follows it; a frequency on the wrong band is refused, in words. The reports start at 59 for phone and 599 for CW, and change with the mode until you type your own. **Their park or summit** is for a station at one: a park-to-park, a summit-to-summit, or a park you are hunting from home. **State** and **Their grid** are for what the other station tells you, and they are what the **Worked** panel counts. The time is now, in UTC, unless you type one: four figures, like 1432, and a date beside it for a contact from another day. That is how a paper log is copied in afterwards.
 
 While you type a call, the line under the form says three things: whether it would be a duplicate, when you last worked that station, and the park it is spotted at in the latest POTA sample. The spotted park fills in **Their park or summit** on its own.
 
 **Correct** puts a contact back in the form to change; **×** deletes it, after asking.
+
+### Worked
+
+The **Worked** panel is what your log has worked, from every contact in it, at home, in sessions and in activations: the stations, the states among the fifty, lit on a map of their two letters, the grid squares, and the parks and summits hunted. When a contact adds one - a new state, a new grid square, a park - the line under the form says so as it is logged, once. It is worked, not confirmed: a confirmation is the other station's, and Logbook of the World's, and ELMER does not count one. A state counts when it is typed in **State** as its two letters, and a grid square when it is in **Their grid** or came from WSJT-X. Nothing here is a goal; it is what the log holds.
+
+![What the log has worked: stations, states lit among the fifty, grid squares and a park hunted](docs/screenshots/guide/log-worked.png)
 
 ### What counts
 
@@ -961,17 +978,18 @@ The big number is the contacts that count in this UTC day, against what the prog
 
 ### The files the programs take
 
-Each activation has its export buttons, on the activation itself and in the **Activations** list.
+Each activation and session has its export buttons, on it and in the **Activations and sessions** list.
 
 - **POTA:** **ADIF for** each park, one file per park, named as POTA asks: `CALL@PARK-YYYYMMDD.adi`. A two-fer is two files, each with every contact in it. Upload each at pota.app, on the **My Log Uploads** page.
 - **SOTA:** **SOTA CSV** in the format the SOTA database takes, one file for each UTC day the activation ran into, and **ADIF** beside it. Upload at sotadata.org.uk as an activator log.
+- **A session:** **ADIF**, one file of its contacts, signed with its call and grid.
 - **Every contact as ADIF**, under the list, is the whole log in one file, for a general logbook program or for Logbook of the World's TQSL.
 
 Each export is also kept on the unit, in the `logbook` folder of its state directory, so a file downloaded on the kiosk can be found again. ELMER holds no login to POTA or SOTA, and uploading is yours to do.
 
 ### From WSJT-X
 
-Tick **Contacts I log in WSJT-X or JTDX come to this log**, and each contact you log there arrives in your log: in the open activation if there is one, otherwise among the contacts made at home, marked **WSJT-X**. One account takes them at a time, because a contact belongs in one log; ticking it on yours takes them from whoever had them. ELMER hears WSJT-X through the same listener as the Band Plan's **heard here** spots, set up under **WSJT-X listener** on the Band Plan. If WSJT-X logs contacts that no account is taking, the panel says how many.
+Tick **Contacts I log in WSJT-X or JTDX come to this log**, and each contact you log there arrives in your log: in the open session or activation if there is one, otherwise in your log, marked **WSJT-X**. One account takes them at a time, because a contact belongs in one log; ticking it on yours takes them from whoever had them. ELMER hears WSJT-X through the same listener as the Band Plan's **heard here** spots, set up under **WSJT-X listener** on the Band Plan. If WSJT-X logs contacts that no account is taking, the panel says how many.
 
 ### Spotting yourself
 

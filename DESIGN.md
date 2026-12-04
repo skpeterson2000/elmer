@@ -2147,6 +2147,24 @@ counts them the way the program will, in the program's UTC day, and the
 page shows the day's end in the operator's own clock, with a warning in its
 last hour.
 
+**Any contact, not only a park's** (Scott, 2026-12-03: some operators
+make contact to make contact, or chase something else; there should be a
+None). At home nothing is started and a contact goes in "Your log". Away
+from home with no program, a session is an `activation` row with program
+`none`: no references, a label in its `note`, and the call and grid signed
+there, which its contacts and its one ADIF carry. It counts nothing, so it
+has no threshold and no duplicates - a second contact with a friend is a
+second contact. The start form offers None first until a program has been
+started in that browser, then the last one. The **Worked** panel counts
+what the whole log has worked - stations by their base call, the fifty
+states (DC and the provinces are not among them), grid squares by their
+four characters, parks and summits hunted - and a contact logged says what
+it added, once. It is worked, not confirmed: confirmations live in
+Logbook of the World, which `pota.py` explains ELMER does not log in to, so
+the panel says so and claims no award. The states are drawn as the fifty
+with the worked ones lit, because that is how a missing state is looked
+for, not as a count still to go.
+
 **Whose log.** Each account's own: `qso` and `activation` carry the
 account's id like every other personal table, so the log that loads is the
 signed-in account's, whether that is at the unit or on a phone talking to

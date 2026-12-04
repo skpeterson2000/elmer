@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-03
 
+- The log is for any contact, not only a park's or a summit's: at home nothing needs starting and contacts go in "Your log"; the Operating panel offers None - just operating - first, which away from home starts a session that carries the call and grid you sign with there and writes its own ADIF, with nothing counted and no duplicates; a Their grid box joins the form; and a Worked panel shows the stations, the states among the fifty, the grid squares, the parks and the summits the log has worked, worked rather than confirmed, with a new one said as it is logged.
 - The park card's test measures the band plan's reach map again at every press, rather than once: since the band's conditions moved above the map they fill in when the outlook arrives, which on CI's Windows runner came after the one measurement and moved the map out from under the press.
 - The CW lesson's test waits for a missed character to sound again before answering it, rather than three seconds: on CI's Windows runner the answer came first, was not taken, and the test looked one send behind.
 - Every release carries the User's Guide as a PDF beside the Windows zip, the same book a unit puts on its Library shelf with the release named in its footer, so the manual can be read or printed before anything is installed.

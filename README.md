@@ -239,7 +239,10 @@ The Library's search finds ELMER's own history and quotation cards, by what
 they say or who said it, and a printout can carry one in the space its last
 page leaves over — ELMER's choice or the operator's picks, never at the cost
 of a page.
-ELMER keeps a log now, each account its own: an activation is counted the
+ELMER keeps a log now, each account its own, for any contact: at home with
+nothing to start, in a session away with no program (Field Day, the car),
+with a Worked panel of the stations, states, grid squares, parks and
+summits it holds, worked rather than confirmed; an activation is counted the
 way POTA or SOTA will count it, in its UTC day, with duplicates struck
 through and the day's end shown in your own clock, and it exports an ADIF
 file per park as POTA names them and SOTA's CSV; WSJT-X's logged contacts

@@ -266,15 +266,28 @@ def get_activation(conn, activation_id):
     return _activation_row(row)
 
 
+# An activation with no program: operating away from home - a Field Day
+# site, the jeep, a cabin - for its own sake. Its contacts carry the call and
+# grid signed there; nothing is counted toward anything (Scott, 2026-12-03:
+# some operators make contact to make contact). At home nothing is started.
+NONE = "none"
+PROGRAMS = (NONE, "pota", "sota")
+
+
 def start(conn, program, refs, my_call, my_grid="", note="", now=None):
-    """Begin an activation, ending any this account still had open. Returns
-    the activation."""
+    """Begin an activation, or a session away with no program, ending any
+    this account still had open. Returns it. A session's `note` is its
+    label - "Field Day", "the jeep at Lake Itasca" - and it has no refs."""
     program = (program or "").lower()
-    if program not in ("pota", "sota"):
-        raise Refused("an activation is POTA or SOTA")
-    refs = clean_refs(",".join(refs) if isinstance(refs, list) else refs, program)
-    if not refs:
-        raise Refused("which park or summit? A park looks like US-1234 and a summit like W0D/BB-001")
+    if program not in PROGRAMS:
+        raise Refused("an activation is POTA or SOTA, or none at all")
+    if program == NONE:
+        refs = []
+        note = re.sub(r"\s+", " ", str(note or "")).strip()[:60]
+    else:
+        refs = clean_refs(",".join(refs) if isinstance(refs, list) else refs, program)
+        if not refs:
+            raise Refused("which park or summit? A park looks like US-1234 and a summit like W0D/BB-001")
     if program == "sota" and len(refs) > 1:
         raise Refused("a SOTA activation is one summit")
     call = clean_call(my_call)
@@ -506,8 +519,12 @@ def _dupe_key(row, program):
 def duplicate_of(conn, row, act=None):
     """The earlier contact this one repeats, by the program's rule, or None.
     At home - no activation - the same call, band and mode on the same UTC
-    day is called a duplicate, which is what a hunter's log usually means."""
+    day is called a duplicate, which is what a hunter's log usually means.
+    In a session with no program nothing is: a second contact with a friend
+    is a second contact, with nothing to count it against."""
     program = (act or {}).get("program") or "pota"
+    if program == NONE:
+        return None
     key = _dupe_key(row, program)
     mine = (row.get("utc") or "", row["id"])
     earlier = [o for o in contacts(conn, act["id"] if act else None)
@@ -520,6 +537,9 @@ def marked(rows, program="pota"):
     program will not count again."""
     seen, out = set(), []
     for row in sorted(rows, key=lambda r: (r.get("utc") or "", r.get("id") or 0)):
+        if program == NONE:
+            out.append(dict(row, dupe=False))
+            continue
         key = _dupe_key(row, program)
         out.append(dict(row, dupe=key in seen))
         seen.add(key)
@@ -531,7 +551,8 @@ def tally(act, rows, now=None):
     contacts, the ones that count, what the program asks for, and the
     park-to-park and summit-to-summit contacts among them."""
     program = (act or {}).get("program") or "pota"
-    needs = SOTA_NEEDS if program == "sota" else POTA_NEEDS
+    # With no program there is nothing asked for: the contacts, by UTC day.
+    needs = None if program == NONE else SOTA_NEEDS if program == "sota" else POTA_NEEDS
     days = {}
     for row in marked(rows, program):
         day = (row.get("utc") or "")[:10]
@@ -550,10 +571,66 @@ def tally(act, rows, now=None):
     out = sorted(days.values(), key=lambda d: d["day"])
     for d in out:
         d["needs"] = needs
-        d["made"] = d["counted"] >= needs
+        d["made"] = needs is not None and d["counted"] >= needs
     return {"program": program, "needs": needs, "days": out,
             "made": any(d["made"] for d in out), "total": sum(d["contacts"] for d in out),
             "clock": clock(now)}
+
+
+# --------------------------------------------------------------------------
+# what this log has worked
+# --------------------------------------------------------------------------
+
+# The fifty, for "of 50": Worked All States is these, and DC is not one.
+US_STATES = ("AL", "AK", "AZ", "AR", "CA", "CO", "CT", "DE", "FL", "GA", "HI", "ID", "IL", "IN", "IA",
+             "KS", "KY", "LA", "ME", "MD", "MA", "MI", "MN", "MS", "MO", "MT", "NE", "NV", "NH", "NJ",
+             "NM", "NY", "NC", "ND", "OH", "OK", "OR", "PA", "RI", "SC", "SD", "TN", "TX", "UT", "VT",
+             "VA", "WA", "WV", "WI", "WY")
+
+
+def _worked_keys(row):
+    """What one contact works: its station, its state, its grid square
+    (the four-character field and square), its parks and its summits."""
+    theirs = row.get("their_refs") or []
+    if isinstance(theirs, str):
+        theirs = [r for r in theirs.split(",") if r]
+    state = (row.get("their_state") or "").strip().upper()
+    grid = (row.get("their_grid") or "").strip()[:4].upper()
+    return {"stations": {base_call(row.get("call"))} - {""},
+            "states": {state} if state in US_STATES else set(),
+            "grids": {grid} if len(grid) == 4 and GRID.match(grid) else set(),
+            "parks": {r for r in theirs if program_of(r) == "pota"},
+            "summits": {r for r in theirs if program_of(r) == "sota"}}
+
+
+def worked(conn):
+    """Everything this account's log has worked, from every contact in it:
+    stations, US states, grid squares, parks and summits hunted. Worked,
+    not confirmed - a confirmation is the other station's, and Logbook of
+    the World's - and nothing here is a goal."""
+    sets = {k: set() for k in ("stations", "states", "grids", "parks", "summits")}
+    rows = contacts(conn, everything=True)
+    for row in rows:
+        for k, v in _worked_keys(row).items():
+            sets[k] |= v
+    out = {k: sorted(v) for k, v in sets.items()}
+    out["contacts"] = len(rows)
+    out["states_of"] = len(US_STATES)
+    return out
+
+
+def firsts(conn, row):
+    """What this contact worked that no other contact in the log had: a new
+    state, grid square, park or summit, and a station never worked before.
+    Said once, when it is logged; it is a fact about the log, not a prize."""
+    mine = _worked_keys(row)
+    before = {k: set() for k in mine}
+    for other in contacts(conn, everything=True):
+        if other["id"] == row["id"]:
+            continue
+        for k, v in _worked_keys(other).items():
+            before[k] |= v
+    return {k: sorted(v - before[k]) for k, v in mine.items() if v - before[k]}
 
 
 def glance(conn, now=None):
@@ -719,6 +796,18 @@ def pota_files(act, rows):
         out.append((name, adif(kept, act, ref, note=f"POTA activation of {ref} by {act['my_call']}, "
                                                     f"written by ELMER")))
     return out
+
+
+def session_file(act, rows):
+    """A session with no program: one ADIF of its contacts, signed with the
+    call and the grid it ran under, named for the call, the first UTC day
+    and its label."""
+    rows = sorted(rows, key=lambda r: (r.get("utc") or "", r.get("id") or 0))
+    day = parse_stamp(rows[0]["utc"]).strftime("%Y%m%d") if rows else utc_now().strftime("%Y%m%d")
+    label = re.sub(r"[^a-z0-9]+", "-", (act.get("note") or "").lower()).strip("-")[:30]
+    name = f"{_file_call(act['my_call'])}-{day}" + (f"-{label}" if label else "") + ".adi"
+    what = f"Operating as {act['my_call']}" + (f", {act['note']}" if act.get("note") else "")
+    return name, adif(rows, act, None, note=what + ", written by ELMER")
 
 
 def sota_days(rows):

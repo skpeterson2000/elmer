@@ -1,5 +1,6 @@
-/* The station log: the activation being worked, a contact at a time, and
-   how they stand with the program.
+/* The station log: a contact at a time, whatever it was for - at home with
+   nothing started, in a session away with no program, or in an activation,
+   counted the way its program counts.
 
    Everything here is the signed-in account's own, from /api/logbook, which
    fetches nothing: park names are the held lists', and a park-to-park is
@@ -21,7 +22,14 @@ const LB_KEEP = 'elmer.logbook.form';
    that is open. */
 const LB_START = (new URLSearchParams(location.search).get('start') || '').toUpperCase();
 
-function lbProgram(p) { return p === 'sota' ? 'SOTA' : 'POTA'; }
+/* The program the start form offers first: the one last started in this
+   browser, and None - just operating - until one has been. */
+const LB_PROGRAM = 'elmer.logbook.program';
+
+function lbProgram(p) { return p === 'none' ? 'Operating' : p === 'sota' ? 'SOTA' : 'POTA'; }
+
+/* A session with no program, named by its label or by where it is not. */
+function lbSessionName(a) { return a.note ? escapeHTML(a.note) : 'away from home'; }
 
 function lbRefsHTML(refs, names) {
   return (refs || []).map(r => {
@@ -52,12 +60,23 @@ function lbRender() {
   lbRenderAct();
   lbRenderEntry();
   lbRenderList();
+  lbRenderWorked();
   lbRenderPast();
   lbRenderWsjtx();
 }
 
 function lbRenderTally(t, open) {
   if (!t) return '';
+  if (t.program === 'none') {
+    // Nothing asked for: the contacts, by UTC day, as a fact.
+    const ds = t.days.length ? t.days : [{day: t.clock.day, contacts: 0, p2p: 0}];
+    return '<div class="lb-days mt" style="margin-top:.8rem">' + ds.map(d =>
+      '<div><div class="lb-count made" style="color:var(--text)">' + d.contacts + '<small> contact' +
+      (d.contacts === 1 ? '' : 's') + '</small></div><div class="tiny muted mono">' + escapeHTML(d.day) + ' UTC' +
+      (d.p2p ? ' &middot; ' + d.p2p + ' with a park or summit' : '') + '</div></div>').join('') + '</div>' +
+      '<p class="small muted" style="margin:.6rem 0 0;max-width:80ch">No program, so nothing is counted toward ' +
+      'anything: the contacts carry the call and grid above, and that is all.</p>';
+  }
   const days = t.days.length ? t.days : [{day: t.clock.day, counted: 0, contacts: 0, dupes: 0, p2p: 0, needs: t.needs}];
   const asks = t.program === 'sota'
     ? 'SOTA asks for ' + t.needs + ' different stations for the summit\'s points; one contact makes it an activation.'
@@ -97,6 +116,7 @@ function lbNextDay(day) {
 function lbExports(a) {
   if (!a || !a.contacts && !(lbState.contacts || []).length) return '';
   const base = '/api/logbook/export/' + a.id;
+  if (a.program === 'none') return '<a class="btn sm" href="' + base + '">ADIF</a>';
   if (a.program === 'sota') {
     /* The SOTA database takes each UTC day as a file of its own. */
     const days = ((a.tally || lbState.tally || {}).days || []).map(d => d.day);
@@ -118,18 +138,19 @@ function lbRenderAct() {
     const open = !a.ended;
     box.innerHTML =
       '<div class="spread"><div class="panel-title" style="margin:0">' +
-      (open ? 'Activating' : 'An activation, ended') + ' &middot; ' + lbProgram(a.program) + '</div>' +
+      (a.program === 'none' ? (open ? 'Operating' : 'A session, ended') + ' &middot; ' + lbSessionName(a)
+                            : (open ? 'Activating' : 'An activation, ended') + ' &middot; ' + lbProgram(a.program)) + '</div>' +
       '<span class="tiny muted mono">' + escapeHTML(a.my_call) + (a.my_grid ? ' &middot; ' + escapeHTML(a.my_grid) : '') +
       ' &middot; from ' + escapeHTML(a.started.slice(0, 10)) + ' ' + lbTime(a.started) + ' UTC' +
       (a.ended ? ' to ' + lbTime(a.ended) : '') + '</span></div>' +
       '<div style="margin-top:.5rem;font-size:1.05rem">' + lbRefsHTML(a.refs, s.names) + '</div>' +
       lbRenderTally(s.tally, open) +
       '<div class="row mt" style="margin-top:.8rem">' +
-      (open ? '<button class="btn sm" id="lb-finish">End this activation</button>'
+      (open ? '<button class="btn sm" id="lb-finish">End this ' + (a.program === 'none' ? 'session' : 'activation') + '</button>'
             : '<button class="btn sm" id="lb-resume">Carry on with it</button>' +
               ' <button class="btn sm ghost" id="lb-back">Back to the log</button>') +
       ' ' + lbExports(Object.assign({}, a, {contacts: s.contacts.length})) + '</div>' +
-      (open ? lbFieldExtras(a, s) : '');
+      (open && a.program !== 'none' ? lbFieldExtras(a, s) : '');
     lbWireSpot();
     const fin = document.getElementById('lb-finish');
     if (fin) fin.onclick = async () => { lbState = await api('/api/logbook/finish', {method: 'POST', body: '{}'}); lbRender(); };
@@ -157,14 +178,17 @@ function lbRenderAct() {
   }
   const d = s.defaults || {};
   box.innerHTML =
-    '<div class="panel-title">Start an activation</div>' +
-    '<p class="small muted" style="margin:.3rem 0 .7rem;max-width:80ch">Until you do, contacts go in the log as made ' +
-    'at home. Name the park, or both parks of a two-fer, or the summit.</p>' +
+    '<div class="panel-title">Operating</div>' +
+    '<p class="small muted" style="margin:.3rem 0 .7rem;max-width:80ch" id="lb-start-say"></p>' +
     '<div class="row" style="align-items:flex-end;gap:.8rem">' +
-    '<div class="field" style="margin:0"><label>Program</label><select id="lb-prog">' +
-    '<option value="pota">POTA</option><option value="sota">SOTA</option></select></div>' +
-    '<div class="field" style="margin:0;min-width:14rem;flex:1"><label for="lb-refs">Park or summit</label>' +
+    '<div class="field" style="margin:0"><label for="lb-prog">Program</label><select id="lb-prog">' +
+    '<option value="none">None - just operating</option><option value="pota">POTA</option>' +
+    '<option value="sota">SOTA</option></select></div>' +
+    '<div class="field" style="margin:0;min-width:14rem;flex:1" id="lb-refs-field"><label for="lb-refs">Park or summit</label>' +
     '<input id="lb-refs" spellcheck="false" placeholder="US-1234, or a name"></div>' +
+    '<div class="field" style="margin:0;min-width:14rem;flex:1" id="lb-label-field"><label for="lb-label">What or where ' +
+    '<span class="muted">(if you like)</span></label>' +
+    '<input id="lb-label" maxlength="60" placeholder="Field Day, the jeep at Lake Itasca"></div>' +
     '<div class="field" style="margin:0"><label for="lb-mycall">Signing as</label>' +
     '<input id="lb-mycall" spellcheck="false" style="width:9rem;text-transform:uppercase" value="' +
     escapeHTML(d.my_call || '') + '"></div>' +
@@ -174,14 +198,37 @@ function lbRenderAct() {
     '<div id="lb-ref-matches" class="row" style="margin-top:.5rem;gap:.4rem"></div>' +
     '<p class="tiny muted" style="margin:.4rem 0 0">The grid is where the station is now' +
     (d.where ? ' (' + escapeHTML(d.where) + ')' : '') + '; correct it if you are setting this up at home.</p>';
+  const prog = document.getElementById('lb-prog');
+  let last = '';
+  try { last = localStorage.getItem(LB_PROGRAM) || ''; } catch (e) { last = ''; }
+  prog.value = ['none', 'pota', 'sota'].includes(last) ? last : 'none';
   const refs = document.getElementById('lb-refs');
   if (LB_START && !refs.value) {
     refs.value = LB_START;
-    if (LB_START.indexOf('/') >= 0) document.getElementById('lb-prog').value = 'sota';
+    prog.value = LB_START.indexOf('/') >= 0 ? 'sota' : 'pota';
   }
+  prog.onchange = lbStartShape;
+  lbStartShape();
   let t = null;
   refs.oninput = () => { clearTimeout(t); t = setTimeout(lbRefSearch, 300); };
   document.getElementById('lb-start').onclick = lbStart;
+}
+
+/* The start form for the program picked: a park or a summit to name for
+   an activation; for none, a label if wanted, and words saying that at
+   home there is nothing to start at all. */
+function lbStartShape() {
+  const none = document.getElementById('lb-prog').value === 'none';
+  document.getElementById('lb-refs-field').hidden = none;
+  document.getElementById('lb-label-field').hidden = !none;
+  document.getElementById('lb-ref-matches').innerHTML = '';
+  document.getElementById('lb-start').textContent = none ? 'Start a session' : 'Start the activation';
+  document.getElementById('lb-start-say').textContent = none
+    ? 'At home there is nothing to start: log your contacts below. Away from home - a Field Day site, the car, ' +
+      'a cabin - start a session, and its contacts carry the call and grid you sign with there. Nothing is counted ' +
+      'toward a program.'
+    : 'An activation counts its contacts the way ' + lbProgram(document.getElementById('lb-prog').value) +
+      ' will and writes the file it takes. Name the park, or both parks of a two-fer, or the summit.';
 }
 
 async function lbRefSearch() {
@@ -209,15 +256,18 @@ async function lbRefSearch() {
 }
 
 async function lbStart() {
+  const program = document.getElementById('lb-prog').value;
   const body = {
-    program: document.getElementById('lb-prog').value,
-    refs: document.getElementById('lb-refs').value,
+    program: program,
+    refs: program === 'none' ? '' : document.getElementById('lb-refs').value,
+    note: program === 'none' ? document.getElementById('lb-label').value : '',
     my_call: document.getElementById('lb-mycall').value,
     my_grid: document.getElementById('lb-mygrid').value,
   };
   try {
     lbState = await api('/api/logbook/start', {method: 'POST', body: JSON.stringify(body)});
   } catch (e) { return; }
+  try { localStorage.setItem(LB_PROGRAM, program); } catch (e) { /* a private window keeps nothing */ }
   lbView = null;
   lbRender();
   document.getElementById('lb-call').focus();
@@ -298,7 +348,9 @@ function lbRenderEntry() {
   panel.hidden = looking && !lbEditing;
   const title = document.getElementById('lb-entry-title');
   title.textContent = lbEditing ? 'Correct a contact'
-    : a ? 'Log a contact at ' + a.refs.join(', ') : 'Log a contact at home';
+    : !a ? 'Log a contact'
+    : a.program === 'none' ? 'Log a contact' + (a.note ? ' - ' + a.note : ', away from home')
+    : 'Log a contact at ' + a.refs.join(', ');
   document.getElementById('lb-log').textContent = lbEditing ? 'Save the correction' : 'Log it';
   document.getElementById('lb-cancel-edit').hidden = !lbEditing;
 }
@@ -306,9 +358,13 @@ function lbRenderEntry() {
 function lbRenderList() {
   const s = lbState, a = s.activation;
   const rows = s.contacts || [];
-  document.getElementById('lb-list-title').textContent = a ? 'Contacts in this activation' : 'Contacts made at home';
+  document.getElementById('lb-list-title').textContent = !a ? 'Your log'
+    : a.program === 'none' ? 'Contacts in this session' : 'Contacts in this activation';
+  // Your log is the contacts made outside a session or an activation; those
+  // are kept with theirs, listed below.
   document.getElementById('lb-list-note').textContent = rows.length
-    ? rows.length + ' contact' + (rows.length === 1 ? '' : 's') + ', newest first' : '';
+    ? rows.length + ' contact' + (rows.length === 1 ? '' : 's') + ', newest first' +
+      (!a && (lbState.activations || []).length ? '; a session\'s or an activation\'s are with it, below' : '') : '';
   const box = document.getElementById('lb-list');
   if (!rows.length) {
     box.innerHTML = '<p class="small muted" style="margin:0">None yet.</p>';
@@ -336,24 +392,69 @@ function lbRenderList() {
   });
 }
 
+/* What the log has worked, from every contact in it: worked, not
+   confirmed, and no goal set - the fifty states are shown because that is
+   how a state is looked for, not as a count to go. */
+const LB_STATES = ['AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS',
+  'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH',
+  'OK', 'OR', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'];
+
+function lbRenderWorked() {
+  const w = lbState.worked;
+  const box = document.getElementById('lb-worked');
+  if (!box) return;
+  if (!w || !w.contacts) {
+    box.innerHTML = '<p class="small muted" style="margin:0">Once there are contacts in the log, what they have ' +
+      'worked is here: stations, states, grid squares, parks and summits.</p>';
+    return;
+  }
+  const one = (n, word, words) => '<div><div class="n">' + n + '</div><div class="tiny muted">' + (n === 1 ? word : words) + '</div></div>';
+  const list = (items, max) => items.length > max
+    ? escapeHTML(items.slice(0, max).join(' ')) + ' <span class="muted">and ' + (items.length - max) + ' more</span>'
+    : escapeHTML(items.join(' '));
+  const lit = new Set(w.states);
+  box.innerHTML =
+    '<div class="lb-worked">' + one(w.stations.length, 'station', 'stations') +
+    one(w.states.length, 'state of ' + w.states_of, 'states of ' + w.states_of) +
+    one(w.grids.length, 'grid square', 'grid squares') + one(w.parks.length, 'park', 'parks') +
+    one(w.summits.length, 'summit', 'summits') + '</div>' +
+    '<div class="lb-states" aria-label="The states worked">' + LB_STATES.map(st =>
+      '<span' + (lit.has(st) ? ' class="on"' : '') + '>' + st + '</span>').join('') + '</div>' +
+    (w.grids.length ? '<p class="small" style="margin:.6rem 0 0"><span class="muted">Grid squares:</span> <span class="mono">' +
+      list(w.grids, 60) + '</span></p>' : '') +
+    (w.parks.length ? '<p class="small" style="margin:.3rem 0 0"><span class="muted">Parks:</span> <span class="mono">' +
+      list(w.parks, 40) + '</span></p>' : '') +
+    (w.summits.length ? '<p class="small" style="margin:.3rem 0 0"><span class="muted">Summits:</span> <span class="mono">' +
+      list(w.summits, 40) + '</span></p>' : '') +
+    '<p class="tiny muted" style="margin:.6rem 0 0;max-width:80ch">From the ' + w.contacts + ' contact' +
+    (w.contacts === 1 ? '' : 's') + ' in this log: worked, not confirmed. A confirmation is the other ' +
+    'station\'s, and Logbook of the World\'s. A state counts when it is typed in the State box, and a grid ' +
+    'square when it is in Their grid or came from WSJT-X.</p>';
+}
+
 function lbRenderPast() {
   const box = document.getElementById('lb-past');
   const acts = lbState.activations || [];
   const home = '<p class="small" style="margin:.2rem 0 .6rem">' +
-    (lbState.home_count ? lbState.home_count + ' contact' + (lbState.home_count === 1 ? '' : 's') + ' made at home. ' : '') +
+    (lbState.home_count ? lbState.home_count + ' contact' + (lbState.home_count === 1 ? '' : 's') +
+      ' outside a session or an activation. ' : '') +
     (lbView || (lbState.activation && lbState.activation.ended) ? '<a href="#" id="lb-home">Back to the log</a>' : '') + '</p>';
   if (!acts.length) {
-    box.innerHTML = home + '<p class="small muted" style="margin:0">None yet. The first one starts at the top of the page.</p>';
+    box.innerHTML = home + '<p class="small muted" style="margin:0">None yet. One starts at the top of the page, ' +
+      'when you are away from home or at a park or a summit.</p>';
   } else {
     box.innerHTML = home + '<table class="data"><thead><tr><th>Started</th><th>Where</th><th>Contacts</th>' +
       '<th>Counted</th><th></th></tr></thead><tbody>' + acts.map(a => {
         const best = a.tally.days.reduce((m, d) => Math.max(m, d.counted), 0);
         return '<tr><td class="mono">' + escapeHTML(a.started.slice(0, 10)) + ' ' + lbTime(a.started) + '</td>' +
-          '<td>' + lbProgram(a.program) + ' ' + lbRefsHTML(a.refs, a.names) + (a.ended ? '' : ' <span class="pill info">open</span>') + '</td>' +
+          '<td>' + lbProgram(a.program) + ' ' + (a.program === 'none' ? lbSessionName(a) : lbRefsHTML(a.refs, a.names)) +
+          (a.ended ? '' : ' <span class="pill info">open</span>') + '</td>' +
           '<td class="mono">' + a.contacts + '</td>' +
-          '<td class="mono">' + (a.tally.made ? '<span class="pill good">' + best + ' of ' + a.tally.needs + '</span>'
-                                              : best + ' of ' + a.tally.needs) +
-          (a.tally.days.length > 1 ? ' <span class="tiny muted">best of ' + a.tally.days.length + ' UTC days</span>' : '') + '</td>' +
+          // A session counts nothing toward anything, so there is nothing to say here.
+          '<td class="mono">' + (a.program === 'none' ? '<span class="muted">-</span>'
+            : (a.tally.made ? '<span class="pill good">' + best + ' of ' + a.tally.needs + '</span>'
+                            : best + ' of ' + a.tally.needs) +
+              (a.tally.days.length > 1 ? ' <span class="tiny muted">best of ' + a.tally.days.length + ' UTC days</span>' : '')) + '</td>' +
           '<td style="white-space:nowrap"><button class="btn sm" data-open="' + a.id + '">Open</button> ' +
           (a.contacts ? lbExports(a) + ' ' : '') +
           '<button class="btn sm ghost" data-drop="' + a.id + '" title="delete this activation and its contacts">&times;</button></td></tr>';
@@ -366,7 +467,9 @@ function lbRenderPast() {
   });
   box.querySelectorAll('[data-drop]').forEach(b => b.onclick = async () => {
     const a = acts.find(x => x.id === +b.dataset.drop);
-    if (!a || !confirm('Delete the activation at ' + a.refs.join(', ') + ' and its ' + a.contacts + ' contact' +
+    if (!a || !confirm('Delete ' + (a.program === 'none' ? 'the session ' + (a.note || 'away from home')
+                                                          : 'the activation at ' + a.refs.join(', ')) +
+                       ' and its ' + a.contacts + ' contact' +
                        (a.contacts === 1 ? '' : 's') + '? Export it first if you have not uploaded it.')) return;
     lbState = await api('/api/logbook/activation/' + a.id + '/delete', {method: 'POST', body: '{}'});
     if (lbView === a.id) lbView = null;
@@ -396,8 +499,8 @@ function lbRenderWsjtx() {
     'Contacts I log in WSJT-X or JTDX come to this log</label>' +
     '<p class="tiny muted" style="margin:.2rem 0 0;max-width:80ch">' + words + after +
     (w.someone ? ' Another account on this unit is taking them now; ticking this takes them for yours instead.' : '') +
-    ' One account at a time, because a contact belongs in one log. It goes to the open activation, or to the ' +
-    'contacts made at home.</p>';
+    ' One account at a time, because a contact belongs in one log. It goes to the open session or activation, ' +
+    'or to your log when none is open.</p>';
   document.getElementById('lb-wsjtx-on').onchange = async e => {
     lbState = await api('/api/logbook/wsjtx', {method: 'POST', body: JSON.stringify({on: e.target.checked})});
     lbRender();
@@ -443,7 +546,7 @@ function lbDefaultReports(force) {
 }
 
 function lbClearCall() {
-  for (const id of ['lb-call', 'lb-their', 'lb-state', 'lb-name', 'lb-note', 'lb-time', 'lb-date']) {
+  for (const id of ['lb-call', 'lb-their', 'lb-state', 'lb-grid', 'lb-name', 'lb-note', 'lb-time', 'lb-date']) {
     document.getElementById(id).value = '';
   }
   document.getElementById('lb-check').textContent = '';
@@ -465,7 +568,7 @@ async function lbSubmit(e) {
       say.innerHTML = lbState.dupe
         ? '<span style="color:var(--amber)">Logged ' + escapeHTML(body.call) + ' - a duplicate of ' +
           lbTime(lbState.dupe.utc) + ' UTC, so it is not counted again.</span>'
-        : 'Logged ' + escapeHTML(body.call) + '.';
+        : 'Logged ' + escapeHTML(body.call) + '.' + lbFirsts(lbState.new);
     }
   } catch (err) {
     say.innerHTML = err && err.refusal ? '<span style="color:var(--amber)">' + escapeHTML(err.message) + '</span>' : '';
@@ -477,6 +580,19 @@ async function lbSubmit(e) {
   document.getElementById('lb-call').focus();
 }
 
+/* What a contact added to the log, said once, plainly: a station never
+   worked before, a new state, grid square, park or summit. */
+function lbFirsts(n) {
+  if (!n) return '';
+  const said = [];
+  if (n.states) said.push('a new state, ' + n.states.join(', '));
+  if (n.grids) said.push('a new grid square, ' + n.grids.join(', '));
+  if (n.parks) said.push('a new park, ' + n.parks.join(', '));
+  if (n.summits) said.push('a new summit, ' + n.summits.join(', '));
+  if (n.stations && !said.length) said.push('the first contact with ' + n.stations.join(', '));
+  return said.length ? ' <span class="muted">' + escapeHTML(said.join('; ')) + '.</span>' : '';
+}
+
 function lbEdit(id) {
   const r = (lbState.contacts || []).find(x => x.id === id);
   if (!r) return;
@@ -484,7 +600,7 @@ function lbEdit(id) {
   const set = (elId, v) => { document.getElementById(elId).value = v == null ? '' : v; };
   set('lb-call', r.call); set('lb-band', r.band); set('lb-freq', r.freq_khz || ''); set('lb-mode', r.mode);
   set('lb-sent', r.rst_sent); set('lb-rcvd', r.rst_rcvd); set('lb-their', (r.their_refs || []).join(', '));
-  set('lb-state', r.their_state); set('lb-name', r.name); set('lb-note', r.note);
+  set('lb-state', r.their_state); set('lb-grid', r.their_grid); set('lb-name', r.name); set('lb-note', r.note);
   set('lb-time', r.utc.slice(11, 13) + r.utc.slice(14, 16)); set('lb-date', r.utc.slice(0, 10));
   document.getElementById('lb-sent').dataset.typed = '1';
   document.getElementById('lb-rcvd').dataset.typed = '1';

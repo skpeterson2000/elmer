@@ -17,15 +17,25 @@
   table.data td.lb-dupe, table.data tr.lb-dupe td { color: var(--dimmer); text-decoration: line-through; }
   table.data tr.lb-dupe td.lb-keep { text-decoration: none; }
   .lb-tabs a { margin-right: .4rem; }
+  /* The fifty states, each its two letters: lit when worked. */
+  .lb-states { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.4rem, 1fr)); gap: .2rem;
+               max-width: 34rem; margin-top: .35rem; }
+  .lb-states span { font: .8rem var(--mono); text-align: center; padding: .15rem 0; border-radius: .3rem;
+                    color: var(--dimmer); border: 1px solid var(--line); }
+  .lb-states span.on { color: var(--text); background: rgba(80, 160, 120, .22); border-color: var(--green); }
+  .lb-worked { display: flex; flex-wrap: wrap; gap: 1.2rem 2.4rem; }
+  .lb-worked .n { font: 1.6rem var(--mono); line-height: 1.1; }
   @media (max-width: 40rem) { .lb-form .wide { grid-column: span 1; } .lb-count { font-size: 2rem; } }
 </style>
 
 <h1>Log</h1>
 <p class="muted small" style="max-width:74ch">
-  Your contacts, kept on this unit under your account. Start an activation at a
-  park or a summit and the log counts the contacts the way the program will,
-  in its UTC day, and writes the file it takes. Contacts made at home go in the
-  same log, outside any activation.
+  Your contacts, kept on this unit under your account, whatever they were for:
+  a chat across town, a net, a new state, a park. Log them below; nothing needs
+  starting. Operating away from home, start a session so its contacts carry the
+  call and grid you sign with there. At a park or a summit, start an activation
+  and the log counts the contacts the way the program will, in its UTC day, and
+  writes the file it takes.
 </p>
 
 {#- What is being worked from: the open activation, or the form that starts
@@ -70,11 +80,15 @@
       </div>
       <div class="field">
         <label for="lb-their">Their park or summit</label>
-        <input id="lb-their" name="their_refs" spellcheck="false" placeholder="park-to-park">
+        <input id="lb-their" name="their_refs" spellcheck="false" placeholder="if they are at one">
       </div>
       <div class="field">
         <label for="lb-state">State</label>
         <input id="lb-state" name="their_state" maxlength="8" spellcheck="false">
+      </div>
+      <div class="field">
+        <label for="lb-grid">Their grid</label>
+        <input id="lb-grid" name="their_grid" maxlength="6" spellcheck="false" placeholder="EN35">
       </div>
       <div class="field">
         <label for="lb-name">Name</label>
@@ -110,8 +124,15 @@
   <div id="lb-list" class="mt" style="margin-top:.6rem;overflow-x:auto"></div>
 </div>
 
+{#- What the log has worked: stations, states, grid squares, parks and
+    summits, from every contact in it. Filled by logbook.js. -#}
+<div class="panel mt" id="lb-worked-panel">
+  <div class="panel-title">Worked</div>
+  <div id="lb-worked"></div>
+</div>
+
 <div class="panel mt">
-  <div class="panel-title">Activations</div>
+  <div class="panel-title">Activations and sessions</div>
   <div id="lb-past" style="overflow-x:auto"></div>
   <p class="tiny muted" style="margin:.7rem 0 0;max-width:80ch">
     Each export is also kept on this unit, in the <span class="mono">logbook</span> folder of its state

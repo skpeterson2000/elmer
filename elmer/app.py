@@ -2308,6 +2308,7 @@ def _logbook_state(connection, activation_id=None):
         "activations": [dict(a, names=_logbook_names(a["refs"])) for a in logbook.activations(connection, 30)],
         "home_count": connection.execute("SELECT COUNT(*) c FROM qso WHERE user_id = ? AND activation_id IS NULL",
                                          (connection.user_id,)).fetchone()["c"],
+        "worked": logbook.worked(connection),
         "defaults": _logbook_defaults(connection),
         "wsjtx": {"mine": taker == connection.user_id, "someone": bool(taker) and taker != connection.user_id,
                   "listening": listener["listening"], "where": listener["where"],
@@ -2350,8 +2351,11 @@ def api_logbook_start():
                             body.get("my_grid") or "", body.get("note") or "")
     except logbook.Refused as exc:
         return _logbook_refused(exc)
-    log.info("station log: an activation begun (%s, %d reference%s)", act["program"].upper(),
-             len(act["refs"]), "" if len(act["refs"]) == 1 else "s")
+    if act["program"] == logbook.NONE:
+        log.info("station log: a session away begun, with no program")
+    else:
+        log.info("station log: an activation begun (%s, %d reference%s)", act["program"].upper(),
+                 len(act["refs"]), "" if len(act["refs"]) == 1 else "s")
     return jsonify(_logbook_state(connection))
 
 
@@ -2405,8 +2409,10 @@ def api_logbook_check():
              "band": (request.args.get("band") or "").replace(" ", "").lower(),
              "mode": (request.args.get("mode") or "").upper(), "their_refs": theirs}
     key = logbook._dupe_key(probe, program)
-    dupe = next((r for r in logbook.contacts(connection, act["id"] if act else None)
-                 if logbook._dupe_key(r, program) == key), None)
+    # A session with no program has no duplicates (logbook.duplicate_of).
+    dupe = None if program == logbook.NONE else next(
+        (r for r in logbook.contacts(connection, act["id"] if act else None)
+         if logbook._dupe_key(r, program) == key), None)
     before = [r for r in logbook.worked_before(connection, call) if not dupe or r["id"] != dupe["id"]]
     return jsonify({"ok": True, "call": call, "dupe": dupe, "before": before,
                     "spotted": logbook.spotted(call, spotlog.live().get("spots"))})
@@ -2417,11 +2423,12 @@ def api_logbook_add():
     connection = conn()
     body = request.get_json(silent=True) or {}
     try:
-        _row, dupe = logbook.add(connection, body)
+        row, dupe = logbook.add(connection, body)
     except logbook.Refused as exc:
         return _logbook_refused(exc)
     state = _logbook_state(connection)
     state["dupe"] = dupe
+    state["new"] = logbook.firsts(connection, row)
     return jsonify(state)
 
 
@@ -2513,7 +2520,7 @@ def _logbook_file(name, text, kind):
 def api_logbook_export(activation_id):
     """The file the program takes: an ADIF per park for POTA (?ref= picks
     the park of a two-fer), SOTA's CSV for a summit, or ?format=adi for a
-    summit's contacts as ADIF."""
+    summit's contacts as ADIF. A session with no program is one ADIF."""
     connection = conn()
     act = logbook.get_activation(connection, activation_id)
     if not act:
@@ -2521,6 +2528,9 @@ def api_logbook_export(activation_id):
     rows = logbook.contacts(connection, act["id"])
     if not rows:
         return jsonify({"ok": False, "message": "there are no contacts in this activation to write"}), 400
+    if act["program"] == logbook.NONE:
+        name, text = logbook.session_file(act, rows)
+        return _logbook_file(name, text, "text/plain")
     if act["program"] == "sota":
         # The SOTA database takes each UTC day's activation as its own file.
         day = request.args.get("day") or logbook.sota_days(rows)[0]
