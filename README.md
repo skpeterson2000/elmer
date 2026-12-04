@@ -23,6 +23,10 @@ phones or across a hall of a hundred tables from one more. It runs on a
 Raspberry Pi, a Linux box or a Windows laptop, and the browser on any phone
 or laptop on the same network is the screen.
 
+**Read first:** [the User's Guide](USER-GUIDE.md), and the quick start for
+[a Raspberry Pi](docs/quickstart-pi.md), [Linux](docs/quickstart-linux.md) or
+[Windows](docs/quickstart-windows.md).
+
 **License:** [PolyForm Noncommercial 1.0.0](LICENSE) — free for personal
 study, clubs, schools and other noncommercial use; not for commercial use;
 deliberately not an OSI open-source license.
