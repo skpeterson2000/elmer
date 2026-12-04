@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-03
 
+- The park card's test measures the band plan's reach map again at every press, rather than once: since the band's conditions moved above the map they fill in when the outlook arrives, which on CI's Windows runner came after the one measurement and moved the map out from under the press.
 - The CW lesson's test waits for a missed character to sound again before answering it, rather than three seconds: on CI's Windows runner the answer came first, was not taken, and the test looked one send behind.
 - Every release carries the User's Guide as a PDF beside the Windows zip, the same book a unit puts on its Library shelf with the release named in its footer, so the manual can be read or printed before anything is installed.
 - The README links the User's Guide and the quick starts for a Raspberry Pi, Linux and Windows on its first screen, under the description, rather than only further down where a visitor to the repository did not find them.

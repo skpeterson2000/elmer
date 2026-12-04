@@ -75,23 +75,29 @@ BANDPLAN = STUB + r"""
   bpReachBind();
   const canvas = document.getElementById('bp-reach-map');
   canvas.setPointerCapture = () => {};          // synthetic pointers are not capturable
-  const r = canvas.getBoundingClientRect(), k = canvas.width / r.width;
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
   // The stand-in tree is laid again before every press: the map's own spots
   // arriving late redraw the layer, and a redraw starts its trees afresh -
-  // on a busy Windows runner that took the tree away before the press.
-  const tree = () => { bpSpotHits = [{x: (cx - r.left) * k, y: (cy - r.top) * k, kind: 'pota', age: 3,
-                                      s: {ref: 'US-0001', call: 'W0TST', name: 'Test State Park'}}]; };
-  const press = (x0, y0, x1, y1) => {
-    tree();
-    canvas.dispatchEvent(new PointerEvent('pointerdown', {clientX: x0, clientY: y0, pointerId: 7, bubbles: true}));
-    canvas.dispatchEvent(new PointerEvent('pointerup', {clientX: x1, clientY: y1, pointerId: 7, bubbles: true}));
+  // on a busy Windows runner that took the tree away before the press. And
+  // the map is measured again at every press: the band's conditions above
+  // it fill in when the outlook arrives, which on that runner came after a
+  // measurement taken once, and moved the map out from under the press
+  // (2026-12-04).
+  const tree = r => { const k = canvas.width / r.width;
+    bpSpotHits = [{x: r.width / 2 * k, y: r.height / 2 * k, kind: 'pota', age: 3,
+                   s: {ref: 'US-0001', call: 'W0TST', name: 'Test State Park'}}]; };
+  // From and to, as offsets from the map's middle; corner: near its top left.
+  const press = (dx0, dy0, dx1, dy1, corner) => {
+    const r = canvas.getBoundingClientRect();
+    tree(r);
+    const ox = corner ? r.left + 20 : r.left + r.width / 2, oy = corner ? r.top + 20 : r.top + r.height / 2;
+    canvas.dispatchEvent(new PointerEvent('pointerdown', {clientX: ox + dx0, clientY: oy + dy0, pointerId: 7, bubbles: true}));
+    canvas.dispatchEvent(new PointerEvent('pointerup', {clientX: ox + dx1, clientY: oy + dy1, pointerId: 7, bubbles: true}));
   };
   const box = document.getElementById('bp-park');
-  press(cx - 60, cy, cx, cy);                    // a drag that ends on the tree
+  press(-60, 0, 0, 0);                           // a drag that ends on the tree
   const afterDrag = !box.hidden;
   await wait(400);                               // past the double-tap window
-  press(cx, cy, cx, cy);                         // a press on it
+  press(0, 0, 0, 0);                             // a press on it
   const card = document.getElementById('bp-park-card');
   await until(() => !box.hidden && card.querySelector('b'), 8000);
   const opened = {set: box.classList.contains('park-box') && box.classList.contains('arrive'), shown: !box.hidden, name: (card.querySelector('b') || {}).textContent || '',
@@ -99,7 +105,7 @@ BANDPLAN = STUB + r"""
                   spotsNamed: card.textContent.includes('Boat launch'), asked: window.__asked.slice(),
                   links: [...card.querySelectorAll('a.btn')].map(a => [a.textContent, a.href, a.target])};
   await wait(400);
-  press(r.left + 20, r.top + 20, r.left + 20, r.top + 20);   // empty map
+  press(0, 0, 0, 0, true);                       // empty map
   const emptyAsked = window.__asked.length;
   document.getElementById('bp-park-shut').click();
   return JSON.stringify({afterDrag, opened, emptyAsked, closed: box.hidden});
