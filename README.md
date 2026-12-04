@@ -128,7 +128,10 @@ indexed and searched like any book and opened in the same reader, so a
 kiosk with no file manager still has it: built from the file when ELMER
 starts, and rebuilt when the text changes with an update. It is never
 removed from the Library; it can go on the shelf like any book, and a copy
-deleted from the folder by hand comes back when ELMER next starts.
+deleted from the folder by hand comes back when ELMER next starts. Every
+[release](https://github.com/skpeterson2000/elmer/releases/latest) carries
+the same book as `ELMER-Users-Guide.pdf`, to read or print before anything
+is installed.
 
 **What it fetches, and what it does not.** Space weather, the ionosonde
 record, the coordinator's plan, the weather at the golf course, the POTA

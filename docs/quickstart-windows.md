@@ -11,6 +11,9 @@ All…*, and put the folder anywhere that is not OneDrive — `C:\ELMER` or your
 Documents folder are both fine. (OneDrive syncs the database out from under
 the program; the installer warns about it too.)
 
+Beside the zip on the same page is `ELMER-Users-Guide.pdf`, the manual, if
+you would like to read it first or print it.
+
 The zip carries its own Python — the official one from python.org, signed by
 the Python Software Foundation — so Windows does not put up its "unrecognized
 app" screen, and nothing is installed on your machine.

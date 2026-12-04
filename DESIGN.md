@@ -6867,11 +6867,15 @@ actually does.
 
 **The short way: the portable zip.** `tools/build_windows_zip.ps1` builds
 `ELMER-windows-<build>.zip` on a Windows runner, through
-`.github/workflows/release.yml`, for every tag that starts with `v` — and
-the first such tag has not been cut yet, so until it appears on the
-repository's *Releases* page the way in is the clone below. When it is
-there: unzip it anywhere, double-click `elmer.cmd`, and ELMER opens in your
-browser. Nothing is installed: the zip
+`.github/workflows/release.yml`, for every tag that starts with `v`, and
+attaches it to that release on the repository's *Releases* page. Unzip it
+anywhere, double-click `elmer.cmd`, and ELMER opens in your browser. The
+User's Guide goes beside it as `ELMER-Users-Guide.pdf` (Scott,
+2026-12-03), built on a Linux runner by `tools/guide_pdf.py` with the same
+`manual.build` a unit uses for its Library shelf, the tag and commit in its
+footer, so the manual can be read or printed before anything is installed.
+The Windows job waits for the guide and attaches both in one step, because
+two jobs each attaching to a release neither has made yet can make two. Nothing is installed: the zip
 carries its own Python (the official embeddable one from python.org, signed
 by the Python Software Foundation, which is why Windows does not put up its
 "unrecognized app" screen the way it would for a home-made `.exe`), with
