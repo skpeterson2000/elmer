@@ -181,6 +181,19 @@ def the_jacket():
     check("#14 insulated is #14 bare times the factor", thhn["k"], round(bare["k"] * C.INSULATED_K, 4))
     check("  zip cord is insulated, magnet wire's enamel is not counted",
           (zip18["insulated"], zip18["k"] < bare["k"], enamel["insulated"], enamel["k"] == bare["k"]), (True, True, False, True))
+    sil = [C.describe("sil%d" % g, 7.15) for g in (14, 16, 18, 20)]
+    check("silicone wire in four gauges, by the copper's diameter",
+          [(c["key"], c["od_mm"]) for c in sil], [("sil14", 1.63), ("sil16", 1.29), ("sil18", 1.02), ("sil20", 0.812)])
+    check("  each insulated, cut shorter than bare by the same factor as THHN at #14",
+          (all(c["insulated"] for c in sil), sil[0]["k"]), (True, thhn["k"]))
+    check("  says to cut long and trim, and to pad it where it rubs",
+          all("cut a little long and trim" in C.INDEX[c["key"]]["caution"] and "pad where it rubs" in
+              C.INDEX[c["key"]]["caution"] for c in sil), True)
+    check("  cites the AUXFOG's table, and is offered for a dipole",
+          ("p. D-7" in [s["where"] for s in C.sources("sil16")], "sil16" in [o["key"] for o in C.options(7.15, "dipole")]),
+          (True, True))
+    check("  and is on Make Contact's list of what may be on hand",
+          {"sil14", "sil20"} <= {c["key"] for c in C.improvised()}, True)
     check("  both cite the AUXFOG's page and table",
           [s["where"] for s in C.sources("wire14i") if s["file"].startswith("AUXFOG")], ["p. D-6", "p. D-7"])
     check("the cut sheet's #14 insulated dipole is AUXFOG's 7.200 MHz length, to a foot",

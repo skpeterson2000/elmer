@@ -24,6 +24,24 @@ tube dipole comes out under the 468/f that wire wants.
 """
 import math
 
+def _silicone(awg, od_mm, note):
+    """One gauge of silicone wire: what is the same for every gauge, said once."""
+    return {"key": "sil%d" % awg, "label": "#%d AWG silicone wire (fine-stranded, tinned)" % awg,
+            "od_mm": od_mm, "material": "copper", "sigma": 1.00, "insulated": True,
+            "found": "the hobby shop's battery-lead and RC wire, and the spools sold online by "
+                     "the gauge, often in red and black",
+            "work": "The jacket is soft and strips cleanly with a sharp stripper or a blade "
+                    "drawn round it. The strands are hair-fine: twist them tight and tin "
+                    "them before soldering, or a stray strand ends up where it should not.",
+            "note": note,
+            "caution": "Its silicone jacket is thicker than THHN's, so it makes the wire "
+                       "electrically longer than the AUXFOG's insulated #14. The Lab's length "
+                       "allows for a jacket by that table, so cut a little long and trim. "
+                       "Silicone is soft: a rough branch or a sharp edge cuts through it, so "
+                       "pad where it rubs. Fine strands are not a strength member: over a long "
+                       "span, give it a support line, or a spring at one end."}
+
+
 # Everything here is stuff somebody can actually get hold of, with the real
 # outside diameter rather than the nominal name. Copper tube is named by its
 # bore, so half-inch pipe is 15.9 mm across the outside, not 12.7.
@@ -206,6 +224,22 @@ CONDUCTORS = [
      "caution": "Thin enough that the Lab's loss is worth reading, and the "
                 "Lab's length allows for its jacket as for the 18 AWG's. Weak in a long "
                 "span: support it, or keep it short."},
+    # Silicone wire: hundreds of hair-fine tinned strands in a thick, soft
+    # silicone jacket, sold by the gauge for RC models and battery leads, and
+    # bought for portable antennas because it coils without kinks and pays
+    # out without memory. Sized by the copper's gauge (14 AWG 1.628 mm,
+    # 16 AWG 1.291, 18 AWG 1.024, 20 AWG 0.812); the jacket is not counted
+    # in the thickness, only in the cut (Scott, 2026-12-03: all four, as
+    # one never knows what is on hand).
+    _silicone(14, 1.63, "The #14 the books assume, in a jacket that stays limp: a dipole or "
+                        "end-fed that coils up without kinks and pays out without memory, warm "
+                        "or cold."),
+    _silicone(16, 1.29, "A little lighter than #14 and as easy to handle: a portable dipole or "
+                        "end-fed that lives in a bag."),
+    _silicone(18, 1.02, "Light enough for a backpack or a branch, and still easy to see and "
+                        "handle. Thinner than #14, so a somewhat narrower band."),
+    _silicone(20, 0.812, "Very light: counterpoises, radials and an ultralight end-fed. Thin "
+                         "means a narrow band, and a loss worth reading in the Lab."),
     {"key": "alufence", "label": "Aluminium electric-fence wire (14 ga, 2.0 mm)",
      "od_mm": 2.0, "material": "aluminium", "sigma": 0.61,
      "found": "the farm store, in quarter-mile spools, or off an old "
@@ -400,6 +434,10 @@ CITES = {
     "alucraft": ["aluminium", "fatigue", "contact", "stretch"],
     "zip18": ["wire", "jacket", "jacket_table", "tin", "plastics", "stretch"],
     "zip22": ["wire", "jacket", "jacket_table", "tin", "plastics", "stretch"],
+    "sil14": ["wire", "jacket", "jacket_table", "tin", "stretch"],
+    "sil16": ["wire", "jacket", "jacket_table", "tin", "stretch"],
+    "sil18": ["wire", "jacket", "jacket_table", "tin", "stretch"],
+    "sil20": ["wire", "jacket", "jacket_table", "tin", "stretch"],
 }
 
 

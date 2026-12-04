@@ -1915,6 +1915,21 @@ within a foot of the table's 61.8 ft. Magnet wire's enamel is a far thinner
 coat than the jacket the table measured and is not counted; zip cord's is
 thicker than THHN's, and its caution says to cut a little long and trim.
 
+Silicone wire joined them on 2026-12-03, in 14, 16, 18 and 20 AWG (Scott:
+all of them, as one never knows what is on hand). It is hundreds of
+hair-fine tinned strands in a thick, soft silicone jacket, sold for RC
+models and battery leads, and bought for portable antennas because it
+coils without kinks and pays out without memory. Each gauge is sized by
+its copper, like zip cord, and marked `insulated`, so it takes the
+AUXFOG's factor. Its jacket is thicker than the one the table measured,
+so, like zip cord, its caution says to cut long and trim. It also says
+that silicone is soft and a rough branch cuts it, and that fine strands
+are no strength member over a long span. Silicone does not cite the
+handbook on plastics in sunlight, as THHN and zip cord do, because
+silicone is not the plastic that sentence is about. The long-wire
+antennas (the terminated vee and sloper, the V and the rhombic) keep their
+own shorter lists: hundreds of feet are not bought in silicone.
+
 The bowtie is also drawn at the shape it actually is. It was being drawn as a
 slender dart about a fifth as wide as it is long, when the dimensions beside
 it said the tips are *wider* than each half is long - so the picture argued
