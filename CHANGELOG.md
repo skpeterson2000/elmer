@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-03
 
+- The CW lesson's test waits for a missed character to sound again before answering it, rather than three seconds: on CI's Windows runner the answer came first, was not taken, and the test looked one send behind.
 - Every release carries the User's Guide as a PDF beside the Windows zip, the same book a unit puts on its Library shelf with the release named in its footer, so the manual can be read or printed before anything is installed.
 - The README links the User's Guide and the quick starts for a Raspberry Pi, Linux and Windows on its first screen, under the description, rather than only further down where a visitor to the repository did not find them.
 - The Lab's antenna tool offers silicone wire, the fine-stranded tinned wire in a soft silicone jacket that many portable antennas are made of, in 14, 16, 18 and 20 AWG: each is cut shorter for its jacket like THHN, and says to cut a little long and trim because silicone's jacket is thicker, to pad it where a branch rubs, and to give a long span a support line.

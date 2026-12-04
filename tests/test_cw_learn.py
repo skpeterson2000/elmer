@@ -130,6 +130,12 @@ LESSON_JS = r"""(async () => {
                 green: letter.classList.contains('right'),
                 word: $('cw-teach-word').textContent, was: phoneticWord(sent)};
   await sleep(3000);
+  // And sounded again, so it can be answered: waited for, up to fifteen
+  // seconds more. Three seconds was short on CI's Windows runner
+  // (2026-12-04), where the right answer below was clicked before the
+  // character came round, was not taken, and every check after it was one
+  // send behind.
+  for (let t = 0; t < 150 && !$('cw-lesson-chars').classList.contains('picking'); t++) await sleep(100);
   out.again_same = {count: $('cw-learn-count').textContent, sent: learnCur === sent};
 
   // Right this time, by clicking it.
