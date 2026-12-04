@@ -43,7 +43,13 @@ new Promise(async resolve => {
   const until = async (test, ms) => { for (let i = 0; i < ms / 50; i++) { if (test()) return true; await nap(50); } return false; };
   const out = {answered: 0, verdicts: []};
   for (let i = 0; i < 10; i++) {
-    if (!await until(() => document.querySelector('#card .choice'), 8000)) break;
+    // The first question waits on a server just started, which on CI's busy
+    // Windows runner took longer than eight seconds; what the card said
+    // instead goes in the output.
+    if (!await until(() => document.querySelector('#card .choice'), i ? 8000 : 30000)) {
+      out.card = ((document.getElementById('card') || {}).textContent || '(no card)').trim().slice(0, 200);
+      break;
+    }
     document.querySelector('#card .choice').click();
     if (!await until(() => document.getElementById('next'), 8000)) break;
     out.verdicts.push(document.getElementById('verdict').textContent);
@@ -80,6 +86,8 @@ def main():
                 break
             except OSError:
                 time.sleep(0.2)
+        else:
+            raise SystemExit("the throwaway server never answered")
         got = json.loads(_browser.evaluate(f"http://127.0.0.1:{port}/study/tech2026", PLAY, width=1200,
                                            height=900, settle=1.5, cookies={"elmer_user": "1"}) or "{}")
     finally:
@@ -88,6 +96,8 @@ def main():
             server.wait(timeout=10)
         except subprocess.TimeoutExpired:
             server.kill()
+    if got.get("card"):
+        print("  the card said:", got["card"])
     check("ten questions answered", got.get("answered"), 10)
     check("then the set, not an eleventh question",
           (got.get("heading"), got.get("questionShown")), ("That is a set", False))

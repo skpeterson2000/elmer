@@ -18,6 +18,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import _isolate  # noqa: E402,F401  - before anything from elmer
 from elmer import pathto, propagation, terrain  # noqa: E402
+from elmer import geocode  # noqa: E402
+
+# A test does not touch the network: OpenStreetMap's place lookup answers
+# "nothing by that name" here. It was asked for real, and a moment without
+# DNS turned "nonsense finds nothing" into "the lookup could not be reached".
+geocode._get = lambda url, params: []
 
 FAILS = []
 

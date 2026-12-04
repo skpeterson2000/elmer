@@ -46,7 +46,9 @@ def check(label, got, want):
 
 
 SNAP = {"sfi": 150.0, "k_index": 2.0, "hmf2": 300.0, "muf": 21.7, "fof2": 6.6, "muf_source": "test",
-        "calibration": {"factor": 1.0, "m3000": 3.1}, "fetched": 1, "ok": True}
+        "calibration": {"factor": 1.0, "m3000": 3.1, "nearest": "Example sonde", "nearest_km": 500,
+                        "age_minutes": 5, "measured_fof2": 6.6, "stations": 1},
+        "fetched": 1, "ok": True}
 QTH = {"lat": 46.60, "lon": -94.31, "short": "Pequot Lakes", "grid": "EN36"}
 
 
@@ -119,6 +121,12 @@ def the_pages(handbook, given):
           const type = document.getElementById('an-type'), len = document.getElementById('an-len');
           type.value = 'tefv'; type.dispatchEvent(new Event('input'));
           len.value = '50'; len.dispatchEvent(new Event('input'));
+          // The change goes on to the account a moment later, or as the page
+          // closes; waited for here, so it cannot land after the clearing
+          // below, as it did on CI.
+          await until(() => typeof stationAntennaSend !== 'undefined' && !stationAntennaSend, 8000);
+          const sky = async () => ((await (await fetch('/api/clock')).json()).station_antenna || {});
+          for (let i = 0; i < 40 && (await sky()).length_ft !== 50; i++) await new Promise(res => setTimeout(res, 100));
           r(localStorage.getItem('elmer.lab.antenna.wire') || 'null');
         })"""
         kept = json.loads(_browser.evaluate(f"http://127.0.0.1:{port}/lab", lab_js, settle=0.5,
