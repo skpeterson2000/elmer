@@ -229,6 +229,15 @@ FIGURES = [
      " await new Promise(r => setTimeout(r, 250));"
      " ckHeld = true; ckShow('reach'); await new Promise(r => setTimeout(r, 800))",
      "why": "Where the focal band reaches from here now, in its own color, on the clock's map."},
+    # Large: the same reach across the screen under the clocks, the bar on it.
+    {"name": "clock-large", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0,
+     "seed": "clock-reach", "setup": CLOCK_DRAWN + ";"
+     " for (let i = 0; i < 60 && !(typeof ckReach !== 'undefined' && ckReach && ckReach.ok); i++)"
+     " await new Promise(r => setTimeout(r, 250));"
+     " ckLargeSet(true); ckHeld = true; ckShow('reach'); ckBar.key = null; ckBar();"
+     " document.getElementById('ck-ctl').classList.remove('faded');"
+     " await new Promise(r => setTimeout(r, 1200))",
+     "why": "Large: the map across the screen under the clocks, the panels set aside, still turning or held."},
     {"name": "clock-skypanel", "chapter": "clock", "url": "/clock", "where": "#ck-sky", "settle": 6.0,
      "seed": "clock", "setup": CLOCK_READY,
      "why": "The sky panel: the solar flux, sunspots, K and A, X-ray and solar wind."},

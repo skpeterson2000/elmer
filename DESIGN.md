@@ -3369,6 +3369,25 @@ bar fades after ten seconds without a touch so the map reads as the map. It
 is the place to grow a closer look at one screen from; the top-bar clocks
 were asked for as a glance and stay one, at Scott's word.
 
+**Large is the browser's large player, not its full screen** (Scott,
+2026-12-03). Opened by the button, Large on the bar sets the panels aside
+(`.ck.large`) and gives the map the whole width under the clocks; at
+1280x720 it goes from about 800 pixels across to about 1140. The browser's
+full screen was the other way, and it would have taken the clocks, the
+call and the stale-readings warning with it, which are what a map on a
+wall needs beside it. The turn is untouched: Large only changes the room
+`ckCanvas` measures, so every screen is drawn the larger size and the
+bar's steps, Hold and Resume go on as they were. While large, `fit()`
+does not measure panels that are not there; they keep the places they
+were last fitted to, and the parks on the map are as many as the spots
+panel last showed, from its newest rows. It is kept in the browser
+(`elmer.clock.large`), not with the account like the focal band, because
+it is about the screen: the monitor in the shack and a phone want
+different things. A tall screen has the map across it already, so there
+Large is not offered and a stored Large waits. A scale in a bottom corner
+of a screen moves up clear of the bar when the bar reaches it
+(`ckOverBar`), as the wider bar did on a wide map.
+
 **The words on a screen give way to their vital lines after eight
 seconds** (Scott, 2026-12-02: useful, but what they explain does not
 change, and every turn in full they covered the map). Each screen's draw

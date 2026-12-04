@@ -378,6 +378,7 @@ let ckScreen = 'map', ckScreenSince = Date.now(), ckSky = null, ckSkyAt = 0;
 const OVER = new URLSearchParams(location.search).has('over') && window.parent !== window;
 const BY_BUTTON = !OVER;
 let ckHeld = false;          // a screen chosen by hand stays until Resume
+let ckLarge = false;         // the map across the screen, the panels set aside (ckLargeSet)
 let ckMoonImg = null, ckMoonKey = '';
 let ckDrap = null;
 let ckRadar = null, ckRadarImg = null, ckRadarKey = '', ckWarn = null;
@@ -558,6 +559,24 @@ function ckHold() {
   ckBar();
 }
 
+/* Large: the map across the screen under the clocks, the panels set aside,
+   and the turn, the steps and Hold just as they were. Kept in this browser,
+   because it is a choice about this screen: a seven-inch screen in the
+   truck may want it while the monitor in the shack does not. */
+const LARGE_KEY = 'elmer.clock.large';
+function ckLargeSet(on) {
+  ckLarge = !!on;
+  document.getElementById('ck').classList.toggle('large', ckLarge);
+  const b = document.getElementById('ck-large');
+  if (b) {
+    b.setAttribute('aria-pressed', String(ckLarge));
+    b.title = ckLarge ? 'Put the panels back beside the map' : 'The map across the screen, under the clocks';
+  }
+  try { localStorage.setItem(LARGE_KEY, ckLarge ? '1' : '0'); } catch (e) { /* private browsing */ }
+  layout();
+}
+window.ckLargeSet = ckLargeSet;
+
 function ckBarWire() {
   const bar = document.getElementById('ck-ctl'), canvas = document.getElementById('ck-canvas');
   bar.hidden = false;
@@ -567,6 +586,7 @@ function ckBarWire() {
     if (b.dataset.screen) { ckHeld = true; ckShow(b.dataset.screen); }
     else if (b.dataset.go) ckStep(Number(b.dataset.go));
     else if (b.id === 'ck-hold') ckHold();
+    else if (b.id === 'ck-large') ckLargeSet(!ckLarge);
     else if (b.id === 'ck-about') ckAbout(SCREEN_TOPIC[ckScreen] || 'map');
     else if (b.id === 'ck-return') leave();
   });
@@ -608,10 +628,14 @@ function ckBarWire() {
     if (e.key === 'Escape') leave();
     else if (e.key === 'ArrowRight') ckStep(1);
     else if (e.key === 'ArrowLeft') ckStep(-1);
+    else if ((e.key === 'l' || e.key === 'L') && !e.ctrlKey && !e.metaKey && !e.altKey && !tall()) ckLargeSet(!ckLarge);
     // (A space on a button presses that button.)
     else if (e.key === ' ' && !(e.target instanceof Element && e.target.closest('button'))) { e.preventDefault(); ckHold(); }
   });
   ckBar();
+  let large = false;
+  try { large = localStorage.getItem(LARGE_KEY) === '1'; } catch (e) { /* private browsing */ }
+  ckLargeSet(large);
 }
 window.ckStep = ckStep;
 window.ckHold = ckHold;
@@ -677,6 +701,18 @@ async function loadDrap() {
   if (ckScreen === 'drap') drawScreen();
 }
 
+/* A scale in the bottom corner, moved up clear of the bar on the map when
+   the bar reaches that far across: with Large on it, it covered the scale's
+   words on a wide map. `x` is where the scale starts across, `y` where it
+   would sit, and `below` how far its backing runs under y. */
+function ckOverBar(x, y, below) {
+  const bar = document.getElementById('ck-ctl'), canvas = document.getElementById('ck-canvas');
+  if (!BY_BUTTON || !bar || bar.hidden) return y;
+  const b = bar.getBoundingClientRect(), c = canvas.getBoundingClientRect();
+  if (!b.width || b.right - c.left < x - 12) return y;
+  return Math.min(y, b.top - c.top - 6 - below);
+}
+
 function drawDrap() {
   drawMap();
   const {ctx, w, h, canvas} = ckCanvas.last;
@@ -704,7 +740,8 @@ function drawDrap() {
     ctx.fillStyle = '#ffffff'; ctx.fillText('\u25ef', X(ckClock.lon), Y(ckClock.lat));
   }
   // The scale, bottom right.
-  const bw = w * 0.26, bh = Math.max(6, h / 60), bx = w - bw - w * 0.03, by = h - bh - h * 0.07;
+  const bw = w * 0.26, bh = Math.max(6, h / 60), bx = w - bw - w * 0.03;
+  const by = ckOverBar(bx, h - bh - h * 0.07, bh + Math.max(9, h / 40) * 1.5);
   const size = Math.max(9, h / 40);
   ctx.fillStyle = 'rgba(3,6,10,.72)'; ctx.fillRect(bx - size * 0.6, by - size * 1.9, bw + size * 1.2, bh + size * 3.4);
   for (let x = 0; x < bw; x++) { ctx.fillStyle = drapColor(1.8 + (DRAP_TOP - 1.8) * x / bw, 1); ctx.fillRect(bx + x, by, 1.2, bh); }
@@ -929,7 +966,8 @@ function drawReach() {
   // The scale, bottom right: shut to the best, in the band's color.
   const size = Math.max(9, h / 40);
   if (!d.spots_only) {
-    const bw = w * 0.22, bh = Math.max(6, h / 60), bx = w - bw - w * 0.03, by = h - bh - h * 0.07;
+    const bw = w * 0.22, bh = Math.max(6, h / 60), bx = w - bw - w * 0.03;
+    const by = ckOverBar(bx, h - bh - h * 0.07, bh + size * 1.5);
     ctx.fillStyle = 'rgba(3,6,10,.72)'; ctx.fillRect(bx - size * 0.6, by - size * 1.9, bw + size * 1.2, bh + size * 3.4);
     for (let x = 0; x < bw; x++) {
       const t = x / bw;
@@ -943,6 +981,8 @@ function drawReach() {
   }
   // The words, top left, on a backing.
   const short = ckShort();
+  // Large, the bands panel is set aside, and the words say how to get it back.
+  const large = ckLarge && !tall();
   const ant = d.antenna_kind;
   const antWords = d.spots_only ? null
     : ant ? 'For ' + (ANTENNA_WORDS[ant.kind] || ant.kind) +
@@ -952,10 +992,12 @@ function drawReach() {
     ? [{text: 'Who is on ' + name + ' now', big: true},
        short ? null : {text: REACH_WORDS[key] || '', small: true},
        count ? count + ' station' + (count === 1 ? '' : 's') + ' heard here or spotted' : 'Nobody heard here or spotted on ' + name + ' just now',
-       short ? null : {text: 'The focal band: tap another in the bands panel, or press one on the Band Plan.', small: true}]
+       short ? null : {text: 'The focal band: ' + (large ? 'press Large for the bands panel and tap another there'
+                                                          : 'tap another in the bands panel') + ', or press one on the Band Plan.', small: true}]
     : [{text: name + ' from here, now', big: true},
        short ? null : {text: 'Where ' + name + ' reaches from your QTH this hour, brighter where it is better: the Band Plan\'s ' +
-                       'reach map, a model from today\'s sky. Tap another band in the bands panel, or press one on the Band Plan.', small: true},
+                       'reach map, a model from today\'s sky. ' + (large ? 'For another band, press Large for the bands panel and tap one there'
+                       : 'Tap another band in the bands panel') + ', or press one on the Band Plan.', small: true},
        antWords,
        {text: (d.cached ? 'Worked out within the last ten minutes' : 'Worked out just now') +
               (ckClock && ckClock.sky && ckClock.sky.fetched ? ', from the sky as read ' + when(ckClock.sky.fetched) : ''), small: true}];
@@ -1734,6 +1776,10 @@ function paintBands(o) {
    no room beside the map, so there is one column and it is all ranked
    together. Nothing is shrunk to make room, and nothing is cut in half. */
 function fit() {
+  // Large, the panels are set aside and nothing can be measured: they stay
+  // as they were last fitted, and the parks on the map are as many as the
+  // spots panel showed then, from its newest rows (five, opened large).
+  if (ckLarge && !tall()) { fitPins(fit.pinned == null ? 5 : fit.pinned); return; }
   const side = document.getElementById('ck-side'), under = document.getElementById('ck-under');
   const all = Array.from(document.querySelectorAll('.ck-p')).sort((a, b) => a.dataset.rank - b.dataset.rank);
   all.forEach(p => {
@@ -1784,9 +1830,14 @@ function fit() {
   window.ckFitted = all.filter(p => !p.hidden).map(p => p.id);
   // The parks on the map are the ones the panel shows, now that it is
   // known which those are: none when the panel is left out.
+  fit.pinned = spots.hidden ? 0 : shown;
+  fitPins(fit.pinned);
+}
+
+function fitPins(count) {
   const rows = (ckClock && ckClock.spots && ckClock.spots.rows) || [];
-  const pins = spots.hidden ? [] : trims.filter(r => !r.hidden).map(r => rows[+r.dataset.i])
-    .filter(r => r && r.lat != null && r.lon != null);
+  const trims = Array.from(document.querySelectorAll('#ck-spots [data-trim]')).slice(0, count);
+  const pins = trims.map(r => rows[+r.dataset.i]).filter(r => r && r.lat != null && r.lon != null);
   const key = pins.map(r => r.call + '@' + r.ref).join(' ');
   if (key !== ckPinKey) {
     ckPins = pins; ckPinKey = key;

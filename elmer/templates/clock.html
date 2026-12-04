@@ -32,6 +32,17 @@ body { margin: 0; background: #06090d; color: var(--text); font-family: var(--sa
   .ck { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   #ck-under { display: none; }
 }
+/* Large, opened by the button: the map across the screen, as a browser's
+   large player widens a video and keeps the page around it. The clocks stay
+   over it, and the bar on it; the panels are set aside until Large is
+   pressed again (clock.js, ckLargeSet). Not the browser's full screen,
+   which would take the clocks away too. A screen taller than it is wide
+   has the map across it already, so there Large is not offered. */
+@media not all and (max-aspect-ratio: 1/1) {
+  .ck.large { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
+  .ck.large #ck-side, .ck.large #ck-under { display: none; }
+}
+@media (max-aspect-ratio: 1/1) { #ck-ctl #ck-large { display: none; } }
 #ck-head { display: flex; align-items: flex-end; gap: 3vmin; flex-wrap: wrap; }
 .ck-time { font-family: var(--mono); font-variant-numeric: tabular-nums; line-height: .95; }
 .ck-utc .ck-time { font-size: 11vmin; color: var(--amber); }
@@ -96,6 +107,8 @@ html.night #ck-canvas, html.night #ck-fade { filter: brightness(.45); }
 #ck-ctl #ck-hold[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
 #ck-ctl #ck-return { color: var(--text); border-color: var(--line); margin-left: .3rem; }
 #ck-ctl #ck-about { color: var(--text); border-color: var(--line); }
+#ck-ctl #ck-large { color: var(--text); border-color: var(--line); }
+#ck-ctl #ck-large[aria-pressed="true"] { color: var(--amber); border-color: var(--amber); }
 /* A seven-inch screen: every screen named, with Hold, About and Return, ran
    past the foot of a 500-pixel map; tighter buttons keep it inside. */
 @media (max-width: 900px) {
@@ -183,6 +196,7 @@ html.night #ck-canvas, html.night #ck-fade { filter: brightness(.45); }
         <span class="ck-names"></span>
         <button type="button" class="ck-step" data-go="1" aria-label="The next screen">&rsaquo;</button>
         <button type="button" id="ck-hold" aria-pressed="false">Hold</button>
+        <button type="button" id="ck-large" aria-pressed="false">Large</button>
         <button type="button" id="ck-about" title="What this screen shows, and its switches">About</button>
         <button type="button" id="ck-return">Return</button>
       </div></div>
