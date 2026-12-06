@@ -70,8 +70,8 @@ def the_switches():
     from elmer import shackclock
     print("\n-- the switches --")
     fresh = shackclock.switches({})
-    check("as it comes: the screens in turn and the panels on",
-          [k for k in shackclock.TURN_SCREENS + shackclock.PANELS if not fresh[k]], [])
+    check("as it comes: the screens in turn, the panels and the alerts' own sources on",
+          [k for k in shackclock.TURN_SCREENS + shackclock.PANELS + shackclock.ALERT_SOURCES if not fresh[k]], [])
     check("  and the rest off", [k for k in shackclock.OFF_AS_IT_COMES if fresh[k]], [])
     quiet = shackclock.switches({"clock_cycle": False})
     check("the old single switch off: every screen in turn off",
@@ -122,11 +122,11 @@ def the_page():
                        "setup-clock-nwr") if w in gear], [])
 
     print("\n-- saving --")
-    for key in shackclock.TURN_SCREENS + shackclock.PANELS:
+    for key in shackclock.TURN_SCREENS + shackclock.PANELS + shackclock.ALERT_SOURCES:
         client.post("/api/settings", json={key: False})
     page = client.get("/clock/guide").get_data(as_text=True)
-    check("each screen and panel switched off, saved off",
-          [k for k in shackclock.TURN_SCREENS + shackclock.PANELS if box(k)], [])
+    check("each screen, panel and alert source switched off, saved off",
+          [k for k in shackclock.TURN_SCREENS + shackclock.PANELS + shackclock.ALERT_SOURCES if box(k)], [])
     clock = client.get("/clock").get_data(as_text=True)
     check("  and the clock is told",
           ('"panels": {"beacons": false, "parks": false}' in clock,
@@ -136,7 +136,7 @@ def the_page():
     check("  the clouds off, with pictures from outside on: nothing asked for them",
           client.get("/api/clock/clouds").get_json(), {"on": False})
     client.post("/api/settings", json={"clock_fetch": False})
-    for key in shackclock.TURN_SCREENS + shackclock.PANELS:
+    for key in shackclock.TURN_SCREENS + shackclock.PANELS + shackclock.ALERT_SOURCES:
         client.post("/api/settings", json={key: True})
 
 
@@ -199,7 +199,13 @@ new Promise(async resolve => {
   f.style.cssText = 'width:1200px;height:700px';
   document.body.appendChild(f);
   const where = () => { try { return f.contentWindow.location.pathname + f.contentWindow.location.hash; } catch (e) { return ''; } };
-  const ready = () => where() === '/clock' && f.contentWindow.ckFitted && f.contentDocument.querySelector('#ck-sky:not([hidden])');
+  // Loaded as well as drawn: a page that navigates before its load is
+  // complete, with no user gesture behind it - and a script's click is
+  // none - replaces its own entry in the history (the HTML standard), so on
+  // a slow runner the clock's entry was replaced by the guide's and Back
+  // went past it to /api/ping. A person's tap is a gesture, and is not.
+  const ready = () => where() === '/clock' && f.contentDocument.readyState === 'complete' &&
+    f.contentWindow.ckFitted && f.contentDocument.querySelector('#ck-sky:not([hidden])');
   const seen = {};
   // Its waits add up past the browser's sixty seconds, so on a busy run a
   // slow step showed only as "the browser said nothing". It answers by

@@ -1908,8 +1908,9 @@ function drawVolcano(v) {
 
 /* ---------- the alerts ---------- */
 
-/* Who may need a radio amateur now (alerts.py; Scott, 2026-12-06): one
-   ranked list, in the tiers the Station clock page prints - here, someone
+/* Who may need a radio amateur now (alerts.py; Scott, 2026-12-06): the
+   weather warnings, the quakes, the volcanoes, the tsunamis and the
+   tropical cyclones, in one ranked list, in the tiers the Station clock page prints - here, someone
    may need a station now, worth watching - each line with the band that
    reaches it from here now and where to listen. From across the room the
    first two tiers color the panel, red or amber, and move it to the top of
@@ -1942,9 +1943,18 @@ function alertLine(i) {
   const where = i.km != null ? ', ' + kmWords(i.km) + ' ' + compass(i.bearing) : '';
   let what = '<b>' + esc(i.title) + '</b>';
   if (i.kind === 'weather') what += (i.ends ? ' until ' + at(i.ends) : '') + (i.over ? ', over the QTH' : '');
-  else if (i.kind === 'quake') what += i.mmi_here ? where + (i.when ? ', ' + agoAt(i.when) : '') + ': shaking here ' + shakingWords(i.mmi_here)
-    : ' ' + esc(i.place) + where + (i.pager && i.pager !== 'green' ? ', PAGER ' + esc(i.pager) : '') +
-      (i.tsunami ? ', tsunami flag' : '') + (i.when ? ', ' + agoAt(i.when) : '') + (i.unmapped ? ', not yet mapped by the USGS' : '');
+  else if (i.kind === 'quake') {
+    // A tsunami from this quake, from the warning centers, is said here
+    // rather than on a line of its own (alerts._with_quakes).
+    const wave = i.wave ? ', ' + esc(i.wave.words) + ' (' + i.wave.centers.map(esc).join(', ') + ')'
+      : i.tsunami ? ', tsunami flag' : '';
+    what += i.mmi_here ? where + (i.when ? ', ' + agoAt(i.when) : '') + ': shaking here ' + shakingWords(i.mmi_here) + wave
+      : ' ' + esc(i.place) + where + (i.pager && i.pager !== 'green' ? ', PAGER ' + esc(i.pager) : '') +
+        wave + (i.when ? ', ' + agoAt(i.when) : '') + (i.unmapped ? ', not yet mapped by the USGS' : '');
+  } else if (i.kind === 'tsunami') what += ', ' + i.centers.map(esc).join(' and ') + ': ' +
+    (i.mag ? 'M' + i.mag.toFixed(1) + ' ' : '') + esc(i.place) + where + (i.when ? ', ' + agoAt(i.when) : '');
+  else if (i.kind === 'storm') what += (i.category ? ', Category ' + i.category : '') + ', ' + esc(i.center) +
+    (i.warnings ? ': watches or warnings out' : '') + where;
   else what += (i.region ? ', ' + esc(i.region) : '') + ', ' + esc(levelWords(i)) + where +
     (i.near ? ', within ' + distWords(100) : '');
   let how = '';

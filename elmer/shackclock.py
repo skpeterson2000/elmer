@@ -94,9 +94,12 @@ TURN_SCREENS = ("clock_moon", "clock_sky", "clock_clouds", "clock_radar", "clock
 # The log left the clock for the alerts panel (Scott, 2026-12-06); its line
 # is on the Station clock page.
 PANELS = ("clock_parks", "clock_beacons")
+# The alerts panel's own sources, with no screen of their own (2026-12-06):
+# on as they come, asked only with the pictures from outside on.
+ALERT_SOURCES = ("clock_tsunamis", "clock_cyclones")
 OFF_AS_IT_COMES = ("clock_local_first", "clock_night", "clock_fetch", "clock_drap", "clock_band_spots",
                    "clock_eme", "clock_alert_tone")
-SWITCHES = OFF_AS_IT_COMES + TURN_SCREENS + PANELS
+SWITCHES = OFF_AS_IT_COMES + TURN_SCREENS + PANELS + ALERT_SOURCES
 
 
 def switches(settings):
@@ -104,7 +107,7 @@ def switches(settings):
     cycle = settings.get("clock_cycle", True) is not False
     out = {k: bool(settings.get(k)) for k in OFF_AS_IT_COMES}
     out.update({k: settings.get(k, cycle) is not False for k in TURN_SCREENS})
-    out.update({k: settings.get(k, True) is not False for k in PANELS})
+    out.update({k: settings.get(k, True) is not False for k in PANELS + ALERT_SOURCES})
     return out
 
 COVERS = ("/", "/activations", "/bandplan", "/eme", "/lab", "/tools", "/out", "/propagation",
@@ -355,6 +358,16 @@ FETCHED = [
     {"key": "volcanoes", "what": "Volcanoes",
      "who": "the US Geological Survey, volcanoes.usgs.gov - the list of US volcanoes above normal, a few KB",
      "every": "every thirty minutes"},
+    {"key": "tsunamis", "what": "Tsunami warnings, for the alerts panel",
+     "who": "NOAA's two Tsunami Warning Centers, tsunami.gov - their list of recent messages, about 16 KB "
+            "when there is a new one; and each new message of the last day once, a few KB",
+     "every": "every two minutes"},
+    {"key": "cyclones", "what": "Tropical cyclones, for the alerts panel",
+     "who": "the National Hurricane Center, nhc.noaa.gov - the storms it is advising on, a few KB when "
+            "they change, every five minutes; and the WMO's Severe Weather Information Centre, "
+            "severeweather.wmo.int - the storms in force in every other basin, and each one's track when "
+            "it changes, a few KB",
+     "every": "every five and every thirty minutes"},
 ]
 
 

@@ -282,6 +282,11 @@ What they prove:
    out whole, because on a 1280 by 720 screen with the parks and the
    beacons on it was left out as the log had been.
 2. **Tsunamis and tropical cyclones**: PTWC, NTWC, NHC and the WMO list.
+   *Landed 2026-12-06; DESIGN.md, "The alerts", has what was built.* Two
+   changes from this plan: the centers' Atom feeds hold only the latest
+   message and could miss one, so tsunami.gov's list of recent messages is
+   read instead, with each new message's CAP; and the WMO's list has no
+   positions, so each storm's own track file is read when it changes.
 3. **GDACS**, the IARU's notices, and the Hurricane Watch Net's page.
 4. **TowerWitch's local resources** on the lines (a change in TowerWitch
    as well).

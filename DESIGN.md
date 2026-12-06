@@ -142,7 +142,12 @@ Geological Survey's earthquakes of the last day, the whole world's, at most
 every five minutes, with the details and the map of the shaking of every
 large one anywhere and every M4.5 and up in and round the US, chosen
 without the QTH; and its list of US volcanoes above normal, whole, at most
-every thirty minutes - each only
+every thirty minutes; the tsunami.gov list of the two Tsunami Warning
+Centers' recent messages, at most every two minutes and only when it has
+changed, and each new message of the last day once; the National Hurricane
+Center's storms, at most every five minutes and only when they have
+changed; and the WMO's tropical cyclones in force, every thirty minutes,
+with each one's track when it changes - each only
 while the clock is showing, and never the QTH itself; nothing
 about you travels with those requests beyond the thing asked. The moon, the meteor calendar and the sun come
 from a clock and arithmetic, and fetch nothing. Three things can be sent
@@ -3764,6 +3769,49 @@ twentieth of a degree (`itu_regions.py`, `tools/ituregions.py`, 56 KB),
 with a margin of 0.12 degrees so Vladivostok and Anadyr on their shores
 count while Hunchun across the border in China does not. It chooses a
 frequency to listen on, not a border, and says so.
+
+**Tsunamis and tropical cyclones** came next, phase 2 of the plan, each
+with its own switch on the Station clock page (`clock_tsunamis`,
+`clock_cyclones`, on as they come, under the pictures from outside), and no
+screen of their own: they are lines in the panel.
+
+*Tsunamis* (`tsunamis.py`) are the two US Tsunami Warning Centers'. Each
+center's Atom feed holds only its latest message, and after the Rat Islands
+M7.5 of 2026-11-30 the PTWC sent a threat message and two information
+statements within two and a half minutes, so a feed asked every two minutes
+could miss the threat altogether. What is read instead is the list
+tsunami.gov's own page of previous messages is built from
+(`events/js/previous.js`, 16 KB, 304 when unchanged), and each new message
+of the last day once, as its CAP file, for its level, its status and its
+expiry - up to eight a call, newest first, at every call rather than with
+the list, because the NTWC's warning came behind three information
+statements. Only status Actual counts. Each product of an event (NTWC's
+public message, the PTWC's for Hawaii, the Pacific, the Caribbean) stands
+until its next message; the event is the highest still standing. The
+PTWC's threat message says only "Tsunami Undetermined" in its CAP, so the
+headline is read; its final one has no info block, so its text is read for
+"FINAL". A threat message carries no expiry, and stands six hours (chosen)
+unless its center ends it. Both centers' events within 100 km and an hour
+are one line, and a tsunami from a quake the USGS line already lists goes
+on that line instead. The test replays the whole night from the centers'
+own files (`tests/_tsunamis.py`): warning, threat, advisory, final message,
+cancellation.
+
+*Tropical cyclones* (`cyclones.py`) are the NHC's `CurrentStorms.json`
+(ETag, its own five-minute max-age) - whose `windWatchesWarnings` is null
+when there are none, by the NHC's reference for the file - and, for every
+other basin, the WMO Severe Weather Information Centre's list in force and
+each storm's own track file for its last position, skipping the storms it
+lists from Miami and Honolulu, which are the NHC's. A hurricane with
+watches or warnings out is tier 2; every other named storm tier 3. Neither
+says which coast, so nothing claims one; a hurricane warning over the QTH
+comes from the NWS for its counties. The Hurricane Watch Net's page, and
+GDACS, are phase 3.
+
+**Here**, for a tsunami, is a Tsunami Warning or Advisory over the QTH from
+the NWS: an advisory is "Moderate" by the NWS's severity, and still empties
+the beaches and harbors, so those two events are tier 1 whatever their
+severity.
 
 **ELMER advises; it never transmits and never calls anyone** (Scott,
 2026-12-06). Part 97 is about what a station and its control operator may

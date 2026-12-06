@@ -35,7 +35,7 @@ from . import (
     activations, activationspdf, antenna_advice, antennapdf, autoplay, awardpdf, awards, bandpdf,
     bandplan, bench, bugreport, calibrate, callsign, celestial,
     bandsheet, certpdf, clouds, cohort, conductors, coursemap, cw, db, devreset,
-    alerts, diagnostics, difficulty, discovery, exams, explain, fieldkit,
+    alerts, cyclones, diagnostics, difficulty, discovery, exams, explain, fieldkit,
     fieldreport, forecastlog, game, gating, geo, geocode, golf,
     golfmap, gps, groundwave, hall, host, ionosonde,
     landmarks, ledger, library, lightning, logbook, logs, mail, manuals, monitoring, nanovna,
@@ -44,7 +44,7 @@ from . import (
     palette, peeking, propagation, qr, radar, ranks, reachout, references, regional,
     repeaters, rfexposure, rfpdf, runladder, show, smith, spotlog,
     shackclock, srs, sweeps, terrain, ticket, touchstone, tournament, towerwitch,
-    track, trivia, uls, units, update, upgrade, vna, voice, weather,
+    track, trivia, tsunamis, uls, units, update, upgrade, vna, voice, weather,
     whipbuild, wsjtx, wxalerts,
 )
 from . import supporter
@@ -1577,13 +1577,37 @@ def _clock_volcanoes(connection, profile, here=False, snap=None):
     return out
 
 
+def _clock_tsunamis(connection, profile, here):
+    """The tsunami events standing, for the alerts panel (tsunamis.py)."""
+    on = shackclock.switches(profile["settings"])
+    if not on["clock_fetch"] or not on["clock_tsunamis"]:
+        return {"on": False}
+    got = tsunamis.current()
+    out = tsunamis.view(got, *(here if here else (None, None)))
+    out.update(on=True, ok=got["ok"], error=got["error"], failing_since=got["failing_since"],
+               age_minutes=got.get("age_minutes"))
+    return out
+
+
+def _clock_cyclones(connection, profile, here):
+    """The named storms, for the alerts panel (cyclones.py)."""
+    on = shackclock.switches(profile["settings"])
+    if not on["clock_fetch"] or not on["clock_cyclones"]:
+        return {"on": False}
+    got = cyclones.current()
+    out = cyclones.view(got, *(here if here else (None, None)))
+    out.update(on=True, ok=got["ok"], nhc=got["nhc"], wmo=got["wmo"])
+    return out
+
+
 @app.route("/api/clock/alerts")
 def api_clock_alerts():
     """The alerts panel: who may need a radio amateur now, ranked in the
     tiers alerts.py prints, each with the band that reaches it from here now
     and where to listen. Nothing is asked here that the clock's own sources
-    would not ask: it ranks what the weather warnings, the earthquakes and
-    the volcanoes hold (Scott, 2026-12-06; docs/plans/alerts.md)."""
+    would not ask: it ranks what the weather warnings, the earthquakes, the
+    volcanoes, the tsunami centers and the cyclone centers hold (Scott,
+    2026-12-06; docs/plans/alerts.md)."""
     connection = conn()
     profile = db.get_profile(connection)
     settings = profile["settings"]
@@ -1593,7 +1617,9 @@ def api_clock_alerts():
     snap = _clock_snap(here)
     out = alerts.assemble(_clock_warnings(connection, profile),
                           _clock_quakes(connection, profile, here, snap),
-                          _clock_volcanoes(connection, profile, here, snap), snap, unit=settings.get("units"))
+                          _clock_volcanoes(connection, profile, here, snap), snap, unit=settings.get("units"),
+                          tsunami_view=_clock_tsunamis(connection, profile, here),
+                          cyclone_view=_clock_cyclones(connection, profile, here))
     out.update(on=True, located=here is not None)
     return jsonify(out)
 
@@ -10722,9 +10748,10 @@ def api_settings():
         settings["clock_cycle"] = bool(body["clock_cycle"])
         for key in shackclock.TURN_SCREENS:
             settings[key] = bool(body["clock_cycle"])
-    for key in shackclock.TURN_SCREENS + shackclock.PANELS:
-        # The screens that take the map's place in turn, and the panels that
-        # may be left off, one switch each (shackclock.SWITCHES).
+    for key in shackclock.TURN_SCREENS + shackclock.PANELS + shackclock.ALERT_SOURCES:
+        # The screens that take the map's place in turn, the panels that may
+        # be left off, and the alerts panel's own sources, one switch each
+        # (shackclock.SWITCHES).
         if key in body:
             settings[key] = bool(body[key])
     if "clock_fetch" in body:

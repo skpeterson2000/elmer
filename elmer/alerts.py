@@ -7,8 +7,9 @@ operator at the screen see what comes first and what to send where
 (docs/plans/alerts.md).
 
 This module asks nobody anything. It ranks what the clock's sources already
-hold - the weather warnings (wxalerts), the earthquakes (quakes) and the
-volcanoes (volcanoes) - into one list, and puts beside each the band that
+hold - the weather warnings (wxalerts), the earthquakes (quakes), the
+volcanoes (volcanoes), the tsunami centers (tsunamis) and the cyclone
+centers (cyclones) - into one list, and puts beside each the band that
 reaches it from here now and where to listen. ELMER advises; it never
 transmits and never contacts anyone (Scott, 2026-12-06).
 
@@ -16,19 +17,27 @@ The tiers, printed on the Station clock page and nowhere moved by a rule
 that is not printed there:
 
 1. **Here** - the operator's own station and family first:
-   - a warning over the QTH that the NWS rates Severe or Extreme;
+   - a warning over the QTH that the NWS rates Severe or Extreme, or a
+     tsunami warning or advisory over it, whatever its severity;
    - an earthquake shaking the QTH at VI or more (quakes.SHAKEN_MMI);
    - a volcano within volcanoes.NEAR_MI at WATCH or ORANGE and up.
 2. **Someone may need a station now**:
    - an earthquake the USGS's PAGER rates orange or red;
+   - a tsunami warning anywhere, or a PTWC threat message;
+   - a hurricane with watches or warnings out;
    - a volcano at WARNING or RED.
 3. **Worth watching**:
    - any other warning the QTH's weather radio would sound;
    - an earthquake felt here (IV or V);
    - one PAGER rates yellow, or of M6.5 and up, or with the tsunami flag;
    - one near with no ShakeMap yet, and a small one near;
+   - a tsunami advisory or watch;
+   - any other storm an official center has named;
    - a volcano at WATCH or ORANGE;
    - one within NEAR_MI at ADVISORY or YELLOW.
+
+A tsunami from the same quake as a listed earthquake (tsunamis.SAME_KM and
+SAME_S) is said on the quake's line rather than a line of its own.
 
 Within a tier: those a band reaches from here now first, then the
 source's own severity, then the nearest.
@@ -42,6 +51,9 @@ log = logging.getLogger("elmer")
 
 TIER_WORDS = {1: "here", 2: "someone may need a station now", 3: "worth watching"}
 SEVERE = ("Extreme", "Severe")          # the NWS's own severity words
+# Over the QTH, these are here whatever the NWS's severity: an advisory is
+# "Moderate", and a tsunami advisory still empties the beaches and harbors.
+HERE_EVENTS = ("Tsunami Warning", "Tsunami Advisory")
 PAGER_RANK = {"red": 3, "orange": 2, "yellow": 1, "green": 0}
 
 _centers = None
@@ -94,7 +106,7 @@ def weather(warn):
     for a in warn.get("alerts") or []:
         severe = a.get("severity") in SEVERE
         out.append({"id": "wx " + a["event"] + " " + (a.get("onset") or ""), "kind": "weather", "screen": "radar",
-                    "tier": 1 if a.get("over") and severe else 3,
+                    "tier": 1 if a.get("over") and (severe or a["event"] in HERE_EVENTS) else 3,
                     "severity": 2 if severe else 1, "title": a["event"], "over": bool(a.get("over")),
                     "ends": a.get("ends"), "source": "NWS",
                     "nwr": {"call": tx["call"], "site": tx["site"], "freq": tx["freq"]}})
@@ -150,6 +162,59 @@ def volcanoes_(view, snap, unit):
     return out
 
 
+def tsunamis_(view, snap, unit):
+    """The tsunami events standing: a warning or a threat message is
+    tier 2, an advisory or a watch tier 3."""
+    out = []
+    for e in (view or {}).get("events") or []:
+        bands = _bands_to(e.get("km"), snap, unit)
+        out.append(dict(_where(e), id="tsunami " + e["event"], kind="tsunami", screen=None,
+                        tier=2 if e["level"] >= 3 else 3, severity=e["level"] + (e.get("mag") or 0) / 10.0,
+                        title=e["words"], centers=e["centers"], place=e["place"], mag=e.get("mag"),
+                        area=e.get("area") or "", when=e["when"], origin=e.get("origin"), bands=bands,
+                        at=(e["lat"], e["lon"]), source="NOAA tsunami centers", url=e.get("url")))
+    return out
+
+
+def cyclones_(view, snap, unit):
+    """The named storms: a hurricane with watches or warnings out is tier 2,
+    the rest tier 3."""
+    out = []
+    for c in (view or {}).get("storms") or []:
+        bands = _bands_to(c.get("km"), snap, unit)
+        title = (c["words"] + " " + c["name"]).strip()
+        out.append(dict(_where(c), id="storm " + c["id"], kind="storm", screen=None,
+                        tier=2 if c["cls"] == "HU" and c["warnings"] else 3, severity=(c.get("kt") or 0) / 100.0,
+                        title=title, category=c.get("category"), kt=c.get("kt"), warnings=c.get("warnings"),
+                        center=c["center"], when=c.get("updated"), bands=bands, at=(c["lat"], c["lon"]),
+                        source=c["center"], url=c.get("url")))
+    return out
+
+
+def _with_quakes(items, waves):
+    """A tsunami from a listed quake goes on the quake's line, which takes
+    the higher of the two tiers; the rest stand on their own."""
+    from . import geo, tsunamis
+    from datetime import datetime
+    left = []
+    for t in waves:
+        for q in items:
+            if q["kind"] != "quake" or not q.get("at") or t.get("origin") is None:
+                continue
+            try:
+                apart_s = abs(datetime.fromisoformat(q["when"]).timestamp() - t["origin"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if apart_s <= tsunamis.SAME_S and geo.great_circle(q["at"][0], q["at"][1], t["at"][0], t["at"][1])[0] <= tsunamis.SAME_KM:
+                q.setdefault("wave", {"words": t["title"], "centers": t["centers"]})
+                q["tier"] = min(q["tier"], t["tier"])
+                q["severity"] = max(q.get("severity") or 0, t["severity"])
+                break
+        else:
+            left.append(t)
+    return items + left
+
+
 def rank(items):
     """The tiers in order; within one, those a band reaches now first,
     then the source's own severity, then the nearest."""
@@ -157,10 +222,11 @@ def rank(items):
                                         -(i.get("severity") or 0), i.get("km") if i.get("km") is not None else 0))
 
 
-def assemble(warn, quake_view, volcano_view, snap, unit=None):
+def assemble(warn, quake_view, volcano_view, snap, unit=None, tsunami_view=None, cyclone_view=None):
     """The panel: {items, watching}. Each item ranked, with where to listen
     beside it; `watching` each source on, with the age of its reading."""
-    items = weather(warn) + earthquakes(quake_view, snap, unit) + volcanoes_(volcano_view, snap, unit)
+    items = _with_quakes(weather(warn) + earthquakes(quake_view, snap, unit), tsunamis_(tsunami_view, snap, unit))
+    items += volcanoes_(volcano_view, snap, unit) + cyclones_(cyclone_view, snap, unit)
     for i in items:
         if i.get("at") and i.get("bands"):
             i["band"] = i.get("band") or i["bands"][0]
@@ -169,8 +235,11 @@ def assemble(warn, quake_view, volcano_view, snap, unit=None):
         i.pop("at", None)
         i["tier_words"] = TIER_WORDS[i["tier"]]
     watching = []
-    for name, got in (("NWS", warn if warn and warn.get("covered") else None), ("USGS quakes", quake_view),
-                      ("USGS volcanoes", volcano_view)):
+    sources = [("NWS", warn if warn and warn.get("covered") else None), ("USGS quakes", quake_view),
+               ("USGS volcanoes", volcano_view), ("tsunami centers", tsunami_view)]
+    if cyclone_view and cyclone_view.get("on"):
+        sources += [("NHC", dict(cyclone_view["nhc"], on=True)), ("WMO", dict(cyclone_view["wmo"], on=True))]
+    for name, got in sources:
         if got and got.get("on"):
             watching.append({"source": name, "ok": bool(got.get("ok")), "age_minutes": got.get("age_minutes"),
                              "failing_since": got.get("failing_since")})

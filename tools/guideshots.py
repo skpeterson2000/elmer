@@ -288,9 +288,10 @@ FIGURES = [
      "why": "An alert here: the alerts panel red at the top of the column, the quake shaking the QTH first, with the bands past the shaking and where to listen."},
     {"name": "clock-alerts-far", "chapter": "clock", "url": "/clock", "where": "#ck-alerts", "settle": 6.0,
      "seed": "clock-alerts-far", "setup": CLOCK_READY + ";"
-     " for (let i = 0; i < 80 && !(ckAlerts && ckAlerts.items && ckAlerts.items.length >= 2); i++)"
+     " for (let i = 0; i < 80 && !(ckAlerts && ckAlerts.items && ckAlerts.items.some(x => x.kind === 'storm')"
+     " && ckFitted && ckFitted[0] === 'ck-alerts'); i++)"
      " { if (i % 8 === 7) { await loadQuakes(); await loadAlerts(); } await new Promise(r => setTimeout(r, 250)); }",
-     "why": "Alerts worth watching: a far quake and a volcano, each with the band that reaches it from here now and where to listen."},
+     "why": "Someone may need a station: a tsunami warning and a hurricane first, then the rest worth watching, each with the band that reaches it from here now and where to listen."},
     {"name": "clock-emepanel", "chapter": "clock", "url": "/clock", "where": "#ck-eme", "settle": 6.0,
      "seed": "clock-eme", "setup": CLOCK_READY,
      "why": "The moon for EME: where to point, the path, and a sked partner's window."},
@@ -479,11 +480,12 @@ propagation.snapshot = _stale
 # in a figure: each picture a seed does not bring itself is simply not in
 # hand, as it would be with the source not answering.
 NOTHING_OUTSIDE = """
-from elmer import clouds, drap, lightning, nwr, ovation, quakes, radar, volcanoes, wxalerts
+from elmer import clouds, cyclones, drap, lightning, nwr, ovation, quakes, radar, tsunamis, volcanoes, wxalerts
 def _not_for_the_figure(*a, **k):
     raise OSError("not for the figure")
 for _m, _f in ((clouds, "_get"), (drap, "_fetch"), (lightning, "_get"), (nwr, "_fetch"), (ovation, "_fetch"),
-               (quakes, "_get"), (radar, "_get"), (volcanoes, "_get"), (wxalerts, "_fetch")):
+               (quakes, "_get"), (radar, "_get"), (volcanoes, "_get"), (wxalerts, "_fetch"), (tsunamis, "_get"),
+               (cyclones, "_get")):
     setattr(_m, _f, _not_for_the_figure)
 """
 # A flare, for the HF absorption screen: the sun is usually quiet, and a
@@ -632,6 +634,20 @@ from elmer import volcanoes
 volcanoes._get = lambda url: open(%r, 'rb').read()
 """ % str(ROOT / "tests" / "data" / "volcanoes_elevated.json")
 
+# The tsunami centers and the cyclone centers, replayed (tests/_tsunamis.py):
+# the night of the Rat Islands M7.5, 2026-11-30, as though NTWC's warning
+# had come ten minutes ago; the NHC's file of 2025-10-27, with Hurricane
+# Melissa at Category 5 and watches and warnings out; the WMO's storms in
+# force on 2026-12-06. Nothing is asked of anybody.
+TSUNAMI_AND_STORMS = """
+import sys, time
+sys.path.insert(0, %r)
+import _tsunamis
+from elmer import cyclones, tsunamis
+_tsunamis.stub_tsunamis(tsunamis, time.time(), 600)
+_tsunamis.stub_cyclones(cyclones)
+""" % str(ROOT / "tests")
+
 SEEDS = {
     "field": seed_field,
     "log-home": seed_log_home,
@@ -655,7 +671,8 @@ SEEDS = {
         "lat": 35.62, "lon": -117.67, "grid": "DM15", "short": "Example QTH"}}),
         NOTHING_OUTSIDE + CLOUDS + QUAKE_RIDGECREST + VOLCANOES_LISTED)[1],
     "clock-alerts-far": lambda state: (_unit(state, {"clock_fetch": True}),
-                                       NOTHING_OUTSIDE + CLOUDS + QUAKE_RIDGECREST + VOLCANOES_LISTED)[1],
+                                       NOTHING_OUTSIDE + CLOUDS + QUAKE_RIDGECREST + VOLCANOES_LISTED
+                                       + TSUNAMI_AND_STORMS)[1],
     "clock-volcano": lambda state: (_unit(state, {"clock_fetch": True}), NOTHING_OUTSIDE + CLOUDS + VOLCANOES_LISTED)[1],
     "offline": lambda state: (_unit(state), OFFLINE)[1],
     # Two states' parks, held from POTA as a person would hold them.

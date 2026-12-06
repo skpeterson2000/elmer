@@ -158,7 +158,7 @@
 </section>
 
 <section class="panel mt cg-topic" id="topic-alerts">
-  <div class="cg-pics">{{ pic('clock-alerts-far', 'The alerts panel with two worth watching: a volcano and a far quake, each with the band that reaches it and where to listen.') }}
+  <div class="cg-pics">{{ pic('clock-alerts-far', 'The alerts panel amber: a tsunami warning and a hurricane with warnings out first, then a volcano, a far quake and a tropical storm worth watching, each with the band that reaches it and where to listen.') }}
     {{ pic('clock-alerts', 'The whole clock with an alert here: the alerts panel red at the top of the column, a quake shaking the QTH.') }}</div>
   <div>
     <h2>Alerts</h2>
@@ -170,16 +170,32 @@
       here:</p>
     <ol class="tiny">
       <li><b>Here</b>, in red, at the top of the column beside the map: a weather warning over your QTH that
-        the National Weather Service rates {{ alert_severe|join(" or ") }}; an earthquake shaking your QTH at
+        the National Weather Service rates {{ alert_severe|join(" or ") }}, or a tsunami warning or advisory
+        over it; an earthquake shaking your QTH at
         VI, strong, or more; a volcano within {{ volcano_near_mi }} miles at WATCH or ORANGE and up. Your own
         station and family first, which is where every emergency plan starts.</li>
       <li><b>Someone may need a station now</b>, in amber, at the top of the column: an earthquake the USGS's
-        PAGER rates orange or red; a volcano at WARNING or RED.</li>
+        PAGER rates orange or red; a tsunami warning anywhere, or a threat message from the Pacific Tsunami
+        Warning Center; a hurricane with watches or warnings out; a volcano at WARNING or RED.</li>
       <li><b>Worth watching</b>, in the panel's usual place: any other warning your weather radio would
         sound; an earthquake felt here; one PAGER rates yellow, of magnitude {{ quake_far_mag }} or more, or
-        with the tsunami flag; one nearby the USGS has not mapped yet, or a small one nearby; a volcano at
-        WATCH or ORANGE, or one within {{ volcano_near_mi }} miles at ADVISORY or YELLOW.</li>
+        with the tsunami flag; one nearby the USGS has not mapped yet, or a small one nearby; a tsunami
+        advisory or watch; any other storm an official center has named; a volcano at WATCH or ORANGE, or one
+        within {{ volcano_near_mi }} miles at ADVISORY or YELLOW.</li>
     </ol>
+    <p><b>Tsunamis</b> are NOAA's two Tsunami Warning Centers', in Palmer, Alaska, and Honolulu. In their
+      words, a warning means <q>a tsunami with the potential to generate widespread inundation is imminent,
+      expected, or occurring</q>; an advisory, <q>strong currents or waves dangerous to those in or very near
+      the water</q>; a watch, that <q>a tsunami may later impact the watch area</q>. An information statement
+      is <q>issued to indicate there is no threat of a destructive basin-wide tsunami and to prevent
+      unnecessary evacuations</q>, and is not listed. A tsunami from a quake the panel already lists goes on
+      the quake's line. A warning for your own coast comes from the National Weather Service as well, for
+      your counties, and that is the line that says <em>here</em>.</p>
+    <p><b>Tropical cyclones</b> are the National Hurricane Center's, for the Atlantic and the eastern and
+      central Pacific, and for every other basin the storms the official centers have named, from the World
+      Meteorological Organization's Severe Weather Information Centre, each line naming its center. The
+      Hurricane Center's says whether wind watches or warnings are out for a storm, though not for which
+      coast; the rest do not say.</p>
     <p>Within a tier, those a band reaches from here now come first, then the most severe by the source's
       own measure, then the nearest. A line with a screen of its own - the radar, the quake, the volcano -
       shows it when you tap it, on a clock opened by its button. The panel shows as many lines as the
@@ -192,9 +208,13 @@
       its control operator may do, and a program keying a radio or calling an emergency operations center
       on its own is no part of it. The panel's job is to make your next step quick, with the facts in hand.</p>
     <p>With nothing out, one line says so, with how old each source's reading is, so a quiet panel is never a
-      dead one. The alerts come from the earthquakes, the volcanoes and the weather warnings, and need
+      dead one. The alerts come from the earthquakes, the volcanoes, the weather warnings, the tsunami centers
+      and the cyclone centers, and need
       <a href="#topic-outside">pictures from outside</a>.</p>
     <div class="cg-sets">
+      {{ switch('clock_tsunamis', 'Tsunami warnings') }}
+      {{ switch('clock_cyclones', 'Tropical cyclones') }}
+      <p class="tiny muted">On as they come, with pictures from outside. Off, they are not asked for.</p>
       {{ switch('clock_alert_tone', 'A tone when an alert of the first two tiers comes') }}
       <p class="tiny muted">Off as it comes. Two short, plain notes, once for each alert, however often the clock
         comes up. A browser keeps sound off until the page has been touched once.</p>
