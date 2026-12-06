@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-06
 
+- The plan for earthquakes and volcanoes on the station clock is written (docs/plans/quakes.md): where a far quake struck and which band reaches it from here, so a station that is up can be the one that is reached; and, with the QTH in the shaken area, where the shaking fades and which bands reach past it - read from the USGS's own ShakeMap, with the teaching that says why it is there.
 - The station clock shades the weather warnings it watches where the National Weather Service issued them - a dense fog advisory on the zones it is for, so the shore and not the whole county - red over the QTH and amber not, each named on its area; the sky panel says "over the QTH" for those too, not only for a storm warning's own outline; and with a warning out and no rain, the radar's screen still takes its turn, as a map of the warnings.
 - The first box in the station clock's bands, and the band plan's "now" cell, are now the word beside them: they were the top of the hour, so at 07:59 a band read Excellent with the sun up over a red box from 07:00, before sunrise. The rest of the strip is the hours ahead, as before.
 
