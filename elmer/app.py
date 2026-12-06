@@ -1546,7 +1546,7 @@ def _clock_quakes(connection, profile, here=False, snap=None):
     got = quakes.current()
     lat, lon = here if here else (None, None)
     snap = snap if snap is not None else _clock_snap(here)
-    out = quakes.view(got, lat, lon, snap, unit=settings.get("units"))
+    out = quakes.view(got, lat, lon, snap, unit=settings.get("units"), station=settings.get("station_antenna"))
     out.update(on=True, ok=got["ok"], located=here is not None, error=got["error"],
                failing_since=got["failing_since"], age_minutes=got.get("age_minutes"))
     return out
@@ -1573,7 +1573,7 @@ def _clock_volcanoes(connection, profile, here=False, snap=None):
     got = volcanoes.current()
     lat, lon = here if here else (None, None)
     snap = snap if snap is not None else _clock_snap(here)
-    out = volcanoes.view(got, lat, lon, snap, unit=settings.get("units"))
+    out = volcanoes.view(got, lat, lon, snap, unit=settings.get("units"), station=settings.get("station_antenna"))
     out.update(on=True, ok=got["ok"], located=here is not None, error=got["error"],
                failing_since=got["failing_since"], age_minutes=got.get("age_minutes"))
     return out
@@ -1647,7 +1647,8 @@ def api_clock_alerts():
                           _clock_volcanoes(connection, profile, here, snap), snap, unit=settings.get("units"),
                           tsunami_view=_clock_tsunamis(connection, profile, here), cyclone_view=storms,
                           gdacs_view=_clock_gdacs(connection, profile, here),
-                          notice_view=_clock_notices(connection, profile, storms))
+                          notice_view=_clock_notices(connection, profile, storms),
+                          here=here, station=settings.get("station_antenna"))
     out.update(on=True, located=here is not None)
     return jsonify(out)
 
@@ -3692,31 +3693,18 @@ def api_bandplan_reach():
                 heading = float(request.args.get("heading")) % 360.0
             except (TypeError, ValueError):
                 heading = None
-        # A blank box used to mean "all round", and drew a Yagi or a
-        # terminated wire as a vertical - a beam covering everywhere. An
-        # antenna whose pattern has a direction is drawn laid toward north
-        # instead, and the page says the direction is assumed: the shape is
-        # there at once, and so is the reason to set it.
-        heading_assumed = False
-        if heading is None and patterns.ANTENNA_Q.get(kind, {}).get("shape") not in ("vertical",):
-            heading, heading_assumed = 0.0, True
         ground = str(request.args.get("ground") or "average").lower()
-        if ground not in patterns.GROUNDS or ground == "perfect":
-            ground = "average"
         try:
             length_ft = (max(20.0, min(2000.0, float(request.args.get("length"))))
                          if request.args.get("length") else None)
         except (TypeError, ValueError):
             length_ft = None
         try:
-            end_ft = (max(0.0, min(float(request.args.get("ends")), max(0.0, height_ft - 0.5)))
-                      if request.args.get("ends") else None)
+            end_ft = float(request.args.get("ends")) if request.args.get("ends") else None
         except (TypeError, ValueError):
             end_ft = None
-        antenna = {"kind": patterns.laid(kind, length_ft, height_ft, mhz, end_ft), "end_ft": end_ft,
-                   "height_ft": height_ft, "heading": heading, "heading_assumed": heading_assumed,
-                   "ground": ground, "length_ft": length_ft,
-                   "height_wl": max(0.02, height_ft / antenna_advice.wavelength_ft(mhz))}
+        antenna = patterns.reach_antenna(kind, mhz, height_ft=height_ft, heading=heading, ground=ground,
+                                         length_ft=length_ft, end_ft=end_ft)
     try:
         watts = max(0.1, min(1500.0, float(request.args.get("watts") or 100.0)))
     except (TypeError, ValueError):
@@ -10808,10 +10796,11 @@ def api_settings():
         # map and a panel of its own. Off unless asked; few operators bounce.
         settings["clock_eme"] = bool(body["clock_eme"])
     if "clock_centers" in body:
-        # Where each of the clock's world maps is centered, dragged there on
-        # the clock (Scott, 2026-12-06); null puts every one back on the QTH.
+        # Where each of the clock's world maps is centered, and how near it
+        # is drawn, moved there on the clock (Scott, 2026-12-06); null puts
+        # every one back on the QTH, whole.
         if not shackclock.set_centers(settings, body["clock_centers"]):
-            abort(400, "clock_centers is {screen: longitude}, a screen one of " + ", ".join(shackclock.WORLD_SCREENS))
+            abort(400, "clock_centers is {screen: {lon, lat, zoom}}, a screen one of " + ", ".join(shackclock.WORLD_SCREENS))
     if "clock_eme_partner" in body:
         # A sked partner's grid square, for the windows both ends see the
         # moon. Blank clears it; anything else must be a grid.

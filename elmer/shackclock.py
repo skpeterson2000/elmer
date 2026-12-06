@@ -269,37 +269,72 @@ def set_focus(settings, text):
 WORLD_SCREENS = ("map", "drap", "reach", "clouds", "quake", "volcano")
 
 
+ZOOM_MOST = 8          # the nearest a world screen is drawn: 45 degrees of longitude across (chosen; clock.js too)
+
+
+def _lat_fits(lat, zoom):
+    """The latitude at a screen's middle, kept where the poles stay on the
+    map: the equator when it is drawn whole."""
+    edge = 90.0 - 90.0 / zoom
+    return max(-edge, min(edge, lat))
+
+
+def _number(v):
+    return not isinstance(v, bool) and isinstance(v, (int, float)) and v == v and abs(v) != float("inf")
+
+
 def centers(settings):
-    """The longitudes the operator has centered the world screens on, by
-    screen; a screen not in it follows the QTH."""
+    """Where the operator has put each world screen, by screen, as {lon,
+    lat, zoom}: the longitude and latitude at its middle, in whole degrees,
+    and how many times nearer than whole it is drawn. A screen not in it
+    follows the QTH, whole. A longitude alone is how one was kept before
+    the map could be drawn near (2026-12-06), and reads as whole."""
     held = (settings or {}).get("clock_centers")
     if not isinstance(held, dict):
         return {}
-    return {k: v for k, v in held.items() if k in WORLD_SCREENS and isinstance(v, int) and not isinstance(v, bool)
-            and -180 <= v < 180}
+    out = {}
+    for k, v in held.items():
+        if k not in WORLD_SCREENS:
+            continue
+        if isinstance(v, dict):
+            lon, lat, zoom = v.get("lon"), v.get("lat", 0), v.get("zoom", 1)
+        else:
+            lon, lat, zoom = v, 0, 1
+        if not (_number(lon) and _number(lat) and _number(zoom)) or not -180 <= lon < 180 or not 1 <= zoom <= ZOOM_MOST:
+            continue
+        out[k] = {"lon": int(lon), "lat": int(round(_lat_fits(lat, zoom))), "zoom": zoom}
+    return out
 
 
 def set_centers(settings, given):
-    """Keep where the world screens are centered: `given` is {screen:
-    longitude}, a longitude of None putting that screen back on the QTH,
-    and None for `given` putting every one back. Longitudes are kept as
-    whole degrees from -180 to 179. False, and nothing changed, for a
-    screen it does not know or a longitude that is not a number."""
+    """Keep where the world screens are: `given` is {screen: view}, a view
+    being {lon, lat, zoom} - lat and zoom may be left out, for the equator
+    and whole - or a longitude alone, or None to put that screen back on
+    the QTH, whole; None for `given` puts every one back. The longitude is
+    kept as a whole degree from -180 to 179, the latitude as a whole degree
+    where the poles stay on the map, and the nearness from 1 to ZOOM_MOST
+    to two places. False, and nothing changed, for a screen it does not
+    know or a view that is not numbers."""
     if given is None:
         settings.pop("clock_centers", None)
         return True
     if not isinstance(given, dict):
         return False
     held = centers(settings)
-    for screen, lon in given.items():
+    for screen, view in given.items():
         if screen not in WORLD_SCREENS:
             return False
-        if lon is None:
+        if view is None:
             held.pop(screen, None)
             continue
-        if isinstance(lon, bool) or not isinstance(lon, (int, float)) or lon != lon or abs(lon) == float("inf"):
+        if not isinstance(view, dict):
+            view = {"lon": view}
+        lon, lat, zoom = view.get("lon"), view.get("lat", 0), view.get("zoom", 1)
+        if not (_number(lon) and _number(lat) and _number(zoom)):
             return False
-        held[screen] = int(round(lon + 180)) % 360 - 180
+        zoom = round(max(1.0, min(float(ZOOM_MOST), zoom)), 2)
+        held[screen] = {"lon": int(round(lon + 180)) % 360 - 180, "lat": int(round(_lat_fits(lat, zoom))),
+                        "zoom": int(zoom) if zoom == int(zoom) else zoom}
     if held:
         settings["clock_centers"] = held
     else:

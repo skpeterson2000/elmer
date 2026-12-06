@@ -253,10 +253,18 @@ def tiers():
           [("Earthquake in Türkiye", 3, None), ("Hurricane Melissa", 2, "red"),
            ("Tropical Cyclone FENGSHEN-25", 3, None), ("Tropical Cyclone MONTHA-25", 3, None),
            ("Tropical Storm Sonia", 3, None), ("Tropical cyclone Bertrand", 3, None)])
-    alone = alerts.assemble(None, None, None, SNAP, gdacs_view=dict(week, on=True, ok=True))["items"]
-    check("  a GDACS line with the band that reaches it and where to listen, or none from here now",
+    # The bands are the reach map's at each place (quakes.far_reach), at an
+    # hour fixed so the sun is the same every run: 03:00 UTC.
+    from elmer import quakes
+    real = quakes.far_reach
+    quakes.far_reach = lambda *a, **k: real(*a, when=datetime(2026, 12, 6, 3, 0, tzinfo=timezone.utc), **k)
+    try:
+        alone = alerts.assemble(None, None, None, SNAP, gdacs_view=dict(week, on=True, ok=True), here=PEQUOT)["items"]
+    finally:
+        quakes.far_reach = real
+    check("  a GDACS line with the bands that reach it, best first, and where to listen, or none from here now",
           [(i["title"], i.get("band"), i.get("listen")) for i in alone],
-          [("Tropical Cyclone MELISSA-25", "17m", {"region": 2, "band": "17m", "khz": [18160]}),
+          [("Tropical Cyclone MELISSA-25", "40m", {"region": 2, "band": "40m", "khz": [7060, 7240, 7275]}),
            ("Earthquake in Türkiye", None, None), ("Tropical Cyclone FENGSHEN-25", None, None),
            ("Tropical Cyclone MONTHA-25", None, None)])
 

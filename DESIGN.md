@@ -3689,12 +3689,12 @@ either could move a level. A quake without a ShakeMap yet is a line in the
 alerts panel within 300 miles, with nothing claimed about its shaking, and a
 small one is a line within 100 miles for six hours, a fact about where.
 
-**The far screen** is the clock's reach map of the band that carries the
-path best now, the epicenter a red star and the ShakeMap's contours drawn
-in the USGS's colors. Which band: `path_bands` at the distance gives those
-that work, and of the best six the one the reach map itself scores highest
-at the epicenter is drawn, read from a two-degree window round it so the
-map and the choice cannot disagree. **The near screen** is the radar's
+**The far screen** is the clock's reach map of the band that reaches the
+epicenter best now, the epicenter a red star and the ShakeMap's contours
+drawn in the USGS's colors. Which band: every HF band is scored by the
+reach map itself at the epicenter, for the station antenna, and the best
+is drawn (`quakes.far_reach`, below the alerts), so the map and the choice
+cannot disagree. **The near screen** is the radar's
 regional map round the QTH with the contours, the epicenter, the QTH, and a
 dashed ring at the distance to the nearest place shaken less than IV,
 measured on the grid; the bands are those `path_bands` says carry a path
@@ -3760,8 +3760,27 @@ one. A tone (`clock_alert_tone`, off as it comes) sounds two plain notes
 once per alert, remembered in the browser: sound is off until the operator
 turns it on, and nothing here is a buzzer.
 
+**The bands on a line** are the reach map's at the place (`quakes.far_reach`;
+Scott, 2026-12-06). A line used to name the band `path_bands` rated best
+over the QTH - the sky here, not the path - and so said 17 m for nearly
+every place at every hour, and on Scott's clock 12 m, nearly closed there,
+for a place the reach map showed 40 m covering. Now each amateur HF band
+is scored by `reach_map` in a one-degree window at the place, drawn for
+the station antenna as the clock's Reach screen draws it (the account's
+record, built by `patterns.reach_antenna`, which the Band Plan's route
+uses too), and every band at 20 or more is listed, best first, with the
+Band Plan's words for a spot's score: good from 60, fair from 35, worth
+trying from 20 (its "poor"). Under 20 is its "all but shut" and is not
+offered. The scores are kept per place until the sky's reading or the
+antenna changes; a window without the antenna's description for the page
+(`describe=False`) costs about 0.04 s a place for all the bands here.
+What a line shows is words, not the number, since the number is the
+model's and not a chance anybody measured. The quake shaking the QTH keeps
+`path_bands` past the shaking: its bands are about getting out of the
+shaken area, not about a far place.
+
 **Where to listen** is the IARU's emergency centers of activity, for the
-ITU Region of the place in trouble, on the band that reaches it (data/
+ITU Region of the place in trouble, on the best band that has one (data/
 emergency/iaru-centers.json, with each region's band plan and how far from
 the center it says traffic may be: Region 1 ±20 kHz, Region 3 ±5, Region 2
 gives none). The Region is the Radio Regulations' (No. 5.2 to 5.9, which 47
@@ -3879,12 +3898,24 @@ quake, a volcano) follows the QTH's longitude, to the whole degree, until
 the operator drags it - the right mouse button, or two fingers, because a
 one-finger swipe turns the screens - and then keeps its own center,
 `clock_centers` in the account's settings, so interests can shift without
-the station moving. A right double-click, or the Station clock page's
-button, puts it back. Latitude does not move: the map is pole to pole at
-2:1, so there is nothing above or below to bring in. The drawing is the
-same as before in the world's own x: a whole-world picture or line is
-drawn twice, either side of where -180 has gone (`ckWorld`), and a mark or
-a word is placed at its turned x once (`ckX`). Over a page, where a press
+the station moving. The wheel, or two fingers spread, draws a screen
+nearer about the place under them, up to 8 times (`ZOOM_MOST`, chosen:
+45 degrees of longitude across, where the reach map's five-degree cells
+are still a picture), and only then does a drag move it north or south:
+whole, the map is pole to pole at 2:1, so the latitude is the equator
+until the operator draws it near (Scott: "leave the latitude where we had
+it, unless changed by the user"), and it is always kept where the poles
+stay on the map. Each screen keeps {lon, lat, zoom}, the center in whole
+degrees and the nearness to two places; a longitude kept alone, from
+before, reads as whole. A right double-click, or the Station clock page's
+button, puts it back, whole. The drawing is done in the world's own x and
+y for a whole-world picture or line, translated and scaled onto the view
+as many times side by side as it takes to cover the map (`ckWorld`, whose
+lines are set divided by its scale so a coast stays a hairline), and a
+mark or a word is placed at its x and y on the view once (`ckX`, `ckY`),
+so marks and words stay their own size when the world is drawn near. The
+reach map is not asked again for a finer grid when drawn near, as the
+Band Plan's is; its cells are scaled up. Over a page, where a press
 goes back to the page, the drag and a band tapped are the exceptions; one
 finger on the map waits 300 ms for a second before it goes back. The
 seam moves to the QTH's antipode - from Minnesota, through India - which

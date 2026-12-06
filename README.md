@@ -288,9 +288,13 @@ on the map to step between its screens, hold one, make the map large across
 the screen under the clocks with the panels set aside, and return, a tap on a
 band shows where it reaches (laid over a page as well), and a tap on any other part of it opens the Station clock page, which explains the clock a
 part at a time, with a picture of each and its switches beside it. Each of
-the clock's world maps comes centered on the QTH, and can be dragged
-sideways - the right mouse button, or two fingers - to center it anywhere
-else, each screen keeping its own for the account.
+the clock's world maps comes centered on the QTH, and can be dragged -
+the right mouse button, or two fingers - to center it anywhere else, and
+drawn up to eight times nearer by the wheel or a pinch, each screen
+keeping its own for the account. Each alert line lists every band that
+reaches the place from here now, best chance first, scored by the reach
+map itself at the place for the station antenna, in words: good, fair,
+worth trying.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.
 
 **What does not work yet.**

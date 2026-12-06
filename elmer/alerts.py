@@ -101,13 +101,6 @@ def _where(q):
     return {k: q[k] for k in ("km", "bearing") if q.get(k) is not None}
 
 
-def _bands_to(km, snap, unit):
-    from . import quakes
-    if km is None or not snap or not snap.get("ok"):
-        return []
-    return [r["band"] for r in quakes._bands(km, snap, unit)]
-
-
 def weather(warn):
     """The weather warnings the QTH's NOAA Weather Radio would sound."""
     out = []
@@ -139,11 +132,10 @@ def earthquakes(view, snap, unit):
                         bands=near.get("bands") or [], at=(near["lat"], near["lon"]), source="USGS"))
     for n, q in enumerate(view.get("far") or []):
         pager = PAGER_RANK.get(q.get("pager") or "", 0)
-        bands = q.get("bands") if q.get("bands") is not None else _bands_to(q.get("km"), snap, unit)
         out.append(dict(_where(q), id="quake " + q["id"], kind="quake", screen="quake" if n == 0 else None,
                         tier=2 if pager >= 2 else 3, severity=pager + q["mag"] / 10.0,
                         title="M%.1f earthquake" % q["mag"], pager=q.get("pager"), tsunami=bool(q.get("tsunami")),
-                        place=q["place"], when=q["time"], bands=bands, band=q.get("band"),
+                        place=q["place"], when=q["time"], bands=q.get("bands"), band=q.get("band"), reach=q.get("reach"),
                         at=(q["lat"], q["lon"]), source="USGS"))
     for kind, qs in (("unmapped", view.get("unmapped") or []), ("small", view.get("small") or [])):
         for q in qs[:1]:
@@ -164,11 +156,11 @@ def volcanoes_(view, snap, unit):
         if v["rank"] < 2 and not near:
             continue
         tier = 1 if near and v["rank"] >= 2 else 2 if v["rank"] >= 3 else 3
-        bands = v.get("bands") if v.get("bands") is not None else _bands_to(v.get("km"), snap, unit)
         out.append(dict(_where(v), id="volcano " + v["vnum"], kind="volcano",
                         screen="volcano" if v["vnum"] == first else None, tier=tier, severity=v["rank"],
                         title=v["name"] + " volcano", name=v["name"], region=v.get("region"), alert=v.get("alert"),
-                        color=v.get("color"), near=near, since=v.get("changed"), bands=bands, band=v.get("band"),
+                        color=v.get("color"), near=near, since=v.get("changed"), bands=v.get("bands"), band=v.get("band"),
+                        reach=v.get("reach"),
                         at=(v["lat"], v["lon"]), source="USGS"))
     return out
 
@@ -178,11 +170,10 @@ def tsunamis_(view, snap, unit):
     tier 2, an advisory or a watch tier 3."""
     out = []
     for e in (view or {}).get("events") or []:
-        bands = _bands_to(e.get("km"), snap, unit)
         out.append(dict(_where(e), id="tsunami " + e["event"], kind="tsunami", screen=None,
                         tier=2 if e["level"] >= 3 else 3, severity=e["level"] + (e.get("mag") or 0) / 10.0,
                         title=e["words"], centers=e["centers"], place=e["place"], mag=e.get("mag"),
-                        area=e.get("area") or "", when=e["when"], origin=e.get("origin"), bands=bands,
+                        area=e.get("area") or "", when=e["when"], origin=e.get("origin"), bands=None,
                         at=(e["lat"], e["lon"]), source="NOAA tsunami centers", url=e.get("url")))
     return out
 
@@ -192,13 +183,12 @@ def cyclones_(view, snap, unit):
     the rest tier 3."""
     out = []
     for c in (view or {}).get("storms") or []:
-        bands = _bands_to(c.get("km"), snap, unit)
         title = (c["words"] + " " + c["name"]).strip()
         out.append(dict(_where(c), id="storm " + c["id"], kind="storm", screen=None,
                         tier=2 if c["cls"] == "HU" and c["warnings"] else 3, severity=(c.get("kt") or 0) / 100.0,
                         title=title, name=c["name"], category=c.get("category"), kt=c.get("kt"),
                         warnings=c.get("warnings"),
-                        center=c["center"], when=c.get("updated"), bands=bands, at=(c["lat"], c["lon"]),
+                        center=c["center"], when=c.get("updated"), bands=None, at=(c["lat"], c["lon"]),
                         source=c["center"], url=c.get("url")))
     return out
 
@@ -210,7 +200,7 @@ def gdacs_(view, snap, unit):
         out.append(dict(_where(e), id="gdacs " + e["id"], kind="gdacs", screen=None, tier=2 if e["level"] >= 3 else 3,
                         severity=e["level"], title=e["title"], hazard=e["hazard"], name=e["name"], color=e["color"],
                         words=e["words"], country=e["country"], when=e["when"], latest=e["latest"],
-                        bands=_bands_to(e.get("km"), snap, unit), at=(e["lat"], e["lon"]), source="GDACS",
+                        bands=None, at=(e["lat"], e["lon"]), source="GDACS",
                         url=e["url"]))
     return out
 
@@ -298,13 +288,24 @@ def rank(items):
 
 
 def assemble(warn, quake_view, volcano_view, snap, unit=None, tsunami_view=None, cyclone_view=None,
-             gdacs_view=None, notice_view=None):
+             gdacs_view=None, notice_view=None, here=None, station=None):
     """The panel: {items, watching}. Each item ranked, with where to listen
-    beside it; `watching` each source on, with the age of its reading."""
+    beside it; `watching` each source on, with the age of its reading.
+
+    `here` is the QTH (lat, lon) and `station` the station antenna record:
+    a line with a place whose view did not already choose its band has it
+    chosen here as the far screens choose theirs (quakes.far_reach): every
+    band the reach map scores at the place, best chance first, so the line
+    and the map agree."""
+    from . import quakes
     items = _with_quakes(weather(warn) + earthquakes(quake_view, snap, unit), tsunamis_(tsunami_view, snap, unit))
     items += volcanoes_(volcano_view, snap, unit) + cyclones_(cyclone_view, snap, unit)
     items = _with_gdacs(items, gdacs_(gdacs_view, snap, unit)) + notices_(notice_view)
     for i in items:
+        if i.get("bands") is None:
+            i["reach"] = (quakes.far_reach(i["id"], here[0], here[1], snap, i["at"][0], i["at"][1], station=station)
+                          if here and i.get("at") else [])
+            i["bands"] = [r["band"] for r in i["reach"]]
         if i.get("at") and i.get("bands"):
             i["band"] = i.get("band") or i["bands"][0]
             order = [i["band"]] + [b for b in i["bands"] if b != i["band"]]

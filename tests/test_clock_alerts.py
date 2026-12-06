@@ -254,8 +254,8 @@ def in_a_browser():
             else:
                 check("from Minnesota: worth watching, under the map, not red",
                       (got.get("side"), got.get("red"), got.get("title")), ("ck-under", False, "Alerts"))
-                check("  Great Sitkin and the quake, each with a band reaching it",
-                      ("Great Sitkin volcano" in text, "M7.1 earthquake" in text, text.count("reaches it now")), (True, True, 2))
+                check("  Great Sitkin and the quake, each with the bands reaching it",
+                      ("Great Sitkin volcano" in text, "M7.1 earthquake" in text, text.count("From here now:")), (True, True, 2))
             check("  nothing asked of anywhere but the unit, by the page", got.get("away"), [])
         finally:
             server.terminate()

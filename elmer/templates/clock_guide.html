@@ -101,13 +101,15 @@
       work as before. Press Large again, or the L key, for the panels. This browser remembers it. A
       screen taller than it is wide has the map across it already, so Large is not offered there.</p>
     <p><b>Where the map is centered.</b> Each map of the whole world - this one, HF absorption, the band's
-      reach, the clouds, a far quake and a volcano - is centered on your QTH as it comes, the poles where
-      they always are. To center one somewhere else, drag it sideways with the right mouse button, or with
-      two fingers on a touch screen; one finger still swipes to the next screen. Each screen keeps its own
-      center, for your account, so the reach map can sit on the Pacific while the world map stays home. It
-      works over a page too, where any other press goes back to the page; there a band tapped in the bands
-      panel shows its reach as well. A right double-click puts that screen back on the QTH, and this puts
-      every one back:</p>
+      reach, the clouds, a far quake and a volcano - is centered on your QTH as it comes, the whole world
+      from pole to pole. To center one somewhere else, drag it with the right mouse button, or with two
+      fingers on a touch screen; one finger still swipes to the next screen. To draw it nearer, turn the
+      mouse wheel toward you, or spread two fingers, and it comes nearer about the place under them, up to
+      eight times; then a drag moves it north and south as well. Each screen keeps its own center and
+      nearness, for your account, so the reach map can sit near the Caribbean while the world map stays
+      home and whole. It works over a page too, where any other press goes back to the page; there a band
+      tapped in the bands panel shows its reach as well. A right double-click puts that screen back on the
+      QTH, whole, and this puts every one back:</p>
     <div class="cg-sets">
       <button type="button" class="btn" id="cg-centers-reset"{% if not centered %} disabled{% endif %}>Center every map on my QTH</button>
     </div>
@@ -169,14 +171,19 @@
 </section>
 
 <section class="panel mt cg-topic" id="topic-alerts">
-  <div class="cg-pics">{{ pic('clock-alerts-far', 'The alerts panel amber: a tsunami warning, a hurricane with warnings out that GDACS rates red, an IARU notice and the Hurricane Watch Net active first, then the rest worth watching, each with the band that reaches it and where to listen.') }}
+  <div class="cg-pics">{{ pic('clock-alerts-far', 'The alerts panel amber: a tsunami warning, a hurricane with warnings out that GDACS rates red, an IARU notice and the Hurricane Watch Net active first, then the rest worth watching, each with the bands that reach it, best chance first, and where to listen.') }}
     {{ pic('clock-alerts', 'The whole clock with an alert here: the alerts panel red at the top of the column, a quake shaking the QTH.') }}</div>
   <div>
     <h2>Alerts</h2>
     <p>Who may need a radio amateur now, in one list: something to tell you from across the room that
       someone may need what you can do, and to help you see at the screen what comes first. Each line says
-      what and where, in the words of the agency that issued it, the band that reaches it from here now, and
-      where to listen.</p>
+      what and where, in the words of the agency that issued it, the bands that reach it from here now, best
+      chance first, and where to listen.</p>
+    <p><b>The bands</b> are the reach map's, read where the place is, drawn for your station antenna as the
+      Reach screen draws it: every HF band, in the order of its score there, each with what the score means -
+      <i>good</i> from 60 of 100, <i>fair</i> from 35, <i>worth trying</i> from 20, as the Band Plan's map
+      says of a spot. Under 20 a band is all but shut there, and is not offered. So the band a line names
+      first is the band its map shows brightest there, whatever band is best over your own QTH.</p>
     <p><b>What comes first.</b> Three tiers, and nothing moves between them by a rule that is not printed
       here:</p>
     <ol class="tiny">
@@ -230,7 +237,7 @@
       own measure, then the nearest. A line with a screen of its own - the radar, the quake, the volcano -
       shows it when you tap it, on a clock opened by its button. The panel shows as many lines as the
       screen has room for, at least the first, and under them how many more there are.</p>
-    <p><b>Where to listen</b> is the IARU's emergency center of activity on the band that reaches there, for
+    <p><b>Where to listen</b> is the IARU's emergency center of activity on the best band that has one, for
       the place's ITU region, from each region's own band plan. They are centers of activity, not channels:
       Region 1 says emergency traffic <q>may be found ±20kHz from these centres</q>, and Region 3's plan
       gives ±5 kHz. For a weather warning it is the NOAA Weather Radio transmitter.</p>
@@ -309,8 +316,8 @@
     <p><b>The station that can be reached.</b> A quake that has taken down a place's phones and internet
       leaves its people with radio. A station that is up, far from the damage, and knows which band reaches
       there now can be the one that relays a message or hears a call nobody else does. The far screen is
-      the reach map of the band that carries the path best right now, with the epicenter as a red star and
-      the rings of its shaking. A quake is far enough to show when the USGS rates its impact yellow,
+      the reach map of the band that reaches the epicenter best right now, with the epicenter as a red star
+      and the rings of its shaking, and the words list every band that reaches it, best chance first. A quake is far enough to show when the USGS rates its impact yellow,
       orange or red (below), or it is magnitude {{ quake_far_mag }} or more, or the USGS flags it for a
       tsunami: anywhere in the world, for a day.</p>
     <p><b>The way out.</b> In the shaken area, help is likely to come from outside it, and the people
@@ -395,7 +402,7 @@
     </ul>
     <p>Every volcano at ADVISORY or YELLOW and up is marked on the map as a triangle in its color. One at
       WATCH or ORANGE and up is a line in the <a href="#topic-alerts">alerts</a> and takes the map's place in turn: the reach map of
-      the band that carries the path from here now, the volcano marked on it, what the level means and the
+      the band that reaches it best from here now, with the others that reach it, the volcano marked on it, what the level means and the
       USGS's latest word on it. One within {{ volcano_near_mi }} miles of your QTH says so first, at any
       level. A volcano can stay at a level for years, so the screen says since when.</p>
     <p class="tiny muted">The list is the USGS's, public domain, asked for whole every thirty minutes at

@@ -252,7 +252,7 @@ def in_a_browser():
               ("volcano" in (got.get("screens") or []), (got.get("label") or "").startswith("A volcano the USGS has raised to WATCH")),
               (True, True))
         check("  saying where, its levels and since when, and the band",
-              ("Great Sitkin" in words, "ORANGE" in words, "since July 23, 2021" in words, "carries the path from here now" in words),
+              ("Great Sitkin" in words, "ORANGE" in words, "since July 23, 2021" in words, "From here now:" in words),
               (True, True, True, True))
         check("  the alerts panel says it", "Great Sitkin volcano, Alaska, WATCH / ORANGE" in sky, True)
         check("  nothing asked of anywhere but the unit, by the page", got.get("away"), [])

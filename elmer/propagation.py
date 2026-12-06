@@ -1432,7 +1432,7 @@ def _antenna_block(antenna, mhz):
 
 
 def reach_map(mhz, lat, lon, snap, step=REACH_STEP, when=None, watts=100.0, window=None, mode="oneway",
-              antenna=None, emission="ssb"):
+              antenna=None, emission="ssb", describe=True):
     """A band's reach from here, as cells of 0-100 - over the globe, or,
     with `window` = (lat_top, lat_bottom, lon_left, lon_span), over that
     window at the step given, which is how a zoomed view gets real detail
@@ -1459,7 +1459,11 @@ def reach_map(mhz, lat, lon, snap, step=REACH_STEP, when=None, watts=100.0, wind
     exactly as a kilowatt would - and was reported as looking too
     optimistic, which it was. Every sky cell is gated now by the same
     budget Make Contact runs: solid stays as bright as the sky makes it,
-    the edge of copy is dim, and twenty decibels short is dark, and ten is the faint long shot it is."""
+    the edge of copy is dim, and twenty decibels short is dark, and ten is the faint long shot it is.
+
+    `describe` False leaves out the antenna's description for the page,
+    most of the time a small window takes: the station clock's alerts read
+    a few cells of every band and print no antenna (quakes.far_reach)."""
     from . import groundwave, patterns
     from .geo import great_circle
     when = when or datetime.now(timezone.utc)
@@ -1616,7 +1620,7 @@ def reach_map(mhz, lat, lon, snap, step=REACH_STEP, when=None, watts=100.0, wind
                 "door_mhz": round(door, 1), "ym_km": round(ym), "m3000_of_layer": round(factor(3000.0), 2)}
     return {"mhz": mhz, "step": step, "lat0": lats[0], "lon0": lons[0], "rows": len(lats), "cols": len(lons),
             "window": bool(window), "mode": mode, "nvis": nvis,
-            "antenna": (_antenna_block(antenna, mhz) if weigh else None),
+            "antenna": (_antenna_block(antenna, mhz) if weigh and describe else None),
             "emission_depth": _mode_depth(mhz, emission, watts),
             "cells": cells, "night": night, "one_hop_km": round(far), "ground_km": round(ground_km),
             # 1 where the long way round is the better path, for the page to say so

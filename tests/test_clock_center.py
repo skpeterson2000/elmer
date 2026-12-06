@@ -7,22 +7,29 @@ What is being proved, and why (Scott, 2026-12-06: a station's interest
 starts at its own QTH, and each operator can turn a map to suit what they
 are watching, without moving):
 
-- Kept for the account, each world screen its own, as whole degrees from
-  -180 to 179: 200 is -160 and -94.3 is -94; a screen's null puts it back
-  on the QTH, and null for the lot puts every one back. A screen that is
-  not a world map, or a longitude that is not a number, is refused and
-  changes nothing. What is kept is read back from the database for the
-  clock's page, as it will be days later.
+- Kept for the account, each world screen its own, its center as whole
+  degrees, the longitude from -180 to 179: 200 is -160 and -94.3 is -94;
+  how near it is drawn from 1 (whole) to 8, to two places; and the
+  latitude only where the poles stay on the map - the equator when whole,
+  45 at most when drawn twice as near. A screen's null puts it back on the
+  QTH, whole, and null for the lot puts every one back. A screen that is
+  not a world map, or a view that is not numbers, is refused and changes
+  nothing. What is kept is read back from the database for the clock's
+  page, as it will be days later, and a longitude kept alone, as one was
+  before the map could be drawn near, reads as that longitude, whole.
 - In a real browser, on a clock opened by its button, from Pequot Lakes
   (94.31 W): the world map comes centered on the QTH, the QTH halfway
   across it. Dragged a quarter of the way right with the right mouse
   button, it is centered 90 degrees further west, 176 E, and kept; the
   reach map still follows the QTH. Two fingers drag it too, and do not
-  turn the screen as a one-finger swipe does. A right double-click puts
-  it back on the QTH.
-- Laid over a page, as a screen saver: the right-button drag and the two
-  fingers turn the map, and a band tapped shows its reach, and none of
-  them goes back to the page; a one-finger tap on the map, or a left
+  turn the screen as a one-finger swipe does. Whole, a drag up or down
+  moves nothing. The wheel turned toward you draws it twice as near about
+  the place under the pointer, and kept; two fingers spread draw it
+  nearer again; and then a drag down moves it north. A right double-click
+  puts it back on the QTH, whole.
+- Laid over a page, as a screen saver: the right-button drag, the two
+  fingers and the wheel move the map, and a band tapped shows its reach,
+  and none of them goes back to the page; a one-finger tap on the map, or a left
   click, still does.
 - The Station clock page's button puts every map back on the QTH.
 
@@ -71,19 +78,36 @@ def kept():
     client.post("/api/settings", json={"location": PEQUOT})
     check("as it comes, nothing is kept: every map follows the QTH",
           ck_data(client.get("/clock").get_data(as_text=True))["centers"], {})
-    r = client.post("/api/settings", json={"clock_centers": {"map": 200, "reach": -94.3}})
-    check("200 is kept as -160 and -94.3 as -94, each screen its own, read back from the database",
+    r = client.post("/api/settings", json={"clock_centers": {"map": 200, "reach": {"lon": -94.3}}})
+    whole = lambda lon: {"lon": lon, "lat": 0, "zoom": 1}  # noqa: E731
+    check("200 is kept as -160 and -94.3 as -94, whole, each screen its own, read back from the database",
           (r.status_code, ck_data(client.get("/clock").get_data(as_text=True))["centers"]),
-          (200, {"map": -160, "reach": -94}))
+          (200, {"map": whole(-160), "reach": whole(-94)}))
     for body, why in (({"radar": 10}, "the radar is not a world map"), ({"map": "east"}, "not a number"),
-                      ({"map": True}, "not a number"), ("map", "not by screen")):
+                      ({"map": True}, "not a number"), ({"map": {"lon": 10, "zoom": "near"}}, "a nearness not a number"),
+                      ({"map": {"lat": 10}}, "no longitude"), ("map", "not by screen")):
         r = client.post("/api/settings", json={"clock_centers": body})
         check("refused, " + why + ", and nothing changed",
               (r.status_code, ck_data(client.get("/clock").get_data(as_text=True))["centers"]),
-              (400, {"map": -160, "reach": -94}))
-    client.post("/api/settings", json={"clock_centers": {"reach": None}})
+              (400, {"map": whole(-160), "reach": whole(-94)}))
+    client.post("/api/settings", json={"clock_centers": {"drap": {"lon": 10.4, "lat": 80, "zoom": 2},
+                                                         "clouds": {"lon": 0, "lat": -30.6, "zoom": 20},
+                                                         "volcano": {"lon": 0, "lat": 40, "zoom": 0.5},
+                                                         "quake": {"lon": 0, "lat": 0, "zoom": 2.345}}})
+    got = ck_data(client.get("/clock").get_data(as_text=True))["centers"]
+    check("twice as near, 80 N is kept as 45 N, as far north as the pole stays on the map",
+          got.get("drap"), {"lon": 10, "lat": 45, "zoom": 2})
+    check("  20 times as near is kept as 8, the nearest", got.get("clouds"), {"lon": 0, "lat": -31, "zoom": 8})
+    check("  half as near is whole, and whole is on the equator", got.get("volcano"), whole(0))
+    check("  the nearness to two places", got.get("quake"), {"lon": 0, "lat": 0, "zoom": 2.35})
+    client.post("/api/settings", json={"clock_centers": {"reach": None, "drap": None, "clouds": None, "volcano": None,
+                                                         "quake": None}})
     check("a screen's null puts it back on the QTH",
-          ck_data(client.get("/clock").get_data(as_text=True))["centers"], {"map": -160})
+          ck_data(client.get("/clock").get_data(as_text=True))["centers"], {"map": whole(-160)})
+    from elmer import shackclock
+    check("a longitude kept alone, as before the map could be drawn near, reads as that longitude, whole",
+          shackclock.centers({"clock_centers": {"map": -160, "reach": 500, "drap": {"lon": 5, "zoom": 9}}}),
+          {"map": whole(-160)})
     check("  and the Station clock page offers to put every one back",
           'id="cg-centers-reset">' in client.get("/clock/guide").get_data(as_text=True), True)
     client.post("/api/settings", json={"clock_centers": None})
@@ -104,10 +128,10 @@ SERVE = (
 
 # Pointer events as a mouse and fingers send them, on a canvas in window `win`.
 EVENTS = """
-const mouse = (win, c, type, button, buttons, fx) => {
+const mouse = (win, c, type, button, buttons, fx, fy) => {
   const r = c.getBoundingClientRect();
   return c.dispatchEvent(new win.PointerEvent(type, {bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse',
-    isPrimary: true, button, buttons, clientX: r.left + r.width * fx, clientY: r.top + r.height / 2}));
+    isPrimary: true, button, buttons, clientX: r.left + r.width * fx, clientY: r.top + r.height * (fy == null ? 0.5 : fy)}));
 };
 const finger = (win, c, type, id, fx) => {
   const r = c.getBoundingClientRect();
@@ -115,9 +139,22 @@ const finger = (win, c, type, id, fx) => {
     isPrimary: id === 11, button: type === 'pointermove' ? -1 : 0, buttons: type === 'pointerup' ? 0 : 1,
     clientX: r.left + r.width * fx, clientY: r.top + r.height / 2}));
 };
-const rightDrag = (win, c, from, to) => {
-  mouse(win, c, 'pointerdown', 2, 2, from); mouse(win, c, 'pointermove', -1, 2, to); mouse(win, c, 'pointerup', 2, 0, to);
+const rightDrag = (win, c, from, to, fy0, fy1) => {
+  mouse(win, c, 'pointerdown', 2, 2, from, fy0); mouse(win, c, 'pointermove', -1, 2, to, fy1);
+  mouse(win, c, 'pointerup', 2, 0, to, fy1);
 };
+// The wheel turned toward you by `by` pixels, at the middle of the canvas.
+const wheel = (win, c, by) => {
+  const r = c.getBoundingClientRect();
+  return c.dispatchEvent(new win.WheelEvent('wheel', {bubbles: true, cancelable: true, deltaY: by, deltaMode: 0,
+    clientX: r.left + r.width / 2, clientY: r.top + r.height / 2}));
+};
+const spreadFingers = (win, c, from, to) => {
+  finger(win, c, 'pointerdown', 31, 0.5 - from); finger(win, c, 'pointerdown', 32, 0.5 + from);
+  finger(win, c, 'pointermove', 31, 0.5 - to); finger(win, c, 'pointermove', 32, 0.5 + to);
+  finger(win, c, 'pointerup', 31, 0.5 - to); finger(win, c, 'pointerup', 32, 0.5 + to);
+};
+const view = (W, name) => { const v = W.ckViewOf(name); return [Math.round(v.lon), Math.round(v.lat), Math.round(v.zoom * 100) / 100]; };
 const twoFingers = (win, c, by) => {
   finger(win, c, 'pointerdown', 11, 0.4); finger(win, c, 'pointerdown', 12, 0.6);
   finger(win, c, 'pointermove', 11, 0.4 + by); finger(win, c, 'pointermove', 12, 0.6 + by);
@@ -140,15 +177,30 @@ new Promise(async (resolve0) => {
   ckHeld = true; ckShow('map');
   seen.home = [ckCenter('map'), Math.round(ckX(w)(ckClock.lon) / w * 100) / 100];
   rightDrag(window, c, 0.5, 0.75);
-  seen.right = [ckScreen, ckCenters.map, ckCenter('reach'), Math.round(ckX(w)(ckClock.lon) / w * 100) / 100];
+  seen.right = [ckScreen, ckCenter('map'), ckCenter('reach'), Math.round(ckX(w)(ckClock.lon) / w * 100) / 100];
   await nap(300);
   const screen = ckScreen;
   twoFingers(window, c, -0.125);
-  seen.fingers = [ckScreen === screen, ckCenters.map];
+  seen.fingers = [ckScreen === screen, ckCenter('map')];
+  await nap(300);
+  rightDrag(window, c, 0.5, 0.5, 0.5, 0.8);
+  seen.whole = view(window, 'map');
+  await nap(300);
+  // e^(462 x 0.0015) is 2: twice as near, about the middle, which stays where it was.
+  wheel(window, c, -462);
+  seen.wheel = view(window, 'map');
+  await nap(900);
+  seen.wheelKept = view(window, 'map');
+  spreadFingers(window, c, 0.1, 0.15);
+  seen.spread = [ckScreen === screen, view(window, 'map')];
+  await nap(300);
+  // A fifth of the height down at three times as near: 180 / 3 / 5 = 12 degrees north.
+  rightDrag(window, c, 0.5, 0.5, 0.4, 0.6);
+  seen.north = view(window, 'map');
   await nap(300);
   mouse(window, c, 'pointerdown', 2, 2, 0.5); mouse(window, c, 'pointerup', 2, 0, 0.5);
   mouse(window, c, 'pointerdown', 2, 2, 0.5); mouse(window, c, 'pointerup', 2, 0, 0.5);
-  seen.double = [ckCenters.map === undefined, ckCenter('map')];
+  seen.double = [ckCenters.map === undefined, view(window, 'map')];
   await nap(300);
   rightDrag(window, c, 0.5, 0.75);
   await nap(500);
@@ -183,6 +235,9 @@ new Promise(async (resolve0) => {
   twoFingers(W, c, -0.125);
   await nap(400);
   seen.fingers = [left, W.ckCenter('map')];
+  wheel(W, c, -462);
+  await nap(300);
+  seen.wheel = [left, view(W, 'map')[2]];
   await until(() => D.querySelectorAll('.ck-band[data-band]').length > 1, 15000);
   const row = [...D.querySelectorAll('.ck-band[data-band]')].find(r => !r.classList.contains('focal'));
   const r0 = row.getBoundingClientRect();
@@ -252,8 +307,14 @@ def in_a_browser():
         check("  dragged a quarter right by the right button: 90 degrees west, 176 E; the reach map still on the QTH",
               got.get("right"), ["map", 176, -94, 0.75])
         check("  two fingers a sixteenth left: 45 degrees east, and the screen not turned", got.get("fingers"), [True, -139])
-        check("  a right double-click: back on the QTH", got.get("double"), [True, -94])
-        check("  kept for the account, to the whole degree", centers(), {"map": 176})
+        check("  whole, dragged down: nothing moves north or south", got.get("whole"), [-139, 0, 1])
+        check("  the wheel: twice as near, about the middle", got.get("wheel"), [-139, 0, 2])
+        check("  and kept once the wheel is still", got.get("wheelKept"), [-139, 0, 2])
+        check("  two fingers spread half again: three times as near, and the screen not turned",
+              got.get("spread"), [True, [-139, 0, 3]])
+        check("  near, dragged a fifth of the height down: 12 degrees north", got.get("north"), [-139, 12, 3])
+        check("  a right double-click: back on the QTH, whole", got.get("double"), [True, [-94, 0, 1]])
+        check("  kept for the account, to the whole degree", centers(), {"map": {"lon": 176, "lat": 0, "zoom": 1}})
         post({"clock_centers": None})
         got = json.loads(_browser.evaluate(base + "/clock", OVER, width=1300, height=760, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")
@@ -262,6 +323,7 @@ def in_a_browser():
         check("over a page: the right button turns the map, and does not go back to the page",
               got.get("right"), [0, True])
         check("  two fingers turn it too, and do not", got.get("fingers"), [0, -139])
+        check("  the wheel draws it near, and does not", got.get("wheel"), [0, 2])
         check("  a band tapped shows its reach, and does not", got.get("band"), [0, True])
         check("  one finger tapped on the map goes back to the page", got.get("tap"), 1)
         check("  and so does a left click", got.get("click"), 2)

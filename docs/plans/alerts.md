@@ -56,8 +56,10 @@ What each line carries:
 - **What and where**, in the source's own words, credited.
 - **Its level**, in the source's own words.
 - **How far** and which way.
-- **The band that reaches it now** (`propagation.path_bands`, as the far
-  quake's), or when one opens (the outlook).
+- **The bands that reach it now**, best chance first, in words (as
+  built: the reach map's score at the place for the station antenna,
+  `quakes.far_reach`, after `path_bands`' rating over the QTH named the
+  wrong band; Scott, 2026-12-06), or when one opens (the outlook).
 - **Where to listen**: the IARU emergency center of activity for that
   region (section 3), or the net that has said it is up.
 

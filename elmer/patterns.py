@@ -2004,3 +2004,42 @@ def station_record(raw):
     if isinstance(raw.get("from"), str):
         out["from"] = raw["from"][:20]
     return out
+
+
+def reach_antenna(kind, mhz, height_ft=30.0, heading=None, ground="average", length_ft=None, end_ft=None):
+    """The antenna a reach map is drawn for on one band, from its kind and
+    the station's numbers already in range: the Band Plan's reach map asks
+    with these from the page, and the station clock's alerts from the
+    record above, so that a band an alert names is the band the map draws.
+    None for no antenna this program knows.
+
+    A blank heading used to mean "all round", and drew a Yagi or a
+    terminated wire as a vertical - a beam covering everywhere. An antenna
+    whose pattern has a direction is drawn laid toward north instead, and
+    the page says the direction is assumed: the shape is there at once,
+    and so is the reason to set it."""
+    from .antenna_advice import wavelength_ft
+    if not kind or kind == "none" or kind not in ANTENNA_Q:
+        return None
+    height_ft = 30.0 if height_ft is None else height_ft
+    heading_assumed = False
+    if heading is None and ANTENNA_Q.get(kind, {}).get("shape") not in ("vertical",):
+        heading, heading_assumed = 0.0, True
+    if ground not in GROUNDS or ground == "perfect":
+        ground = "average"
+    if end_ft is not None:
+        end_ft = max(0.0, min(end_ft, max(0.0, height_ft - 0.5)))
+    return {"kind": laid(kind, length_ft, height_ft, mhz, end_ft), "end_ft": end_ft,
+            "height_ft": height_ft, "heading": heading, "heading_assumed": heading_assumed,
+            "ground": ground, "length_ft": length_ft,
+            "height_wl": max(0.02, height_ft / wavelength_ft(mhz))}
+
+
+def station_reach_antenna(record, mhz):
+    """reach_antenna() for the station antenna record, as the station clock
+    asks for its reach map (clock.js, ckReachQuestion)."""
+    if not record:
+        return None
+    return reach_antenna(record.get("kind"), mhz, height_ft=record.get("height_ft") or 30.0,
+                         heading=record.get("heading_deg"), ground=record.get("ground") or "average",
+                         length_ft=record.get("length_ft"), end_ft=record.get("ends_ft"))

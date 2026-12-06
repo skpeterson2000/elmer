@@ -337,39 +337,66 @@ def _bands(km, snap, unit=None):
     return sorted(rows, key=lambda r: -(r.get("score") or 0))
 
 
-def _reach_here(mhz, lat, lon, snap, at_lat, at_lon):
+def _reach_here(mhz, lat, lon, snap, at_lat, at_lon, station=None, when=None):
     """The reach map's score for a band at one place, from a window of a few
-    cells round it - the map the far screen draws, read where the quake is."""
-    from . import propagation
+    cells round it - the map the far screen and the reach screen draw, for
+    the station antenna as they draw it, read where the place is."""
+    from . import antenna_advice, patterns, propagation
+    antenna = patterns.station_reach_antenna(station, mhz)
+    watts = 100.0 * (10.0 ** (-antenna_advice.DUCK_LOSS_DB / 10.0) if antenna and station["kind"] == "duck" else 1.0)
     top = max(-89.0, min(89.0, at_lat + 1.0))
-    made = propagation.reach_map(mhz, lat, lon, snap, step=1.0, window=(top, top - 2.0, at_lon - 1.0, 2.0))
+    made = propagation.reach_map(mhz, lat, lon, snap, step=1.0, window=(top, top - 2.0, at_lon - 1.0, 2.0),
+                                 watts=watts, antenna=antenna, describe=False, when=when)
     cells, cols = made["cells"], made["cols"]
     r = max(0, min(made["rows"] - 1, round((made["lat0"] - at_lat) / made["step"])))
     c = max(0, min(cols - 1, round(((at_lon - made["lon0"]) % 360) / made["step"])))
     return cells[r * cols + c]
 
 
-_choice = {}      # (what is far, the sky's reading) -> the band chosen
-CHOICES_KEPT = 16
+_choice = {}      # (where, the sky's reading, the antenna) -> the reach, best first
+CHOICES_KEPT = 64
+# The reach map's score at a place, in words: the Band Plan's own breaks
+# for a spot on its map (bandplan.js, bpSpotReach), where under 20 is "all
+# but shut" and is not offered at all, and 20 to 35, its "poor", is the
+# band still worth trying (Scott, 2026-12-06).
+REACH_WORDS = ((60, "good"), (35, "fair"), (20, "worth trying"))
+REACH_LEAST = REACH_WORDS[-1][0]
 
 
-def far_band(key, lat, lon, snap, at_lat, at_lon, km, unit=None):
-    """The bands that carry a path from here to a far place now, best first,
-    and the one the far screen draws: of the best six, the one the reach
-    map itself scores highest there, so the map and the choice cannot
-    disagree. `key` names the place (a quake's id, a volcano's number); the
-    choice is kept until the sky's reading changes. Used for volcanoes too."""
-    rows = _bands(km, snap, unit)
-    whose = (key, snap.get("fetched"), snap.get("muf"))
-    if whose not in _choice and rows:
-        scored = [(_reach_here(r["mhz"], lat, lon, snap, at_lat, at_lon), r["band"]) for r in rows[:6]]
+def reach_words(score):
+    return next((words for least, words in REACH_WORDS if score >= least), None)
+
+
+def far_reach(key, lat, lon, snap, at_lat, at_lon, station=None, when=None):
+    """Every amateur HF band that reaches a far place from here now, best
+    chance first, as [{band, score, words}]: each scored by the reach map
+    itself where the place is, for the station antenna, so that what a line
+    says and the map drawn for it cannot disagree (Scott, 2026-12-06: an
+    alert named 12 m, nearly closed here, where the reach map showed 40 m
+    covering the place - the line had taken the band rated best at the QTH,
+    not the band that reaches there). A band the map scores under
+    REACH_LEAST there is not listed. `key` names the place (a quake's id,
+    a volcano's number, a storm's); the answer is kept until the sky's
+    reading or the antenna changes. Used for every alert with a place, and
+    the far quake's and volcano's screens draw the first. `when` is now
+    unless given, which only a test does."""
+    from . import propagation
+    if not snap or not snap.get("ok"):
+        return []
+    whose = (key, round(at_lat, 1), round(at_lon, 1), snap.get("fetched"), snap.get("muf"),
+             json.dumps(station, sort_keys=True) if station else None, when)
+    if whose not in _choice:
+        scored = [(round(_reach_here(mhz, lat, lon, snap, at_lat, at_lon, station, when)), name)
+                  for name, mhz, _group in propagation.BANDS
+                  if mhz <= 30.0 and name not in propagation.PERSONAL]
         if len(_choice) >= CHOICES_KEPT:
             _choice.clear()
-        _choice[whose] = max(scored)[1] if max(scored)[0] > 0 else rows[0]["band"]
-    return [r["band"] for r in rows], _choice.get(whose)
+        _choice[whose] = [{"band": name, "score": score, "words": reach_words(score)}
+                          for score, name in sorted(scored, key=lambda s: -s[0]) if score >= REACH_LEAST]
+    return [dict(r) for r in _choice[whose]]
 
 
-def view(got, lat, lon, snap, now=None, unit=None):
+def view(got, lat, lon, snap, now=None, unit=None, station=None):
     """What the clock shows, from current(): the near quake, if one is
     shaking the QTH; the far ones; those near with no ShakeMap yet; and the
     small ones near. Each with its distance and bearing from the QTH."""
@@ -414,7 +441,9 @@ def view(got, lat, lon, snap, now=None, unit=None):
     out["small"].sort(key=lambda q: q["km"])
     if out["far"] and located and snap and snap.get("ok"):
         q = out["far"][0]
-        q["bands"], q["band"] = far_band(q["id"], lat, lon, snap, q["lat"], q["lon"], q["km"], unit)
+        q["reach"] = far_reach(q["id"], lat, lon, snap, q["lat"], q["lon"], station=station)
+        q["bands"] = [r["band"] for r in q["reach"]]
+        q["band"] = q["bands"][0] if q["bands"] else None
     # Only the quakes a screen draws carry their contours to the page.
     for q in out["far"][1:] + out["unmapped"] + out["small"]:
         q.pop("contours", None)

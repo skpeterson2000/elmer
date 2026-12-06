@@ -20,7 +20,7 @@ The list asked for (ELEVATED) is every US volcano above NORMAL and GREEN,
 a few KB, every thirty minutes at most: the whole list, so it says nothing
 about where the unit is. The clock marks YELLOW (ADVISORY) and up on its
 map; ORANGE or RED (WATCH or WARNING) gets a line in the sky panel and a
-turn, with the band that carries the path from here now (quakes.far_band).
+turn, with the band that carries the path from here now (quakes.far_reach).
 
 One of the clock's pictures from outside: asked only when the operator has
 switched those on and the volcanoes with them, only while the clock is
@@ -129,7 +129,7 @@ def current(now=None):
     return out
 
 
-def view(got, lat, lon, snap, unit=None):
+def view(got, lat, lon, snap, unit=None, station=None):
     """What the clock shows, from current(): `marked`, every volcano at
     ADVISORY or YELLOW and up, for the map; `turn`, those at WATCH or ORANGE
     and up, highest first, then nearest, the first with the bands that
@@ -150,6 +150,7 @@ def view(got, lat, lon, snap, unit=None):
     turn = sorted((v for v in marked if v["rank"] >= TURN), key=lambda v: (-v["rank"], v.get("km") or 0))
     if turn and located and snap and snap.get("ok"):
         v = turn[0]
-        v["bands"], v["band"] = quakes.far_band("volcano " + v["vnum"], lat, lon, snap, v["lat"], v["lon"],
-                                                v["km"], unit)
+        v["reach"] = quakes.far_reach("volcano " + v["vnum"], lat, lon, snap, v["lat"], v["lon"], station=station)
+        v["bands"] = [r["band"] for r in v["reach"]]
+        v["band"] = v["bands"][0] if v["bands"] else None
     return {"marked": marked, "turn": [v["vnum"] for v in turn], "first": turn[0] if turn else None}
