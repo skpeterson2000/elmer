@@ -8,8 +8,9 @@ operator at the screen see what comes first and what to send where
 
 This module asks nobody anything. It ranks what the clock's sources already
 hold - the weather warnings (wxalerts), the earthquakes (quakes), the
-volcanoes (volcanoes), the tsunami centers (tsunamis) and the cyclone
-centers (cyclones) - into one list, and puts beside each the band that
+volcanoes (volcanoes), the tsunami centers (tsunamis), the cyclone
+centers (cyclones), GDACS (gdacs), and the amateur societies' and nets'
+notices (notices) - into one list, and puts beside each the band that
 reaches it from here now and where to listen. ELMER advises; it never
 transmits and never contacts anyone (Scott, 2026-12-06).
 
@@ -22,11 +23,15 @@ that is not printed there:
    - an earthquake shaking the QTH at VI or more (quakes.SHAKEN_MMI);
    - a volcano within volcanoes.NEAR_MI at WATCH or ORANGE and up.
 2. **Someone may need a station now**:
+   - a disaster GDACS rates red;
    - an earthquake the USGS's PAGER rates orange or red;
    - a tsunami warning anywhere, or a PTWC threat message;
    - a hurricane with watches or warnings out;
-   - a volcano at WARNING or RED.
+   - a volcano at WARNING or RED;
+   - a post of the last three days in IARU Region 1's emergency news;
+   - the Hurricane Watch Net saying it is active.
 3. **Worth watching**:
+   - a disaster GDACS rates orange;
    - any other warning the QTH's weather radio would sound;
    - an earthquake felt here (IV or V);
    - one PAGER rates yellow, or of M6.5 and up, or with the tsunami flag;
@@ -34,16 +39,22 @@ that is not printed there:
    - a tsunami advisory or watch;
    - any other storm an official center has named;
    - a volcano at WATCH or ORANGE;
-   - one within NEAR_MI at ADVISORY or YELLOW.
+   - one within NEAR_MI at ADVISORY or YELLOW;
+   - the Hurricane Watch Net's page changed so that whether the net is
+     active cannot be read.
 
 A tsunami from the same quake as a listed earthquake (tsunamis.SAME_KM and
-SAME_S) is said on the quake's line rather than a line of its own.
+SAME_S) is said on the quake's line rather than a line of its own. So is
+GDACS's color for a quake it shares with the USGS (the same distance and
+time), for a storm of the same name, and for a volcano of the same name;
+the line takes the higher of the two tiers.
 
 Within a tier: those a band reaches from here now first, then the
 source's own severity, then the nearest.
 """
 import json
 import logging
+import re
 
 from . import paths
 
@@ -156,7 +167,7 @@ def volcanoes_(view, snap, unit):
         bands = v.get("bands") if v.get("bands") is not None else _bands_to(v.get("km"), snap, unit)
         out.append(dict(_where(v), id="volcano " + v["vnum"], kind="volcano",
                         screen="volcano" if v["vnum"] == first else None, tier=tier, severity=v["rank"],
-                        title=v["name"] + " volcano", region=v.get("region"), alert=v.get("alert"),
+                        title=v["name"] + " volcano", name=v["name"], region=v.get("region"), alert=v.get("alert"),
                         color=v.get("color"), near=near, since=v.get("changed"), bands=bands, band=v.get("band"),
                         at=(v["lat"], v["lon"]), source="USGS"))
     return out
@@ -185,10 +196,74 @@ def cyclones_(view, snap, unit):
         title = (c["words"] + " " + c["name"]).strip()
         out.append(dict(_where(c), id="storm " + c["id"], kind="storm", screen=None,
                         tier=2 if c["cls"] == "HU" and c["warnings"] else 3, severity=(c.get("kt") or 0) / 100.0,
-                        title=title, category=c.get("category"), kt=c.get("kt"), warnings=c.get("warnings"),
+                        title=title, name=c["name"], category=c.get("category"), kt=c.get("kt"),
+                        warnings=c.get("warnings"),
                         center=c["center"], when=c.get("updated"), bands=bands, at=(c["lat"], c["lon"]),
                         source=c["center"], url=c.get("url")))
     return out
+
+
+def gdacs_(view, snap, unit):
+    """GDACS's disasters: red is tier 2, orange tier 3."""
+    out = []
+    for e in (view or {}).get("events") or []:
+        out.append(dict(_where(e), id="gdacs " + e["id"], kind="gdacs", screen=None, tier=2 if e["level"] >= 3 else 3,
+                        severity=e["level"], title=e["title"], hazard=e["hazard"], name=e["name"], color=e["color"],
+                        words=e["words"], country=e["country"], when=e["when"], latest=e["latest"],
+                        bands=_bands_to(e.get("km"), snap, unit), at=(e["lat"], e["lon"]), source="GDACS",
+                        url=e["url"]))
+    return out
+
+
+def notices_(view):
+    """The amateur notices: an IARU Region 1 post, or the Hurricane Watch
+    Net saying it is active, is tier 2; the net's page no longer readable,
+    tier 3. None has a place, so none has a band."""
+    out = []
+    view = view or {}
+    for p in view.get("posts") or []:
+        out.append({"id": "iaru " + p["url"], "kind": "notice", "screen": None, "tier": 2, "severity": 0,
+                    "title": p["title"], "when": p["when"], "bands": [], "source": "IARU Region 1", "url": p["url"]})
+    hwn = view.get("hwn")
+    if hwn and hwn["state"] in ("active", "changed"):
+        from . import notices
+        out.append({"id": "hwn " + hwn["state"], "kind": "net", "screen": None, "tier": 2 if hwn["state"] == "active" else 3,
+                    "severity": 0, "title": "Hurricane Watch Net", "state": hwn["state"], "words": hwn["words"],
+                    "level": hwn["level"], "bands": [], "source": "Hurricane Watch Net", "url": notices.HWN})
+    return out
+
+
+def _same_name(a, b):
+    """GDACS's "MELISSA-25" and the NHC's "Melissa"; "Kanlaon" and "Kanlaon"."""
+    a = re.sub(r"-\d\d$", "", (a or "").strip()).strip().lower()
+    return bool(a) and a == (b or "").strip().lower()
+
+
+def _with_gdacs(items, events):
+    """GDACS's color on the line already there for the same quake, storm or
+    volcano, which takes the higher of the two tiers; the rest stand on
+    their own."""
+    from . import geo, tsunamis
+    from datetime import datetime
+    left = []
+    for g in events:
+        for i in items:
+            if g["hazard"] == "EQ" and i["kind"] == "quake" and i.get("at"):
+                try:
+                    apart_s = abs(datetime.fromisoformat(i["when"]).timestamp() - datetime.fromisoformat(g["when"]).timestamp())
+                except (KeyError, TypeError, ValueError):
+                    continue
+                same = (apart_s <= tsunamis.SAME_S and
+                        geo.great_circle(i["at"][0], i["at"][1], g["at"][0], g["at"][1])[0] <= tsunamis.SAME_KM)
+            else:
+                same = (g["hazard"], i["kind"]) in (("TC", "storm"), ("VO", "volcano")) and _same_name(g["name"], i.get("name"))
+            if same:
+                i.setdefault("gdacs", g["color"])
+                i["tier"] = min(i["tier"], g["tier"])
+                break
+        else:
+            left.append(g)
+    return items + left
 
 
 def _with_quakes(items, waves):
@@ -222,11 +297,13 @@ def rank(items):
                                         -(i.get("severity") or 0), i.get("km") if i.get("km") is not None else 0))
 
 
-def assemble(warn, quake_view, volcano_view, snap, unit=None, tsunami_view=None, cyclone_view=None):
+def assemble(warn, quake_view, volcano_view, snap, unit=None, tsunami_view=None, cyclone_view=None,
+             gdacs_view=None, notice_view=None):
     """The panel: {items, watching}. Each item ranked, with where to listen
     beside it; `watching` each source on, with the age of its reading."""
     items = _with_quakes(weather(warn) + earthquakes(quake_view, snap, unit), tsunamis_(tsunami_view, snap, unit))
     items += volcanoes_(volcano_view, snap, unit) + cyclones_(cyclone_view, snap, unit)
+    items = _with_gdacs(items, gdacs_(gdacs_view, snap, unit)) + notices_(notice_view)
     for i in items:
         if i.get("at") and i.get("bands"):
             i["band"] = i.get("band") or i["bands"][0]
@@ -239,6 +316,11 @@ def assemble(warn, quake_view, volcano_view, snap, unit=None, tsunami_view=None,
                ("USGS volcanoes", volcano_view), ("tsunami centers", tsunami_view)]
     if cyclone_view and cyclone_view.get("on"):
         sources += [("NHC", dict(cyclone_view["nhc"], on=True)), ("WMO", dict(cyclone_view["wmo"], on=True))]
+    sources.append(("GDACS", gdacs_view))
+    if notice_view and notice_view.get("on"):
+        sources.append(("IARU Region 1", dict(notice_view["iaru"], on=True)))
+        if notice_view.get("hwn_read"):
+            sources.append(("Hurricane Watch Net", dict(notice_view["hwn_read"], on=True)))
     for name, got in sources:
         if got and got.get("on"):
             watching.append({"source": name, "ok": bool(got.get("ok")), "age_minutes": got.get("age_minutes"),

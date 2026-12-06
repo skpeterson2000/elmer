@@ -275,8 +275,10 @@ station could help with, on the reach map of the band that carries the path
 now, or one shaking the QTH, with the USGS's own map of the shaking and the
 bands that reach past it - and to a US volcano at WATCH or ORANGE the same way, with a topic on the Station clock page that teaches
 why it is there; in the corner where the log was, an alerts panel ranks the
-warnings, the quakes, the volcanoes, the tsunami centers' messages and the
-tropical cyclones into who may need a radio amateur
+warnings, the quakes, the volcanoes, the tsunami centers' messages, the
+tropical cyclones, GDACS's orange and red disasters worldwide, IARU Region
+1's emergency notices and the Hurricane Watch Net's status into who may
+need a radio amateur
 now - red or amber at the top of the column when it is here or urgent - with
 the band that reaches each and the IARU emergency center of activity to
 listen on for its ITU Region, and it advises, never transmitting; it comes up over an idle kiosk after ten quiet minutes, never
@@ -284,8 +286,11 @@ over an exam, a net or CW, and the clocks in the top bar open it on any
 page; opened by the Station clock button it is a page to look at, with a bar
 on the map to step between its screens, hold one, make the map large across
 the screen under the clocks with the panels set aside, and return, a tap on a
-band shows where it reaches, and a tap on any other part of it opens the Station clock page, which explains the clock a
-part at a time, with a picture of each and its switches beside it.
+band shows where it reaches (laid over a page as well), and a tap on any other part of it opens the Station clock page, which explains the clock a
+part at a time, with a picture of each and its switches beside it. Each of
+the clock's world maps comes centered on the QTH, and can be dragged
+sideways - the right mouse button, or two fingers - to center it anywhere
+else, each screen keeping its own for the account.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.
 
 **What does not work yet.**
@@ -320,9 +325,10 @@ part at a time, with a picture of each and its switches beside it.
   docs/plans/screen-saver.md are still to come, and so are the rest of its
   fetched screens (cloud cover, satellite passes, NOAA's measured aurora,
   the sun; docs/plans/clock-screens.md), and volcanoes outside the US. Its
-  alerts panel does not yet read GDACS, the IARU's emergency notices or the
-  Hurricane Watch Net, nor TowerWitch's local resources or an SDR
-  (docs/plans/alerts.md, phases 3 to 5). It has not yet been measured on a Pi.
+  alerts panel does not yet know TowerWitch's local resources or listen
+  with an SDR (docs/plans/alerts.md, phases 4 and 5), and found no feed of
+  amateur emergency notices for IARU Regions 2 and 3. It has not yet been
+  measured on a Pi.
 - The log cannot say whether you are inside a park. POTA publishes one point
   per park, not its boundary, and the boundary data that exists is too big
   for a Pi, so a two-fer's overlap is for POTA's own map to show. Legs on a

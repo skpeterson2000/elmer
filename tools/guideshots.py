@@ -289,9 +289,10 @@ FIGURES = [
     {"name": "clock-alerts-far", "chapter": "clock", "url": "/clock", "where": "#ck-alerts", "settle": 6.0,
      "seed": "clock-alerts-far", "setup": CLOCK_READY + ";"
      " for (let i = 0; i < 80 && !(ckAlerts && ckAlerts.items && ckAlerts.items.some(x => x.kind === 'storm')"
+     " && ckAlerts.items.some(x => x.kind === 'net') && ckAlerts.items.some(x => x.kind === 'gdacs')"
      " && ckFitted && ckFitted[0] === 'ck-alerts'); i++)"
      " { if (i % 8 === 7) { await loadQuakes(); await loadAlerts(); } await new Promise(r => setTimeout(r, 250)); }",
-     "why": "Someone may need a station: a tsunami warning and a hurricane first, then the rest worth watching, each with the band that reaches it from here now and where to listen."},
+     "why": "Someone may need a station: a tsunami warning, a hurricane GDACS rates red, the IARU's notice and the Hurricane Watch Net active first, then the rest worth watching, each with the band that reaches it from here now and where to listen."},
     {"name": "clock-emepanel", "chapter": "clock", "url": "/clock", "where": "#ck-eme", "settle": 6.0,
      "seed": "clock-eme", "setup": CLOCK_READY,
      "why": "The moon for EME: where to point, the path, and a sked partner's window."},
@@ -480,12 +481,12 @@ propagation.snapshot = _stale
 # in a figure: each picture a seed does not bring itself is simply not in
 # hand, as it would be with the source not answering.
 NOTHING_OUTSIDE = """
-from elmer import clouds, cyclones, drap, lightning, nwr, ovation, quakes, radar, tsunamis, volcanoes, wxalerts
+from elmer import clouds, cyclones, drap, gdacs, lightning, notices, nwr, ovation, quakes, radar, tsunamis, volcanoes, wxalerts
 def _not_for_the_figure(*a, **k):
     raise OSError("not for the figure")
 for _m, _f in ((clouds, "_get"), (drap, "_fetch"), (lightning, "_get"), (nwr, "_fetch"), (ovation, "_fetch"),
                (quakes, "_get"), (radar, "_get"), (volcanoes, "_get"), (wxalerts, "_fetch"), (tsunamis, "_get"),
-               (cyclones, "_get")):
+               (cyclones, "_get"), (gdacs, "_get"), (notices, "_get")):
     setattr(_m, _f, _not_for_the_figure)
 """
 # A flare, for the HF absorption screen: the sun is usually quiet, and a
@@ -648,6 +649,19 @@ _tsunamis.stub_tsunamis(tsunamis, time.time(), 600)
 _tsunamis.stub_cyclones(cyclones)
 """ % str(ROOT / "tests")
 
+# GDACS and the amateur notices, replayed (tests/_gdacs_notices.py): GDACS's
+# week of Melissa, moved to this week; IARU Region 1's emergency news, its
+# newest post three hours old; the Hurricane Watch Net's page during
+# Melissa, active. Nothing is asked of anybody.
+GDACS_AND_NOTICES = """
+import sys, time
+sys.path.insert(0, %r)
+import _gdacs_notices
+from elmer import gdacs, notices
+_gdacs_notices.stub_gdacs(gdacs, time.time(), "melissa")
+_gdacs_notices.stub_notices(notices, time.time(), hwn="active")
+""" % str(ROOT / "tests")
+
 SEEDS = {
     "field": seed_field,
     "log-home": seed_log_home,
@@ -672,7 +686,7 @@ SEEDS = {
         NOTHING_OUTSIDE + CLOUDS + QUAKE_RIDGECREST + VOLCANOES_LISTED)[1],
     "clock-alerts-far": lambda state: (_unit(state, {"clock_fetch": True}),
                                        NOTHING_OUTSIDE + CLOUDS + QUAKE_RIDGECREST + VOLCANOES_LISTED
-                                       + TSUNAMI_AND_STORMS)[1],
+                                       + TSUNAMI_AND_STORMS + GDACS_AND_NOTICES)[1],
     "clock-volcano": lambda state: (_unit(state, {"clock_fetch": True}), NOTHING_OUTSIDE + CLOUDS + VOLCANOES_LISTED)[1],
     "offline": lambda state: (_unit(state), OFFLINE)[1],
     # Two states' parks, held from POTA as a person would hold them.

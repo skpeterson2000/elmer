@@ -316,7 +316,8 @@ new Promise(async resolve => {
       if (typeof ckPins === 'undefined' || !ckPins.length) return null;
       ckShow('map');
       const p = ckPins[0], c = document.getElementById('ck-canvas'), k = c.width / parseFloat(c.style.width);
-      const d = c.getContext('2d').getImageData(Math.round((p.lon + 180) / 360 * parseFloat(c.style.width) * k),
+      // Where the clock puts the park: the map is centered on the QTH (ckX).
+      const d = c.getContext('2d').getImageData(Math.round(ckX(parseFloat(c.style.width))(p.lon) * k),
                                                 Math.round((90 - p.lat) / 180 * parseFloat(c.style.height) * k), 1, 1).data;
       return {band: p.band, rgb: [d[0], d[1], d[2]]}; })(),
     eme: (document.querySelector('#ck-eme .body') || {}).textContent || '',

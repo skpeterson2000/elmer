@@ -52,6 +52,21 @@
     partner.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); partner.blur(); } });
   }
 
+  // Every world map back on the QTH, wherever it was dragged on the clock.
+  const centers = document.getElementById('cg-centers-reset');
+  if (centers) {
+    centers.addEventListener('click', async () => {
+      try {
+        await postJSON('/api/settings', {clock_centers: null});
+      } catch (err) {
+        said(centers, (err && err.message) || 'Not saved.', true);
+        return;
+      }
+      centers.disabled = true;
+      said(centers, 'Every map is centered on your QTH again.');
+    });
+  }
+
   /* The NOAA Weather Radio transmitters nearest the QTH (nwr.py), as the
      station settings once listed them. The choice is not sent until the
      list is in, so a change cannot clear a choice the list has not shown. */

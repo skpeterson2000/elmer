@@ -155,8 +155,10 @@ def routes():
         "location": {"lat": lat, "lon": lon, "short": "Example", "grid": grid}})
     where(*RIDGECREST_TOWN, "DM15")
     check("off, as it comes: nothing", client.get("/api/clock/alerts").get_json(), {"on": False})
-    # The tsunami and cyclone centers are test_clock_tsunamis_cyclones's.
-    client.post("/api/settings", json={"clock_fetch": True, "clock_tsunamis": False, "clock_cyclones": False})
+    # The tsunami and cyclone centers are test_clock_tsunamis_cyclones's, GDACS and the
+    # notices test_clock_gdacs_notices's.
+    client.post("/api/settings", json={"clock_fetch": True, "clock_tsunamis": False, "clock_cyclones": False,
+                       "clock_gdacs": False, "clock_notices": False})
     for _ in range(4):
         a = client.get("/api/clock/alerts").get_json()
     first = a["items"][0]
@@ -176,7 +178,8 @@ def routes():
     check("the quakes and the volcanoes off: neither listed, nor said to be read",
           ([i["kind"] for i in a["items"]], [w["source"] for w in a["watching"]]), ([], ["NWS"]))
     client.post("/api/settings", json={"clock_fetch": False, "clock_quakes": True, "clock_volcanoes": True,
-                                       "clock_tsunamis": True, "clock_cyclones": True})
+                                       "clock_tsunamis": True, "clock_cyclones": True, "clock_gdacs": True,
+                                       "clock_notices": True})
     quakes._feed.update(events=None, fetched=0.0, tried=0.0, modified=None, error=None, failing_since=None)
     volcanoes._state.update(list=None, fetched=0.0, tried=0.0, error=None, failing_since=None)
 
@@ -233,6 +236,7 @@ def in_a_browser():
                     time.sleep(0.2)
             req = urllib.request.Request(base + "/api/settings", data=json.dumps(
                 {"clock_fetch": True, "clock_tsunamis": False, "clock_cyclones": False,
+                       "clock_gdacs": False, "clock_notices": False,
                  "location": {"lat": lat, "lon": lon, "short": "Example QTH", "grid": grid}}).encode(),
                 headers={"Content-Type": "application/json", "Cookie": "elmer_user=1"})
             urllib.request.urlopen(req, timeout=10).read()

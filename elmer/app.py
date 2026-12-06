@@ -36,10 +36,10 @@ from . import (
     bandplan, bench, bugreport, calibrate, callsign, celestial,
     bandsheet, certpdf, clouds, cohort, conductors, coursemap, cw, db, devreset,
     alerts, cyclones, diagnostics, difficulty, discovery, exams, explain, fieldkit,
-    fieldreport, forecastlog, game, gating, geo, geocode, golf,
+    fieldreport, forecastlog, game, gating, gdacs, geo, geocode, golf,
     golfmap, gps, groundwave, hall, host, ionosonde,
     landmarks, ledger, library, lightning, logbook, logs, mail, manuals, monitoring, nanovna,
-    netcontrol, netwatch, nightsky, nwr, op25, drap, ovation, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
+    netcontrol, netwatch, nightsky, notices, nwr, op25, drap, ovation, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
     paths, personal, phonegps, places, pota, prints, programs, provenance, quakes, volcanoes,
     palette, peeking, propagation, qr, radar, ranks, reachout, references, regional,
     repeaters, rfexposure, rfpdf, runladder, show, smith, spotlog,
@@ -1182,6 +1182,7 @@ def clock_page():
                            eme=on["clock_eme"], fetch=on["clock_fetch"], drap=on["clock_drap"],
                            band_spots=on["clock_band_spots"], alert_tone=on["clock_alert_tone"],
                            reach_band=shackclock.reach_band(settings),
+                           centers=shackclock.centers(settings),
                            station_antenna=settings.get("station_antenna"),
                            screens={k[6:]: on["clock_" + k[6:]] for k in shackclock.TURN_SCREENS},
                            panels={k[6:]: on["clock_" + k[6:]] for k in shackclock.PANELS},
@@ -1215,6 +1216,7 @@ def clock_guide_page():
                            rest_choices=shackclock.REST_CHOICES,
                            nwr_mine=settings.get("clock_nwr", ""),
                            partner=settings.get("clock_eme_partner", ""),
+                           centered=bool(shackclock.centers(settings)),
                            rule_97_403=rule.get("paragraphs") or [], rule_97_403_title=rule.get("title") or "",
                            quake_far_mag=quakes.FAR_MAG, quake_past_mi=int(round(quakes.PAST_KM / quakes.KM_MI, -1)),
                            quake_unmapped_mi=quakes.UNMAPPED_MI, quake_small_mi=quakes.SMALL_MI,
@@ -1600,14 +1602,38 @@ def _clock_cyclones(connection, profile, here):
     return out
 
 
+def _clock_gdacs(connection, profile, here):
+    """GDACS's disasters, orange and red, for the alerts panel (gdacs.py)."""
+    on = shackclock.switches(profile["settings"])
+    if not on["clock_fetch"] or not on["clock_gdacs"]:
+        return {"on": False}
+    got = gdacs.current()
+    out = gdacs.view(got, *(here if here else (None, None)))
+    out.update(on=True, ok=got["ok"], error=got["error"], failing_since=got["failing_since"],
+               age_minutes=got.get("age_minutes"))
+    return out
+
+
+def _clock_notices(connection, profile, cyclone_view):
+    """The amateur notices, for the alerts panel (notices.py): the
+    Hurricane Watch Net's page only while the NHC lists an Atlantic storm."""
+    on = shackclock.switches(profile["settings"])
+    if not on["clock_fetch"] or not on["clock_notices"]:
+        return {"on": False}
+    atlantic = any((s.get("id") or "").lower().startswith("al") for s in (cyclone_view or {}).get("storms") or [])
+    out = notices.current(atlantic=atlantic)
+    out.update(on=True)
+    return out
+
+
 @app.route("/api/clock/alerts")
 def api_clock_alerts():
     """The alerts panel: who may need a radio amateur now, ranked in the
     tiers alerts.py prints, each with the band that reaches it from here now
     and where to listen. Nothing is asked here that the clock's own sources
     would not ask: it ranks what the weather warnings, the earthquakes, the
-    volcanoes, the tsunami centers and the cyclone centers hold (Scott,
-    2026-12-06; docs/plans/alerts.md)."""
+    volcanoes, the tsunami centers, the cyclone centers, GDACS and the
+    amateur notices hold (Scott, 2026-12-06; docs/plans/alerts.md)."""
     connection = conn()
     profile = db.get_profile(connection)
     settings = profile["settings"]
@@ -1615,11 +1641,13 @@ def api_clock_alerts():
         return jsonify({"on": False})
     here = _clock_place(connection, profile)
     snap = _clock_snap(here)
+    storms = _clock_cyclones(connection, profile, here)
     out = alerts.assemble(_clock_warnings(connection, profile),
                           _clock_quakes(connection, profile, here, snap),
                           _clock_volcanoes(connection, profile, here, snap), snap, unit=settings.get("units"),
-                          tsunami_view=_clock_tsunamis(connection, profile, here),
-                          cyclone_view=_clock_cyclones(connection, profile, here))
+                          tsunami_view=_clock_tsunamis(connection, profile, here), cyclone_view=storms,
+                          gdacs_view=_clock_gdacs(connection, profile, here),
+                          notice_view=_clock_notices(connection, profile, storms))
     out.update(on=True, located=here is not None)
     return jsonify(out)
 
@@ -10779,6 +10807,11 @@ def api_settings():
         # The moon for moonbounce on the station clock: its footprint on the
         # map and a panel of its own. Off unless asked; few operators bounce.
         settings["clock_eme"] = bool(body["clock_eme"])
+    if "clock_centers" in body:
+        # Where each of the clock's world maps is centered, dragged there on
+        # the clock (Scott, 2026-12-06); null puts every one back on the QTH.
+        if not shackclock.set_centers(settings, body["clock_centers"]):
+            abort(400, "clock_centers is {screen: longitude}, a screen one of " + ", ".join(shackclock.WORLD_SCREENS))
     if "clock_eme_partner" in body:
         # A sked partner's grid square, for the windows both ends see the
         # moon. Blank clears it; anything else must be a grid.

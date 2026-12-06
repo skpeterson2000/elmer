@@ -594,7 +594,7 @@ def routes():
     check("the switch lists each source before it is on",
           [f["key"] for f in shackclock.FETCHED if str(escape(f["what"] + ": " + f["who"])) in page],
           ["drap", "ovation", "radar", "lightning", "clouds", "warnings", "nwr", "quakes", "volcanoes", "tsunamis",
-           "cyclones"])
+           "cyclones", "gdacs", "notices"])
     client.post("/api/settings", json={"clock_fetch": True})
     r = client.get("/api/clock/radar").get_json()
     check("on: the radar, wet, the nearest rain NE", (r["ok"], r["covered"], r["region"], r["wet"], 30 <= r["nearest"]["bearing"] <= 60),

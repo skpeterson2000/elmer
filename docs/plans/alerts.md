@@ -288,6 +288,14 @@ What they prove:
    read instead, with each new message's CAP; and the WMO's list has no
    positions, so each storm's own track file is read when it changes.
 3. **GDACS**, the IARU's notices, and the Hurricane Watch Net's page.
+   *Landed 2026-12-06; DESIGN.md, "The alerts", has what was built.*
+   Changes from this plan: GDACS's color is put on the line already there
+   for a storm or a volcano of the same name as well as for a quake; the
+   net's page is not a line when it says the net is not active, only when
+   it is active or can no longer be read; and the net's frequencies are
+   its own sentence, quoted, rather than a day and night pair shipped with
+   the program. A line does not yet open a card with the bulletin linked;
+   each item carries its link for when one does.
 4. **TowerWitch's local resources** on the lines (a change in TowerWitch
    as well).
 5. **An SDR's job**: weather radio's alert codes first, then the nets;

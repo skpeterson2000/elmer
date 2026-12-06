@@ -100,6 +100,17 @@
       Every screen in the turn is drawn that size, and the arrows, the names, a swipe, Hold and Resume
       work as before. Press Large again, or the L key, for the panels. This browser remembers it. A
       screen taller than it is wide has the map across it already, so Large is not offered there.</p>
+    <p><b>Where the map is centered.</b> Each map of the whole world - this one, HF absorption, the band's
+      reach, the clouds, a far quake and a volcano - is centered on your QTH as it comes, the poles where
+      they always are. To center one somewhere else, drag it sideways with the right mouse button, or with
+      two fingers on a touch screen; one finger still swipes to the next screen. Each screen keeps its own
+      center, for your account, so the reach map can sit on the Pacific while the world map stays home. It
+      works over a page too, where any other press goes back to the page; there a band tapped in the bands
+      panel shows its reach as well. A right double-click puts that screen back on the QTH, and this puts
+      every one back:</p>
+    <div class="cg-sets">
+      <button type="button" class="btn" id="cg-centers-reset"{% if not centered %} disabled{% endif %}>Center every map on my QTH</button>
+    </div>
     <p class="cg-home">Goes deeper: <a href="/propagation">Propagation</a></p>
   </div>
 </section>
@@ -158,7 +169,7 @@
 </section>
 
 <section class="panel mt cg-topic" id="topic-alerts">
-  <div class="cg-pics">{{ pic('clock-alerts-far', 'The alerts panel amber: a tsunami warning and a hurricane with warnings out first, then a volcano, a far quake and a tropical storm worth watching, each with the band that reaches it and where to listen.') }}
+  <div class="cg-pics">{{ pic('clock-alerts-far', 'The alerts panel amber: a tsunami warning, a hurricane with warnings out that GDACS rates red, an IARU notice and the Hurricane Watch Net active first, then the rest worth watching, each with the band that reaches it and where to listen.') }}
     {{ pic('clock-alerts', 'The whole clock with an alert here: the alerts panel red at the top of the column, a quake shaking the QTH.') }}</div>
   <div>
     <h2>Alerts</h2>
@@ -174,14 +185,17 @@
         over it; an earthquake shaking your QTH at
         VI, strong, or more; a volcano within {{ volcano_near_mi }} miles at WATCH or ORANGE and up. Your own
         station and family first, which is where every emergency plan starts.</li>
-      <li><b>Someone may need a station now</b>, in amber, at the top of the column: an earthquake the USGS's
-        PAGER rates orange or red; a tsunami warning anywhere, or a threat message from the Pacific Tsunami
-        Warning Center; a hurricane with watches or warnings out; a volcano at WARNING or RED.</li>
-      <li><b>Worth watching</b>, in the panel's usual place: any other warning your weather radio would
-        sound; an earthquake felt here; one PAGER rates yellow, of magnitude {{ quake_far_mag }} or more, or
+      <li><b>Someone may need a station now</b>, in amber, at the top of the column: a disaster GDACS rates
+        red; an earthquake the USGS's PAGER rates orange or red; a tsunami warning anywhere, or a threat message
+        from the Pacific Tsunami Warning Center; a hurricane with watches or warnings out; a volcano at WARNING
+        or RED; a post of the last three days in IARU Region 1's emergency news; the Hurricane Watch Net
+        saying it is active.</li>
+      <li><b>Worth watching</b>, in the panel's usual place: a disaster GDACS rates orange; any other warning
+        your weather radio would sound; an earthquake felt here; one PAGER rates yellow, of magnitude {{ quake_far_mag }} or more, or
         with the tsunami flag; one nearby the USGS has not mapped yet, or a small one nearby; a tsunami
         advisory or watch; any other storm an official center has named; a volcano at WATCH or ORANGE, or one
-        within {{ volcano_near_mi }} miles at ADVISORY or YELLOW.</li>
+        within {{ volcano_near_mi }} miles at ADVISORY or YELLOW; the Hurricane Watch Net's page changed so
+        that whether the net is active cannot be read.</li>
     </ol>
     <p><b>Tsunamis</b> are NOAA's two Tsunami Warning Centers', in Palmer, Alaska, and Honolulu. In their
       words, a warning means <q>a tsunami with the potential to generate widespread inundation is imminent,
@@ -196,6 +210,22 @@
       Meteorological Organization's Severe Weather Information Centre, each line naming its center. The
       Hurricane Center's says whether wind watches or warnings are out for a storm, though not for which
       coast; the rest do not say.</p>
+    <p><b>GDACS</b>, the Global Disaster Alert and Coordination System of the United Nations and the European
+      Commission, rates the world's earthquakes, tropical cyclones, floods, eruptions and wildfires green,
+      orange or red by their likely effect on people; the panel lists its orange and red of the last week,
+      each line saying <q>GDACS</q> and its color. Droughts are left out: slow to come, and long past where
+      a station helps. Its ratings are automatic, and it says so: they <q>are automatic, produced by
+      algorithms and not reviewed by human experts before being issued</q>, and <q>not meant to substitute
+      nor to override any official information or alert message from local or national disaster management
+      authorities.</q> A quake, a storm or a volcano the panel already lists from the USGS or a hurricane
+      center gets GDACS's color on its own line.</p>
+    <p><b>The amateurs' own notices.</b> IARU Region 1's emergency communications news carries what radio
+      societies ask of everyone else during a disaster, most often to keep a frequency clear; a post of the
+      last three days is a line, with its title as the IARU wrote it. While the Hurricane Center lists an
+      Atlantic storm, the Hurricane Watch Net's home page is read as well, and the net is said to be active
+      only when its page says so, in its own words. If the page changes so that ELMER cannot read it, the line
+      says that, and never guesses. ELMER only reads these; what a station does about them is its
+      operator's.</p>
     <p>Within a tier, those a band reaches from here now come first, then the most severe by the source's
       own measure, then the nearest. A line with a screen of its own - the radar, the quake, the volcano -
       shows it when you tap it, on a clock opened by its button. The panel shows as many lines as the
@@ -208,12 +238,14 @@
       its control operator may do, and a program keying a radio or calling an emergency operations center
       on its own is no part of it. The panel's job is to make your next step quick, with the facts in hand.</p>
     <p>With nothing out, one line says so, with how old each source's reading is, so a quiet panel is never a
-      dead one. The alerts come from the earthquakes, the volcanoes, the weather warnings, the tsunami centers
-      and the cyclone centers, and need
+      dead one. The alerts come from the earthquakes, the volcanoes, the weather warnings, the tsunami centers,
+      the cyclone centers, GDACS and the amateurs' notices, and need
       <a href="#topic-outside">pictures from outside</a>.</p>
     <div class="cg-sets">
       {{ switch('clock_tsunamis', 'Tsunami warnings') }}
       {{ switch('clock_cyclones', 'Tropical cyclones') }}
+      {{ switch('clock_gdacs', 'Disasters worldwide, from GDACS') }}
+      {{ switch('clock_notices', "The amateurs' emergency notices") }}
       <p class="tiny muted">On as they come, with pictures from outside. Off, they are not asked for.</p>
       {{ switch('clock_alert_tone', 'A tone when an alert of the first two tiers comes') }}
       <p class="tiny muted">Off as it comes. Two short, plain notes, once for each alert, however often the clock

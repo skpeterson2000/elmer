@@ -169,6 +169,21 @@ Fetched at runtime, not shipped
         CISA's to revise, so ELMER keeps a copy rather than a fork.
         Cached under data/nifog/.
 
+    GDACS                                 - disasters worldwide, for the station clock's alerts
+        The Global Disaster Alert and Coordination System, a cooperation of
+        the United Nations and the European Commission. CC BY 4.0; every
+        line it gives is credited "GDACS". https://www.gdacs.org/
+        Held in memory only. tests/data/gdacs_*.json are two of its answers,
+        unmodified, under the same license.
+
+    IARU Region 1 and the Hurricane Watch Net - amateur emergency notices
+        Read for the station clock's alerts: IARU Region 1's emergency
+        communications feed and the Hurricane Watch Net's home page. Each
+        line names its source; held in memory only. Copies kept
+        unmodified in tests/data (iaru_r1_emergency_*.xml, hwn_*.html) are
+        there so the tests read them as their owners publish them, and are
+        theirs.
+
     Repeater data                         - read, never redistributed
         data/repeaters.json is built on this machine from whatever the
         operator already holds - a TowerWitch installation, or their own

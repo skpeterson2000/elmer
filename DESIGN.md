@@ -147,7 +147,11 @@ Centers' recent messages, at most every two minutes and only when it has
 changed, and each new message of the last day once; the National Hurricane
 Center's storms, at most every five minutes and only when they have
 changed; and the WMO's tropical cyclones in force, every thirty minutes,
-with each one's track when it changes - each only
+with each one's track when it changes; GDACS's orange and red disasters of
+the last week, the whole world's, every thirty minutes; IARU Region 1's
+emergency communications news, every three hours and only when it has
+changed; and, only while the NHC lists an Atlantic storm, the Hurricane
+Watch Net's home page, every thirty minutes - each only
 while the clock is showing, and never the QTH itself; nothing
 about you travels with those requests beyond the thing asked. The moon, the meteor calendar and the sun come
 from a clock and arithmetic, and fetch nothing. Three things can be sent
@@ -3737,7 +3741,7 @@ at Scott's word on 2026-12-06: something to tell a station from across the
 room that someone may need what it can do, and to help the operator at the
 screen see what comes first and what to send where. docs/plans/alerts.md
 has the plan and his decisions. The panel asks nobody anything: it ranks
-what the weather warnings, the quakes and the volcanoes already hold, so it
+what the clock's sources already hold, so it
 lives under the pictures from outside, and the log's line went to the
 Station clock page.
 
@@ -3805,8 +3809,55 @@ each storm's own track file for its last position, skipping the storms it
 lists from Miami and Honolulu, which are the NHC's. A hurricane with
 watches or warnings out is tier 2; every other named storm tier 3. Neither
 says which coast, so nothing claims one; a hurricane warning over the QTH
-comes from the NWS for its counties. The Hurricane Watch Net's page, and
-GDACS, are phase 3.
+comes from the NWS for its counties.
+
+**GDACS and the amateurs' notices** are phase 3, with their own switches
+(`clock_gdacs`, `clock_notices`, on as they come, under the pictures from
+outside).
+
+*GDACS* (`gdacs.py`) is the UN's and the European Commission's Global
+Disaster Alert and Coordination System: the world's earthquakes, tropical
+cyclones, floods, eruptions and wildfires, rated green, orange or red by
+their likely effect on people. Its event list is asked for every hazard but
+droughts (Scott: slow to come, and long past where a station helps), orange
+and red, over the last seven days to tomorrow - the dates are all the
+question says - every thirty minutes, since it offers no validators. It
+answers 204 with nothing when there is nothing orange or red, which is
+nothing out and not a failure. It took 24 to 40 seconds to answer twice on
+the day the plan was written, so it is asked behind the page in a thread of
+its own, one question at a time, with a 60-second timeout, and the page is
+given what is held. An event's color is its overall one, the one GDACS
+names it by ("Red Tropical Cyclone MURASU-26"), not only its latest
+episode's. Red is tier 2, orange tier 3. Its ratings are automatic and not
+reviewed by people, as its terms say, and the Station clock page quotes
+them. GDACS's quakes are the USGS's, its cyclones the hurricane centers',
+and its eruptions sometimes the USGS's, so its color goes on the line
+already there instead of a second one: a quake within 100 km and an hour
+(the tsunami's rule), a storm or a volcano of the same name ("MELISSA-25"
+is the NHC's Melissa); the line takes the higher tier. Its own text of the
+countries is shown, being fuller than its list of them. CC BY 4.0, credited
+on every line and in NOTICE.
+
+*The notices* (`notices.py`) are what amateurs' own societies and nets
+say. IARU Region 1's emergency communications feed carries every region's
+requests, relayed by the IARU's coordinators ("Frequency clearance
+requested"); a post of the last 72 hours (chosen) is a tier 2 line with its
+title as written, asked every three hours with its ETag. A post updated
+later keeps its first date, so an update to an old post does not bring it
+back. No such feed was found for Regions 2 and 3. The Hurricane Watch Net
+has no feed, and its home page switches its sections on and off by leaving
+a comment open or closed, so the page's comments are taken out as a
+browser takes them out and its own sentences are read from what is left:
+"The Net is Active ..." is tier 2, quoted; "The Net Is Not Active" is no
+line; neither (or both) is a tier 3 line saying the page has changed, with
+a line in the log once - never a guess that it is active (Scott,
+2026-12-06). Its alert level is read from its picture's text. The page is
+asked only while the NHC lists an Atlantic storm, every thirty minutes,
+with If-Modified-Since. What it said is forgotten when there is no Atlantic
+storm and not shown once three hours old, so last storm's "active", or a
+page that stopped answering, is never shown as the net active now. The tests read the net's page as it was on
+2026-12-06, not active, and as the Internet Archive kept it on 2025-10-29,
+during Melissa, active.
 
 **Here**, for a tsunami, is a Tsunami Warning or Advisory over the QTH from
 the NWS: an advisory is "Moderate" by the NWS's severity, and still empties
@@ -3818,6 +3869,26 @@ severity.
 do; a program keying a radio or calling an emergency operations center on
 its own is no part of that. Listening with an SDR, and what a TowerWitch
 on the network hears, are later phases in the plan, each on Scott's word.
+
+**Each world map is centered on the QTH**, side to side (Scott,
+2026-12-06): a station's interest starts at its own QTH, and the map had
+been centered on Greenwich, which put a Minnesota station a quarter of the
+way in and split Alaska from Siberia at the edges. Each screen drawn on
+the whole world (`WORLD_SCREENS`: the map, absorption, reach, clouds, a far
+quake, a volcano) follows the QTH's longitude, to the whole degree, until
+the operator drags it - the right mouse button, or two fingers, because a
+one-finger swipe turns the screens - and then keeps its own center,
+`clock_centers` in the account's settings, so interests can shift without
+the station moving. A right double-click, or the Station clock page's
+button, puts it back. Latitude does not move: the map is pole to pole at
+2:1, so there is nothing above or below to bring in. The drawing is the
+same as before in the world's own x: a whole-world picture or line is
+drawn twice, either side of where -180 has gone (`ckWorld`), and a mark or
+a word is placed at its turned x once (`ckX`). Over a page, where a press
+goes back to the page, the drag and a band tapped are the exceptions; one
+finger on the map waits 300 ms for a second before it goes back. The
+seam moves to the QTH's antipode - from Minnesota, through India - which
+is the least egocentric place there is.
 
 **The map** is the relief the reach map uses, with the night laid over it
 from a 360 by 180 grid of sun altitudes scaled up - a 4K screen does not

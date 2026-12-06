@@ -104,6 +104,49 @@ function tick() {
 
 /* ---------- the map ---------- */
 
+/* Where each world map is centered (Scott, 2026-12-06). A station's
+   interest starts at its own QTH, so until a screen is dragged it is
+   centered on the QTH's longitude, to the whole degree, with the poles
+   where they always are. Dragged - the right mouse button, or two fingers
+   - it stays where it was put, kept with the account, each screen its own:
+   the reach map on the Pacific while the world map stays home. A right
+   double-click, or the Station clock page, puts it back on the QTH. The
+   screens are the flat map's; the radar, the shaking round the QTH, the
+   moon and the stars are not world maps and do not move. */
+const WORLD_SCREENS = ['map', 'drap', 'reach', 'clouds', 'quake', 'volcano'];
+let ckCenters = Object.assign({}, CK.centers || {});
+let ckShift = 0;                  // how far east the world is turned, as a share of the width
+let ckLeft = -180;                // the longitude at the map's left edge
+function ckWorldScreen(name) {
+  if (!WORLD_SCREENS.includes(name)) return false;
+  if (name === 'quake') { const q = ckQuake(); return !!q && q.kind !== 'near'; }
+  return true;
+}
+function ckCenter(name) {
+  if (ckCenters[name] != null) return ckCenters[name];
+  return ckClock && ckClock.located ? Math.round(ckClock.lon) : 0;
+}
+// Turn the world for the screen about to be drawn.
+function ckPlace() {
+  const c = ckWorldScreen(ckScreen) ? ckCenter(ckScreen) : 0;
+  ckLeft = c - 180;
+  ckShift = ((((-c) % 360) + 360) % 360) / 360;
+}
+// A place's x on the turned map: the one to draw a mark or a word at.
+const ckX = w => lon => ((((lon - ckLeft) % 360) + 360) % 360) / 360 * w;
+// The world's own x, from -180 at the left: what ckWorld draws in.
+const worldX = w => lon => (lon + 180) / 360 * w;
+/* Draw something in the world's own x - a picture of the whole world, a
+   coastline, a line round it - on the turned map: drawn twice, either side
+   of where -180 has gone, so it runs on across the map's edge. */
+function ckWorld(ctx, w, draw) {
+  const off = ckShift * w;
+  [off, off - w].forEach(dx => {
+    if (dx <= -w || dx >= w) return;
+    ctx.save(); ctx.translate(dx, 0); draw(); ctx.restore();
+  });
+}
+
 function nightLayer(dec, sunLon) {
   // Each cell's sun altitude, from the same spherical triangle as everywhere
   // else: daylight clear, the gray line amber - the sun below the ground but
@@ -171,16 +214,17 @@ function drawMap() {
   // The band's reach is drawn the same way, on the ground darkened, so the
   // band's color is the one thing on the map that is bright.
   const plain = ckScreen === 'drap' || ckScreen === 'reach' || ckScreen === 'quake' || ckScreen === 'volcano';
-  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
-  if (ckRelief) ctx.drawImage(ckRelief, 0, 0, w, h);
+  ckPlace();
+  const X = ckX(w), G = worldX(w), Y = lat => (90 - lat) / 180 * h;
+  if (ckRelief) ckWorld(ctx, w, () => ctx.drawImage(ckRelief, 0, 0, w, h));
   else {
     ctx.fillStyle = '#0b1622'; ctx.fillRect(0, 0, w, h);
-    if (ckLand) {
+    if (ckLand) ckWorld(ctx, w, () => {
       ctx.fillStyle = '#26303b';
       ctx.beginPath();
-      (ckLand.land || []).forEach(ring => ring.forEach((p, n) => n ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1]))));
+      (ckLand.land || []).forEach(ring => ring.forEach((p, n) => n ? ctx.lineTo(G(p[0]), Y(p[1])) : ctx.moveTo(G(p[0]), Y(p[1]))));
       ctx.fill('evenodd');
-    }
+    });
   }
   // On the cloud screen the ground is taken down, so white cloud stands out
   // from it, and the cloud is laid over the night rather than under it: the
@@ -189,24 +233,25 @@ function drawMap() {
   if (clouded) { ctx.fillStyle = 'rgba(5,9,14,.5)'; ctx.fillRect(0, 0, w, h); }
   if (ckScreen === 'reach' || ckScreen === 'quake' || ckScreen === 'volcano') { ctx.fillStyle = 'rgba(5,9,14,.62)'; ctx.fillRect(0, 0, w, h); }
   if (ckClock && !plain) {
+    const night = nightLayer(ckClock.sun.lat, ckClock.sun.lon);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(nightLayer(ckClock.sun.lat, ckClock.sun.lon), 0, 0, w, h);
+    ckWorld(ctx, w, () => ctx.drawImage(night, 0, 0, w, h));
   }
   if (clouded) {
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = 0.92; ctx.drawImage(ckCloudImg, 0, 0, w, h); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.92; ckWorld(ctx, w, () => ctx.drawImage(ckCloudImg, 0, 0, w, h)); ctx.globalAlpha = 1;
   }
   // NOAA's aurora forecast, when it is on and current: under the coasts.
   const ovation = !plain && ckAurora && ckAurora.ok && ckAuroraImg;
-  if (ovation) { ctx.imageSmoothingEnabled = true; ctx.drawImage(ckAuroraImg, 0, 0, w, h); }
-  if (ckCoast) {
+  if (ovation) { ctx.imageSmoothingEnabled = true; ckWorld(ctx, w, () => ctx.drawImage(ckAuroraImg, 0, 0, w, h)); }
+  if (ckCoast) ckWorld(ctx, w, () => {
     ctx.strokeStyle = 'rgba(235,240,245,.45)'; ctx.lineWidth = Math.max(0.6, w / 1600);
     ckCoast.forEach(line => {
       ctx.beginPath();
-      line.forEach((p, n) => n ? ctx.lineTo(X(p[0]), Y(p[1])) : ctx.moveTo(X(p[0]), Y(p[1])));
+      line.forEach((p, n) => n ? ctx.lineTo(G(p[0]), Y(p[1])) : ctx.moveTo(G(p[0]), Y(p[1])));
       ctx.stroke();
     });
-  }
+  });
   if (!ckClock) return;
   const size = Math.max(12, w / 38);
   const mark = (lat, lon, glyph, color) => {
@@ -215,7 +260,7 @@ function drawMap() {
     ctx.fillStyle = color; ctx.fillText(glyph, X(lon), Y(lat));
   };
   if (plain) {
-    dayNightEdge(ctx, w, h, X, Y);
+    ckWorld(ctx, w, () => dayNightEdge(ctx, w, h, G, Y));
     mark(ckClock.sun.lat, ckClock.sun.lon, '\u2600', '#ffd66b');
     return;
   }
@@ -224,7 +269,7 @@ function drawMap() {
                              : 'Aurora: OVATION ' + at(ckAurora.forecast))
     : 'Aurora: NOAA\'s OVATION forecast for ' + at(ckAurora.forecast) +
                              (ckAurora.here != null ? ', ' + ckAurora.here + '% chance overhead at the QTH' : ''));
-  else if (ckClock.aurora) drawAurora(ctx, w, h, X, Y, ckClock.aurora);
+  else if (ckClock.aurora) drawAurora(ctx, w, h, G, Y, ckClock.aurora);
   if (CK.eme) {
     // The moon's footprint: everywhere it is above the horizon now. Its edge
     // is one latitude for each longitude, as the sun's terminator is, so it
@@ -232,15 +277,17 @@ function drawMap() {
     const edge = [];
     for (let lon = -180; lon <= 180; lon += 2) edge.push([lon, ckFootprint(lon)]);
     const pole = ckClock.moon.lat >= 0 ? 90 : -90;
-    ctx.beginPath();
-    edge.forEach(([lon, lat], n) => n ? ctx.lineTo(X(lon), Y(lat)) : ctx.moveTo(X(lon), Y(lat)));
-    ctx.lineTo(X(180), Y(pole)); ctx.lineTo(X(-180), Y(pole)); ctx.closePath();
-    ctx.fillStyle = 'rgba(190,215,255,.10)'; ctx.fill();
-    ctx.beginPath();
-    edge.forEach(([lon, lat], n) => n ? ctx.lineTo(X(lon), Y(lat)) : ctx.moveTo(X(lon), Y(lat)));
-    ctx.setLineDash([Math.max(4, w / 160), Math.max(3, w / 240)]);
-    ctx.strokeStyle = 'rgba(200,222,255,.75)'; ctx.lineWidth = Math.max(1, w / 900); ctx.stroke();
-    ctx.setLineDash([]);
+    ckWorld(ctx, w, () => {
+      ctx.beginPath();
+      edge.forEach(([lon, lat], n) => n ? ctx.lineTo(G(lon), Y(lat)) : ctx.moveTo(G(lon), Y(lat)));
+      ctx.lineTo(G(180), Y(pole)); ctx.lineTo(G(-180), Y(pole)); ctx.closePath();
+      ctx.fillStyle = 'rgba(190,215,255,.10)'; ctx.fill();
+      ctx.beginPath();
+      edge.forEach(([lon, lat], n) => n ? ctx.lineTo(G(lon), Y(lat)) : ctx.moveTo(G(lon), Y(lat)));
+      ctx.setLineDash([Math.max(4, w / 160), Math.max(3, w / 240)]);
+      ctx.strokeStyle = 'rgba(200,222,255,.75)'; ctx.lineWidth = Math.max(1, w / 900); ctx.stroke();
+      ctx.setLineDash([]);
+    });
   }
   if (ckScreen === 'map' && ckPins.length) drawPins(ctx, w, h, X, Y);
   volcanoMarks(ctx, w, X, Y);
@@ -320,23 +367,25 @@ function dayNightEdge(ctx, w, h, X, Y) {
 }
 
 /* The aurora's edge for the Kp in hand, by NOAA's rule of thumb: overhead
-   poleward of the line (nightsky.aurora says why there is no second line). A
-   ring drawn on this map breaks where it crosses the date line, and is
-   drawn as separate strokes there rather than a line back across the world. */
+   poleward of the line (nightsky.aurora says why there is no second line).
+   Where the ring crosses the date line it runs on past 180 rather than
+   jumping back across the world: the map is turned (ckWorld draws it either
+   side of its edge), so the date line can be anywhere on it. */
 function drawAurora(ctx, w, h, X, Y, au) {
   const ring = pts => {
     ctx.beginPath();
+    let turn = 0;
     pts.forEach(([lon, lat], n) => {
-      if (n && Math.abs(lon - pts[n - 1][0]) > 180) ctx.moveTo(X(lon), Y(lat));
-      else if (n) ctx.lineTo(X(lon), Y(lat));
-      else ctx.moveTo(X(lon), Y(lat));
+      if (n && lon - pts[n - 1][0] > 180) turn -= 360;
+      else if (n && lon - pts[n - 1][0] < -180) turn += 360;
+      if (n) ctx.lineTo(X(lon + turn), Y(lat)); else ctx.moveTo(X(lon), Y(lat));
     });
     ctx.stroke();
   };
-  ctx.save();
-  ctx.strokeStyle = 'rgba(110,255,160,.8)'; ctx.lineWidth = Math.max(1, w / 650);
-  au.overhead.forEach(ring);
-  ctx.restore();
+  ckWorld(ctx, w, () => {
+    ctx.strokeStyle = 'rgba(110,255,160,.8)'; ctx.lineWidth = Math.max(1, w / 650);
+    au.overhead.forEach(ring);
+  });
   auroraWords(ctx, w, h, 'Aurora, Kp ' + (+au.kp).toFixed(au.kp % 1 ? 1 : 0) +
     (ckShort() ? '' : ': overhead poleward of the green line, by NOAA\'s rule of thumb') + (ckAurora && ckAurora.stale
       ? ' (the forecast is ' + ageWords(Math.round((Date.now() - new Date(ckAurora.forecast)) / 60000)) + ' past)' : ''));
@@ -591,6 +640,87 @@ function ckLargeSet(on) {
 }
 window.ckLargeSet = ckLargeSet;
 
+/* Dragging a world map round to where the operator wants it centered
+   (Scott, 2026-12-06): the right mouse button, or two fingers, since one
+   finger's sideways swipe turns the screens and a tap on a clock over a page
+   goes back to the page. Only sideways: the map is the whole world, pole to
+   pole, so there is nothing above or below to bring in. Kept when it is let
+   go, to the whole degree, for the screen it was dragged on. A right
+   double-click puts that screen back on the QTH. */
+let ckDrag = null, ckDragEnded = 0, ckRightAt = 0;
+function ckDragWire() {
+  const canvas = document.getElementById('ck-canvas');
+  canvas.style.touchAction = 'pan-y';
+  canvas.addEventListener('contextmenu', e => { if (ckWorldScreen(ckScreen)) e.preventDefault(); });
+  const touches = new Map();
+  const mean = () => [...touches.values()].reduce((a, x) => a + x, 0) / touches.size;
+  const start = x => {
+    ckDrag = {screen: ckScreen, x0: x, c0: ckCenter(ckScreen), had: ckCenters[ckScreen], moved: false, frame: 0};
+  };
+  const move = x => {
+    const d = ckDrag, w = canvas.clientWidth || 1;
+    if (Math.abs(x - d.x0) > 3) d.moved = true;
+    ckCenters[d.screen] = d.c0 - (x - d.x0) / w * 360;
+    if (!d.frame) d.frame = requestAnimationFrame(() => { d.frame = 0; if (ckScreen === d.screen) drawScreen(); });
+  };
+  const end = () => {
+    const d = ckDrag;
+    ckDrag = null; ckDragEnded = Date.now();
+    touches.clear();
+    if (!d) return;
+    if (!d.moved) {                       // a press, not a drag: as it was
+      if (d.had == null) delete ckCenters[d.screen]; else ckCenters[d.screen] = d.had;
+      return;
+    }
+    const lon = ((Math.round(ckCenters[d.screen]) + 180) % 360 + 360) % 360 - 180;
+    ckCenters[d.screen] = lon;
+    ckKeepCenter(d.screen, lon);
+    drawScreen();
+  };
+  canvas.addEventListener('pointerdown', e => {
+    if (!ckWorldScreen(ckScreen)) return;
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, e.clientX);
+      if (touches.size === 2 && !ckDrag) start(mean());
+    } else if (e.button === 2) {
+      // Twice quickly, without moving: back on the QTH.
+      if (Date.now() - ckRightAt < 400) {
+        ckRightAt = 0;
+        delete ckCenters[ckScreen];
+        ckKeepCenter(ckScreen, null);
+        drawScreen();
+        return;
+      }
+      ckRightAt = Date.now();
+      // Kept moving the map when the pointer leaves it; a pointer the browser no longer knows cannot be.
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* dragged on the canvas alone */ }
+      start(e.clientX);
+    }
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (!ckDrag) return;
+    if (e.pointerType === 'touch') {
+      if (!touches.has(e.pointerId)) return;
+      touches.set(e.pointerId, e.clientX);
+      if (touches.size >= 2) move(mean());
+    } else move(e.clientX);
+    if (ckDrag && ckDrag.moved) ckRightAt = 0;
+  });
+  ['pointerup', 'pointercancel'].forEach(ev => canvas.addEventListener(ev, e => {
+    if (e.pointerType === 'touch') {
+      touches.delete(e.pointerId);
+      if (ckDrag && touches.size < 2) end();
+    } else if (ckDrag) end();
+  }));
+}
+
+function ckKeepCenter(screen, lon) {
+  const body = {clock_centers: {}};
+  body.clock_centers[screen] = lon;
+  fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
+    .catch(e => console.warn('station clock: where the map is centered was not kept: ' + e));
+}
+
 function ckBarWire() {
   const bar = document.getElementById('ck-ctl'), canvas = document.getElementById('ck-canvas');
   bar.hidden = false;
@@ -628,9 +758,10 @@ function ckBarWire() {
   // A swipe across the map: right to left for the next, as a page turns.
   let from = null;
   canvas.style.touchAction = 'pan-y';
-  canvas.addEventListener('pointerdown', e => { from = [e.clientX, e.clientY]; });
+  canvas.addEventListener('pointerdown', e => { from = e.button === 0 && !ckDrag ? [e.clientX, e.clientY] : null; });
   canvas.addEventListener('pointerup', e => {
-    if (!from) return;
+    // A drag of the map, by two fingers, is not a swipe when they lift.
+    if (!from || ckDrag || Date.now() - ckDragEnded < 400) { from = null; return; }
     const dx = e.clientX - from[0], dy = e.clientY - from[1];
     from = null;
     if (Math.abs(dx) > 40 && Math.abs(dx) > 1.5 * Math.abs(dy)) ckStep(dx < 0 ? 1 : -1);
@@ -735,7 +866,7 @@ function drawDrap() {
   const {ctx, w, h, canvas} = ckCanvas.last;
   const d = ckDrap;
   canvas.setAttribute('aria-label', 'HF absorption now, from NOAA SWPC D-RAP');
-  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  const X = ckX(w), Y = lat => (90 - lat) / 180 * h;
   // One pixel a cell, then drawn over the whole map smoothed, as the night
   // is: the cells are centered from 89 to -89 and -178 to 178, so the grid
   // covers the world exactly, and its edges come out soft rather than as a
@@ -750,7 +881,7 @@ function drawDrap() {
   }));
   fx.putImageData(px, 0, 0);
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(field, 0, 0, w, h);
+  ckWorld(ctx, w, () => ctx.drawImage(field, 0, 0, w, h));
   if (ckClock && ckClock.located) {
     const size = Math.max(12, w / 38);
     ctx.font = size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -882,11 +1013,12 @@ async function loadReach() {
   if (ckScreen === 'reach') drawScreen();
 }
 
-/* A band tapped in the bands panel, opened by the button: the account's
-   focal band from now on, here and on the Band Plan, and its reach held
-   on the map. */
+/* A band tapped in the bands panel - on a clock opened by its button, or
+   over a page, where a tap anywhere else goes back to the page (Scott,
+   2026-12-06) - is the account's focal band from now on, here and on the
+   Band Plan, and its reach is held on the map. */
 function ckPickBand(key) {
-  if (!BY_BUTTON || !CK.screens.reach) return;
+  if (!CK.screens.reach) return;
   if (key !== ckReachBand) {
     ckReachBand = key;
     ckReach = null; ckReachField = null;
@@ -951,13 +1083,13 @@ function drawReach() {
   const rgb = hexRGB(BAND_COLOR[key]);
   canvas.setAttribute('aria-label', d.spots_only ? 'Who is on ' + name + ' now, heard here and spotted'
                                                    : 'Where ' + name + ' reaches from here now');
-  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  const X = ckX(w), Y = lat => (90 - lat) / 180 * h;
   const fill = 'rgb(' + rgb.join(',') + ')';
   let count = 0;
   if (!d.spots_only) {
     if (!ckReachField) ckReachField = reachField(d, rgb);
     ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(ckReachField, 0, 0, w, h);
+    ckWorld(ctx, w, () => ctx.drawImage(ckReachField, 0, 0, w, h));
   } else if (ckSpots) {
     // Who is on the band: a dot for a station heard here, a tree for a park.
     const s = Math.max(4, w / 160), now = Date.now() / 1000;
@@ -1319,7 +1451,7 @@ function drawRadar() {
 /* Words on a backing, in whichever corner covers least of a picture laid
    over the whole canvas - the rain, the cloud - and keeps the QTH clear:
    the picture is read at 64 by 32 for how much of it each corner hides. */
-function wordsClear(ctx, w, h, words, img, qx, qy) {
+function wordsClear(ctx, w, h, words, img, qx, qy, shift) {
   const tsize = Math.max(10, h / 30), tw = w * 0.36;
   const th = canvasWords(ctx, 0, 0, tw, words, tsize, true);
   const boxW = tw + tsize * 1.2, boxH = th + tsize, m = w * 0.02;
@@ -1327,7 +1459,9 @@ function wordsClear(ctx, w, h, words, img, qx, qy) {
   const probe = document.createElement('canvas');
   probe.width = 64; probe.height = 32;
   const pc = probe.getContext('2d');
-  pc.drawImage(img, 0, 0, 64, 32);
+  // A picture of the whole world is looked at as the map is turned (ckWorld).
+  pc.drawImage(img, (shift || 0) * 64, 0, 64, 32);
+  if (shift) pc.drawImage(img, shift * 64 - 64, 0, 64, 32);
   const alpha = pc.getImageData(0, 0, 64, 32).data;
   const cost = ([x, y]) => {
     let c = qx != null && qx > x - 12 && qx < x + boxW + 12 && qy > y - 12 && qy < y + boxH + 12 ? 1e6 : 0;
@@ -1369,7 +1503,7 @@ function drawClouds() {
   const {ctx, w, h, canvas} = ckCanvas.last;
   const d = ckClouds;
   canvas.setAttribute('aria-label', 'Cloud cover over the world, from NOAA\'s global infrared satellite mosaic');
-  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  const X = ckX(w), Y = lat => (90 - lat) / 180 * h;
   const short = ckShort();
   const words = [{text: 'Clouds', big: true},
     'NOAA\'s global satellite mosaic, ' + at(d.time) + ', ' + ageWords(d.age_minutes) + ' old' +
@@ -1378,7 +1512,7 @@ function drawClouds() {
            'and in winter frozen ground shows too. Two to three hours behind, NOAA says; nothing past 73 degrees ' +
            'north and south. Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
   const here = ckClock && ckClock.located;
-  wordsClear(ctx, w, h, words, ckCloudImg, here ? X(ckClock.lon) : null, here ? Y(ckClock.lat) : null);
+  wordsClear(ctx, w, h, words, ckCloudImg, here ? X(ckClock.lon) : null, here ? Y(ckClock.lat) : null, ckShift);
 }
 
 const dayWords = iso => {
@@ -1665,7 +1799,7 @@ function ckFarReachDraw(ctx, w, h, band) {
   if (!r) return false;
   if (!r.field) r.field = reachField(r.d, hexRGB(BAND_COLOR[band]));
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(r.field, 0, 0, w, h);
+  ckWorld(ctx, w, () => ctx.drawImage(r.field, 0, 0, w, h));
   return true;
 }
 
@@ -1687,7 +1821,8 @@ function drawContours(ctx, contours, X, Y, w, h, width) {
     let label = null;
     c.lines.forEach(line => {
       ctx.beginPath();
-      line.forEach(([x, y], n) => n ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
+      // On a turned world map a ring can cross the map's edge: it is broken there, not drawn back across.
+      line.forEach(([x, y], n) => n && Math.abs(X(x) - X(line[n - 1][0])) < w / 2 ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
       ctx.stroke();
       const mid = line[Math.floor(line.length / 2)], mx = X(mid[0]), my = Y(mid[1]);
       if (!label && mx > size && mx < w - size && my > size && my < h - size) label = [mx, my];
@@ -1722,7 +1857,7 @@ function drawQuakeFar(q) {
   drawMap();
   const {ctx, w, h, canvas} = ckCanvas.last;
   canvas.setAttribute('aria-label', 'An earthquake far from here, and where the band that reaches it carries from here now');
-  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  const X = ckX(w), Y = lat => (90 - lat) / 180 * h;
   ckFarReachDraw(ctx, w, h, q.band);
   drawContours(ctx, q.contours, X, Y, w, h, 1.2);
   if (ckClock && ckClock.located) {
@@ -1878,7 +2013,7 @@ function drawVolcano(v) {
   drawMap();
   const {ctx, w, h, canvas} = ckCanvas.last;
   canvas.setAttribute('aria-label', 'A volcano the USGS has raised to ' + levelWords(v) + ', and where the band that reaches it carries from here now');
-  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  const X = ckX(w), Y = lat => (90 - lat) / 180 * h;
   ckFarReachDraw(ctx, w, h, v.band);
   (ckVolcanoes.marked || []).forEach(m => m.vnum !== v.vnum &&
     volcanoTriangle(ctx, X(m.lon), Y(m.lat), Math.max(5, w / 140), VOLCANO_COLOR[m.rank] || VOLCANO_COLOR[1]));
@@ -1936,6 +2071,11 @@ async function loadAlerts() {
 }
 
 const agoAt = iso => agoWords(Math.max(0, (Date.now() - new Date(iso)) / 3600e3));
+// GDACS's events run for days: an hour count to two days, then the day.
+const dayOf = iso => new Date(iso).toLocaleDateString('en-US', {month: 'short', day: 'numeric'});
+const gdacsWhen = i => (Date.now() - new Date(i.when)) / 3600e3 < 48 ? agoAt(i.when)
+  : (['EQ', 'VO'].includes(i.hazard) ? 'on ' : 'since ') + dayOf(i.when);
+const gdacsWords = i => i.gdacs ? ', GDACS ' + esc(i.gdacs) : '';
 const khzWords = l => l.khz.map(k => String(k)).join(' or ') + ' kHz';
 
 function alertLine(i) {
@@ -1950,12 +2090,20 @@ function alertLine(i) {
       : i.tsunami ? ', tsunami flag' : '';
     what += i.mmi_here ? where + (i.when ? ', ' + agoAt(i.when) : '') + ': shaking here ' + shakingWords(i.mmi_here) + wave
       : ' ' + esc(i.place) + where + (i.pager && i.pager !== 'green' ? ', PAGER ' + esc(i.pager) : '') +
-        wave + (i.when ? ', ' + agoAt(i.when) : '') + (i.unmapped ? ', not yet mapped by the USGS' : '');
+        gdacsWords(i) + wave + (i.when ? ', ' + agoAt(i.when) : '') + (i.unmapped ? ', not yet mapped by the USGS' : '');
   } else if (i.kind === 'tsunami') what += ', ' + i.centers.map(esc).join(' and ') + ': ' +
     (i.mag ? 'M' + i.mag.toFixed(1) + ' ' : '') + esc(i.place) + where + (i.when ? ', ' + agoAt(i.when) : '');
   else if (i.kind === 'storm') what += (i.category ? ', Category ' + i.category : '') + ', ' + esc(i.center) +
-    (i.warnings ? ': watches or warnings out' : '') + where;
-  else what += (i.region ? ', ' + esc(i.region) : '') + ', ' + esc(levelWords(i)) + where +
+    gdacsWords(i) + (i.warnings ? ': watches or warnings out' : '') + where;
+  // GDACS's own words for it, and the countries when its name does not say them.
+  else if (i.kind === 'gdacs') what += ', GDACS ' + esc(i.color) + (i.words ? ': ' + esc(i.words) : '') +
+    (i.country && !i.title.includes(i.country) ? ', ' + esc(i.country) : '') + where + ', ' + gdacsWhen(i);
+  else if (i.kind === 'notice') what += ', ' + esc(i.source) + (i.when ? ', ' + agoAt(i.when) : '');
+  // The net's own sentence, and its alert level without the explanation.
+  else if (i.kind === 'net') what += i.state === 'active'
+    ? ': \u201c' + esc(i.words) + '\u201d' + (i.level ? '; ' + esc(i.level.split(' - ').slice(0, 2).join(' - ')) : '')
+    : ': its page has changed, and whether the net is active cannot be read here; see hwn.org';
+  else what += (i.region ? ', ' + esc(i.region) : '') + ', ' + esc(levelWords(i)) + gdacsWords(i) + where +
     (i.near ? ', within ' + distWords(100) : '');
   let how = '';
   if (i.kind === 'weather' && i.nwr) how = 'NWR ' + esc(i.nwr.call) + ' ' + esc(i.nwr.site) + ', ' + esc(i.nwr.freq) + ' MHz';
@@ -2256,7 +2404,7 @@ function paintBands(o) {
     return '<div class="ck-band ' + QUALITY(score) + (mine ? '' : ' not-yours') + (counts ? ' counted' : '') +
       (focal ? ' focal' : '') + '" data-band="' + esc(bandKey(b.band)) + '"' +
       (focal && BAND_CSS[bandKey(b.band)] ? ' style="--band:var(--' + BAND_CSS[bandKey(b.band)] + ')"' : '') +
-      (BY_BUTTON && CK.screens.reach ? ' role="button" tabindex="0" title="Show where ' + esc(b.band) + ' reaches from here"' : '') + '>' +
+      (CK.screens.reach ? ' role="button" tabindex="0" title="Show where ' + esc(b.band) + ' reaches from here"' : '') + '>' +
       bandName(b.band) + '<span class="word">' + esc((b.now && b.now.label) || '') +
       '</span><span class="ck-strip">' + cells + '</span>' + bandCounts(b.band) + '</div>';
   }).join('');
@@ -2480,8 +2628,32 @@ function leave() {
   else if (history.length > 1) history.back();
   else location.href = '/';
 }
+ckDragWire();
 if (!BY_BUTTON) {
-  document.addEventListener('pointerdown', leave);
+  // Over a page, a press goes back to it - but a band tapped is its reach,
+  // and the map dragged by the right button or two fingers is turned
+  // (Scott, 2026-12-06). One finger on the map waits a moment for a second.
+  let touchAt = 0, waiting = null;
+  const unless = () => {
+    clearTimeout(waiting); waiting = null;
+    if (!ckDrag && ckDragEnded < touchAt) leave();
+  };
+  document.addEventListener('pointerdown', e => {
+    if (e.target.closest && e.target.closest('.ck-band[data-band]')) return;
+    if (e.target.id === 'ck-canvas' && ckWorldScreen(ckScreen)) {
+      if (e.pointerType === 'mouse' && e.button === 2) return;
+      if (e.pointerType === 'touch') {
+        if (!waiting) { touchAt = Date.now(); waiting = setTimeout(unless, 300); }
+        return;
+      }
+    }
+    leave();
+  });
+  document.addEventListener('pointerup', e => { if (waiting && e.pointerType === 'touch' && !ckDrag) unless(); });
+  document.addEventListener('click', e => {
+    const row = e.target.closest && e.target.closest('.ck-band[data-band]');
+    if (row) ckPickBand(row.dataset.band);
+  });
   document.addEventListener('keydown', leave);
   setTimeout(() => { document.getElementById('ck-hint').hidden = true; }, 15000);
 } else {

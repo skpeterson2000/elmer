@@ -226,7 +226,8 @@ def route():
     stub_all()
     client = appmod.app.test_client()
     client.set_cookie("elmer_user", "1")
-    client.post("/api/settings", json={"clock_fetch": True, "location": {
+    # GDACS and the amateur notices are test_clock_gdacs_notices's.
+    client.post("/api/settings", json={"clock_fetch": True, "clock_gdacs": False, "clock_notices": False, "location": {
         "lat": PEQUOT[0], "lon": PEQUOT[1], "short": "Example", "grid": "EN26"}})
     a = client.get("/api/clock/alerts").get_json()
     top = [i for i in a["items"] if i["tier"] == 2]
@@ -244,7 +245,8 @@ def route():
           ([i["kind"] for i in a["items"] if i["kind"] in ("tsunami", "storm")],
            [w["source"] for w in a["watching"] if w["source"] in ("tsunami centers", "NHC", "WMO")], asked),
           ([], [], []))
-    client.post("/api/settings", json={"clock_fetch": False, "clock_tsunamis": True, "clock_cyclones": True})
+    client.post("/api/settings", json={"clock_fetch": False, "clock_tsunamis": True, "clock_cyclones": True,
+                                       "clock_gdacs": True, "clock_notices": True})
 
 
 SERVE = """
@@ -293,8 +295,8 @@ def in_a_browser():
             except OSError:
                 time.sleep(0.2)
         req = urllib.request.Request(base + "/api/settings", data=json.dumps(
-            {"clock_fetch": True, "location": {"lat": PEQUOT[0], "lon": PEQUOT[1], "short": "Example QTH",
-                                               "grid": "EN26"}}).encode(),
+            {"clock_fetch": True, "clock_gdacs": False, "clock_notices": False,
+             "location": {"lat": PEQUOT[0], "lon": PEQUOT[1], "short": "Example QTH", "grid": "EN26"}}).encode(),
             headers={"Content-Type": "application/json", "Cookie": "elmer_user=1"})
         urllib.request.urlopen(req, timeout=10).read()
         got = json.loads(_browser.evaluate(base + "/clock", LOOK, width=1280, height=720, settle=1.0,

@@ -96,7 +96,7 @@ TURN_SCREENS = ("clock_moon", "clock_sky", "clock_clouds", "clock_radar", "clock
 PANELS = ("clock_parks", "clock_beacons")
 # The alerts panel's own sources, with no screen of their own (2026-12-06):
 # on as they come, asked only with the pictures from outside on.
-ALERT_SOURCES = ("clock_tsunamis", "clock_cyclones")
+ALERT_SOURCES = ("clock_tsunamis", "clock_cyclones", "clock_gdacs", "clock_notices")
 OFF_AS_IT_COMES = ("clock_local_first", "clock_night", "clock_fetch", "clock_drap", "clock_band_spots",
                    "clock_eme", "clock_alert_tone")
 SWITCHES = OFF_AS_IT_COMES + TURN_SCREENS + PANELS + ALERT_SOURCES
@@ -263,6 +263,50 @@ def set_focus(settings, text):
     return True
 
 
+# The clock's screens drawn on the whole world, each of which can be
+# centered where the operator wants it (Scott, 2026-12-06): until it is
+# dragged, on the QTH's longitude; a dragged one stays where it was put.
+WORLD_SCREENS = ("map", "drap", "reach", "clouds", "quake", "volcano")
+
+
+def centers(settings):
+    """The longitudes the operator has centered the world screens on, by
+    screen; a screen not in it follows the QTH."""
+    held = (settings or {}).get("clock_centers")
+    if not isinstance(held, dict):
+        return {}
+    return {k: v for k, v in held.items() if k in WORLD_SCREENS and isinstance(v, int) and not isinstance(v, bool)
+            and -180 <= v < 180}
+
+
+def set_centers(settings, given):
+    """Keep where the world screens are centered: `given` is {screen:
+    longitude}, a longitude of None putting that screen back on the QTH,
+    and None for `given` putting every one back. Longitudes are kept as
+    whole degrees from -180 to 179. False, and nothing changed, for a
+    screen it does not know or a longitude that is not a number."""
+    if given is None:
+        settings.pop("clock_centers", None)
+        return True
+    if not isinstance(given, dict):
+        return False
+    held = centers(settings)
+    for screen, lon in given.items():
+        if screen not in WORLD_SCREENS:
+            return False
+        if lon is None:
+            held.pop(screen, None)
+            continue
+        if isinstance(lon, bool) or not isinstance(lon, (int, float)) or lon != lon or abs(lon) == float("inf"):
+            return False
+        held[screen] = int(round(lon + 180)) % 360 - 180
+    if held:
+        settings["clock_centers"] = held
+    else:
+        settings.pop("clock_centers", None)
+    return True
+
+
 def reach_band(settings):
     """The band the clock's reach screen draws, as a band_key()."""
     got = band_key((settings or {}).get("clock_band"))
@@ -368,6 +412,16 @@ FETCHED = [
             "severeweather.wmo.int - the storms in force in every other basin, and each one's track when "
             "it changes, a few KB",
      "every": "every five and every thirty minutes"},
+    {"key": "gdacs", "what": "Disasters worldwide, orange and red, for the alerts panel",
+     "who": "GDACS, the UN's and the European Commission's Global Disaster Alert and Coordination System, "
+            "gdacs.org - the whole world's earthquakes, cyclones, floods, eruptions and wildfires it rates orange "
+            "or red, of the last week, a few KB",
+     "every": "every thirty minutes"},
+    {"key": "notices", "what": "Amateur emergency notices, for the alerts panel",
+     "who": "IARU Region 1, iaru-r1.org - its emergency communications news, about 27 KB when there is a new "
+            "post; and, only while the National Hurricane Center lists an Atlantic storm, the Hurricane Watch "
+            "Net's home page, hwn.org, about 37 KB, for whether the net is active",
+     "every": "every three hours, and the net's page every thirty minutes"},
 ]
 
 
