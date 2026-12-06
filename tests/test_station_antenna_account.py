@@ -96,9 +96,14 @@ PAGE = r"""
   out.sentOn = (await server()).kind;
   f.remove();
   // A change on this page reaches the unit.
+  // Waited for rather than given a second: on CI's busy Windows runner the
+  // send had not landed after one, and the unit still held the dipole.
   setStationAntenna({kind: 'moxon', height_ft: 25, heading_deg: 200}, 'test');
-  await nap(1000);
-  const got = await server();
+  let got = {};
+  for (const t0 = Date.now(); Date.now() - t0 < 15000; await nap(250)) {
+    got = await server();
+    if (got.kind === 'moxon') break;
+  }
   out.changed = [got.kind, got.height_ft, got.heading_deg, got.from];
   return JSON.stringify(out);
 })()
