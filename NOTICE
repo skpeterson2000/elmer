@@ -87,14 +87,17 @@ Natural Earth - public domain
     elmer/static/maps/coast.json               the world's coastline at 1:110,000,000
     elmer/static/maps/coast-50m.json           the coastline at 1:50,000,000, for the reach map zoomed in
     elmer/static/maps/borders-countries.json   country boundaries, 1:110,000,000
+    elmer/static/maps/borders-countries-50m.json  country boundaries, 1:50,000,000, for the station clock's radar
+    elmer/static/maps/water-10m.json           lakes and rivers, 1:10,000,000, for the station clock's radar
     elmer/static/maps/borders-states.json      state and province boundaries, 1:50,000,000
     elmer/static/maps/relief.jpg               cross-blended hypsometric tints with shaded relief and water, 1:50,000,000
     elmer/static/maps/relief-4k.jpg            the same at twice the size, for the reach map zoomed in
 
     Natural Earth's coastlines and boundaries, snapped to a pixel's grid by
-    tools/coastline.py and tools/borders.py, and its shaded relief, toned
-    and resized by tools/relief.py, so that the EME page and the band
-    plan's reach map can draw the Earth on a unit with no network.
+    tools/coastline.py, tools/borders.py and tools/water.py, and its shaded relief, toned
+    and resized by tools/relief.py, so that the EME page, the band plan's
+    reach map and the station clock can draw the Earth on a unit with no
+    network.
     Natural Earth is in the public domain and asks for no credit; it gets
     one anyway. https://www.naturalearthdata.com/
 

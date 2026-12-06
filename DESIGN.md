@@ -3522,6 +3522,17 @@ pixels or more, so a bird or a speck of clutter is not weather; the
 nearest echo's distance and bearing are measured on the unit. It is drawn
 on the relief and the state, county and coast lines ELMER ships, which the
 band plan's map uses, loaded only the first time there is rain to draw.
+Two things were added to that map at Scott's word. A national border is
+drawn heavier and brighter than a state's, so Canada and Mexico read as
+other countries; it is Natural Earth's 1:50,000,000 border, the states'
+own scale, because the reach map's coarser one wanders off the state lines
+that end on it. And the water is drawn, because people find their way on a
+map by it: the sea filled round the reach map's land, and the lakes and
+rivers from Natural Earth's 1:10,000,000 set (`tools/water.py`), the finer
+one because the coarser has none of Minnesota's lakes but Superior, Red and
+the Lake of the Woods. The water is a dark, gray blue, not the radar's
+bright one, so light rain over a lake still reads as rain. Only the water
+a radar view can reach is kept, 1.1 MB, loaded with the rest.
 **Warnings** (`wxalerts.py`, `nwr.py`) are the ones a NOAA Weather Radio
 at the QTH would sound - Scott's idea: the program knows the QTH and the
 transmitters, so which warnings to watch comes from the program, not from

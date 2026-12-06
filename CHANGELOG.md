@@ -5,6 +5,10 @@ which in this repository is written as a sentence about what changed for
 the person using it. `git log` has the rest. The build a unit runs is the
 short commit id on its dashboard and in every problem report.
 
+## 2026-12-05
+
+- The station clock's radar draws the borders with Canada and Mexico heavier and brighter than a state line, where before the national border was not drawn at all and the state and province lines simply stopped at it, and it draws the water people find their way by - the sea, the lakes down to ones the size of Mille Lacs and Leech, and the rivers - in a dark blue that is not the radar's, so light rain over a lake still reads as rain.
+
 ## 2026-12-03
 
 - The log is for any contact, not only a park's or a summit's: at home nothing needs starting and contacts go in "Your log"; the Operating panel offers None - just operating - first, which away from home starts a session that carries the call and grid you sign with there and writes its own ADIF, with nothing counted and no duplicates; a Their grid box joins the form; and a Worked panel shows the stations, the states among the fifty, the grid squares, the parks and the summits the log has worked, worked rather than confirmed, with a new one said as it is logged.

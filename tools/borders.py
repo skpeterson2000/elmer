@@ -8,6 +8,8 @@ finer coastline for when the map is zoomed in.
 Sources, all public domain:
   Natural Earth (https://github.com/nvkelso/natural-earth-vector, geojson/):
     ne_110m_admin_0_boundary_lines_land.geojson   countries, coarse
+    ne_50m_admin_0_boundary_lines_land.geojson    countries, finer, for the station
+                                                  clock's radar round the QTH
     ne_50m_admin_1_states_provinces_lines.geojson states and provinces
     ne_50m_coastline.geojson                      the coast, finer than the EME page's
   US Census Bureau, 2010 cartographic boundaries at 1:20m, as GeoJSON
@@ -29,6 +31,7 @@ OUT = Path(__file__).resolve().parents[1] / "elmer" / "static" / "maps"
 # (source, output, the grid the points are snapped to in degrees)
 LAYERS = [
     ("ne_110m_admin_0_boundary_lines_land.geojson", "borders-countries.json", 0.1),
+    ("ne_50m_admin_0_boundary_lines_land.geojson", "borders-countries-50m.json", 0.05),
     ("ne_50m_admin_1_states_provinces_lines.geojson", "borders-states.json", 0.05),
     ("ne_50m_coastline.geojson", "coast-50m.json", 0.05),
 ]

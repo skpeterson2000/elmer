@@ -1095,16 +1095,26 @@ async function loadWarnings() {
 }
 
 /* The finer map a few hundred miles needs, loaded the first time there is
-   rain to draw it under: the shipped relief at 4096 wide, and the state,
-   county and coast lines the band plan's map draws. */
+   rain to draw it under: the shipped relief at 4096 wide, the state,
+   county and coast lines the band plan's map draws, the national borders
+   at the states' own scale, so the border meets the state lines it ends,
+   and the water: the land to fill the sea round, and the lakes and rivers
+   people find their way by. */
 let ckRegionalMaps = null;
 function ckRegional() {
   if (ckRegionalMaps) return ckRegionalMaps;
   ckRegionalMaps = {};
   const got = () => { if (ckScreen === 'radar') drawScreen(); };
-  [['states', 'borders-states'], ['counties', 'borders-counties'], ['coast', 'coast-50m']].forEach(([k, f]) =>
+  [['states', 'borders-states'], ['counties', 'borders-counties'], ['coast', 'coast-50m'],
+   ['countries', 'borders-countries-50m']].forEach(([k, f]) =>
     fetch('/static/maps/' + f + '.json').then(r => r.json())
       .then(lines => { ckRegionalMaps[k] = lines.map(l => [l, ckBox(l)]); got(); }).catch(() => {}));
+  const boxed = lines => (lines || []).map(l => [l, ckBox(l)]);
+  fetch('/static/maps/land-50m.json').then(r => r.json())
+    .then(l => { ckRegionalMaps.land = boxed(l.land); got(); }).catch(() => {});
+  fetch('/static/maps/water-10m.json').then(r => r.json())
+    .then(wt => { ckRegionalMaps.water = {lakes: boxed(wt.lakes), rivers: boxed(wt.rivers), major: boxed(wt.major)}; got(); })
+    .catch(() => {});
   const img = new Image();
   img.onload = () => { ckRegionalMaps.relief = img; got(); };
   img.src = '/static/maps/relief-4k.jpg';
@@ -1129,19 +1139,39 @@ function drawRadar() {
     // Taken down, so the radar's colors are what the eye goes to.
     ctx.fillStyle = 'rgba(5,9,14,.5)'; ctx.fillRect(0, 0, w, h);
   }
+  const inView = b => !(b[1] < d.west || b[0] > d.east || b[3] < d.south || b[2] > d.north);
+  const trace = line => line.forEach(([x, y], n) => n ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
   const lines = (set, color, width) => {
     if (!set) return;
     ctx.strokeStyle = color; ctx.lineWidth = width;
     set.forEach(([line, b]) => {
-      if (b[1] < d.west || b[0] > d.east || b[3] < d.south || b[2] > d.north) return;
-      ctx.beginPath();
-      line.forEach(([x, y], n) => n ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
-      ctx.stroke();
+      if (!inView(b)) return;
+      ctx.beginPath(); trace(line); ctx.stroke();
     });
   };
+  // The water, a dark blue that is not the radar's: the sea round the
+  // land, the lakes with their islands left land (the even-odd rule), and
+  // the rivers, the great ones heavier.
+  const WATER = 'rgba(30,62,98,.6)', SHORE = 'rgba(125,170,215,.5)';
+  if (maps.land) {
+    ctx.beginPath(); ctx.rect(0, 0, w, h);
+    maps.land.forEach(([ring, b]) => { if (inView(b)) trace(ring); });
+    ctx.fillStyle = WATER; ctx.fill('evenodd');
+  }
+  if (maps.water) {
+    ctx.beginPath();
+    maps.water.lakes.forEach(([ring, b]) => { if (inView(b)) trace(ring); });
+    ctx.fillStyle = WATER; ctx.fill('evenodd');
+    lines(maps.water.lakes, SHORE, 0.9);
+    lines(maps.water.rivers, SHORE, 0.9);
+    lines(maps.water.major, 'rgba(125,170,215,.65)', 1.7);
+  }
   lines(maps.counties, 'rgba(220,230,240,.10)', 0.6);
   lines(maps.coast, 'rgba(235,240,245,.5)', 1);
   lines(maps.states, 'rgba(230,236,242,.4)', 1.1);
+  // A national border is a heavier line than a state's, so Canada and
+  // Mexico read as other countries, not another state.
+  lines(maps.countries, 'rgba(240,244,248,.8)', 2.4);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(ckRadarImg, 0, 0, w, h);
   // A watched warning's own area, when it has one.
