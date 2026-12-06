@@ -273,7 +273,7 @@ lightning near and the warnings in the sky panel, to the whole world's cloud
 from NOAA's satellites, and to an earthquake from the USGS - one far off that a
 station could help with, on the reach map of the band that carries the path
 now, or one shaking the QTH, with the USGS's own map of the shaking and the
-bands that reach past it - with a topic on the Station clock page that teaches
+bands that reach past it - and to a US volcano at WATCH or ORANGE the same way, with a topic on the Station clock page that teaches
 why it is there; it comes up over an idle kiosk after ten quiet minutes, never
 over an exam, a net or CW, and the clocks in the top bar open it on any
 page; opened by the Station clock button it is a page to look at, with a bar
@@ -314,8 +314,7 @@ part at a time, with a picture of each and its switches beside it.
 - The station clock's burn-in drift, night dimming and the new sources in
   docs/plans/screen-saver.md are still to come, and so are the rest of its
   fetched screens (cloud cover, satellite passes, NOAA's measured aurora,
-  the sun; docs/plans/clock-screens.md), and the volcanoes that are to come
-  with the earthquakes (docs/plans/quakes.md). It has
+  the sun; docs/plans/clock-screens.md), and volcanoes outside the US. It has
   not yet been measured on a Pi.
 - The log cannot say whether you are inside a park. POTA publishes one point
   per park, not its boundary, and the boundary data that exists is too big

@@ -1,6 +1,6 @@
 # Earthquakes and volcanoes on the station clock
 
-A plan for review, written 2026-12-06, before any code; phase 1 landed the same day. It is here rather
+A plan for review, written 2026-12-06, before any code; both phases landed the same day. It is here rather
 than in DESIGN.md because DESIGN.md describes what ELMER *is*; this
 describes what the station clock would become. Each phase folds into
 DESIGN.md as it lands, and this file shrinks as that happens.
@@ -65,31 +65,11 @@ from the plan as it was written:
   70 KB for Ridgecrest's M7.1), not the medium, which is enough to read a
   QTH's shaking and the distance to where it falls below IV.
 
-## Phase 2, volcanoes
+## Phase 2, volcanoes: landed 2026-12-06
 
-**Source.** The USGS's US volcanoes at elevated levels,
-`volcanoes.usgs.gov/vsc/api/volcanoApi/elevated`, a few KB, every thirty
-minutes at most (chosen), public domain; a new entry under *What leaves a
-unit* in DESIGN.md and in `shackclock.FETCHED`, in the same commit. The
-whole list is asked, so it says nothing about where the unit is.
-
-**What it shows.** The list carries each volcano's name, position, alert
-level (NORMAL, ADVISORY, WATCH, WARNING), aviation color code (GREEN,
-YELLOW, ORANGE, RED) and a synopsis (USGS, 2026-12-06: Great Sitkin
-ORANGE/WATCH; Kilauea YELLOW/ADVISORY). YELLOW and up are marked on the
-map; ORANGE and RED get a line in the sky panel with the distance and
-bearing, and take a turn with the same "which band carries the path" as a
-far quake. Within 100 miles (chosen) the line says so first. Worldwide
-eruptions wait: there is no equally simple public feed.
-
-**The teaching.** The volcano alert levels and the aviation color codes,
-in the USGS's words (its *Alert Level System* page), added to the
-Station clock page's earthquakes topic or a topic beside it.
-
-**Tests.** The list as taken on 2026-12-06 in `tests/data/`; the levels
-read as the USGS writes them; the address asked carries nothing of the
-QTH and keeps its floor; a failure keeps what is held and logs a line; in
-a browser, an ORANGE volcano takes its turn, drawn and named.
+Built as planned, and described in DESIGN.md's *Volcanoes*. The list
+sends no Last-Modified, so it is asked plainly every thirty minutes, about
+140 KB a day. Worldwide volcanoes still wait for a source as simple.
 
 ## Open questions
 

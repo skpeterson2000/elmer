@@ -130,7 +130,7 @@ def the_page():
     clock = client.get("/clock").get_data(as_text=True)
     check("  and the clock is told",
           ('"panels": {"beacons": false, "log": false, "parks": false}' in clock,
-           '"screens": {"clouds": false, "moon": false, "quakes": false, "radar": false, "reach": false, "sky": false}' in clock),
+           '"screens": {"clouds": false, "moon": false, "quakes": false, "radar": false, "reach": false, "sky": false, "volcanoes": false}' in clock),
           (True, True))
     client.post("/api/settings", json={"clock_fetch": True})
     check("  the clouds off, with pictures from outside on: nothing asked for them",
@@ -257,7 +257,7 @@ def in_a_browser():
         post({"location": {"lat": 46.6, "lon": -94.3, "short": "Example", "grid": "EN26"}, "clock_band_spots": True})
         got = json.loads(_browser.evaluate(base + "/clock/guide", ON_THE_PAGE, width=1280, height=900, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")
-        check("pictures from outside off: the topics that need them say so", got.get("needs_at_first"), 4)
+        check("pictures from outside off: the topics that need them say so", got.get("needs_at_first"), 5)
         check("a switch changed: saved at once, and said", got.get("log"),
               {"text": "Saved. The clock follows it the next time it opens.", "bad": False})
         check("  and it is off on the unit",

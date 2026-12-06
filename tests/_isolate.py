@@ -126,14 +126,15 @@ def nothing_outside():
     there and not here fails the check below, rather than a test asking
     NOAA quietly - test_drap did, once the radar and the rest arrived, and
     on CI's Windows runner the page waited on them past a minute."""
-    from elmer import clouds, drap, lightning, nwr, ovation, quakes, radar, shackclock, wxalerts
+    from elmer import clouds, drap, lightning, nwr, ovation, quakes, radar, shackclock, volcanoes, wxalerts
 
     def not_in_a_test(*a, **k):
         raise OSError("nothing is asked of anybody in a test")
 
     fetchers = {"drap": (drap, "_fetch"), "ovation": (ovation, "_fetch"), "radar": (radar, "_get"),
                 "lightning": (lightning, "_get"), "clouds": (clouds, "_get"), "warnings": (wxalerts, "_fetch"),
-                "nwr": (nwr, "_fetch"), "quakes": (quakes, "_get")}
+                "nwr": (nwr, "_fetch"), "quakes": (quakes, "_get"),
+                "volcanoes": (volcanoes, "_get")}
     missing = [f["key"] for f in shackclock.FETCHED if f["key"] not in fetchers]
     if missing:
         raise RuntimeError("_isolate.nothing_outside does not know how to stop: " + ", ".join(missing))

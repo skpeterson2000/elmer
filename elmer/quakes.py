@@ -349,7 +349,24 @@ def _reach_here(mhz, lat, lon, snap, at_lat, at_lon):
     return cells[r * cols + c]
 
 
-_choice = {}      # (quake id, the sky's reading) -> the band chosen
+_choice = {}      # (what is far, the sky's reading) -> the band chosen
+CHOICES_KEPT = 16
+
+
+def far_band(key, lat, lon, snap, at_lat, at_lon, km, unit=None):
+    """The bands that carry a path from here to a far place now, best first,
+    and the one the far screen draws: of the best six, the one the reach
+    map itself scores highest there, so the map and the choice cannot
+    disagree. `key` names the place (a quake's id, a volcano's number); the
+    choice is kept until the sky's reading changes. Used for volcanoes too."""
+    rows = _bands(km, snap, unit)
+    whose = (key, snap.get("fetched"), snap.get("muf"))
+    if whose not in _choice and rows:
+        scored = [(_reach_here(r["mhz"], lat, lon, snap, at_lat, at_lon), r["band"]) for r in rows[:6]]
+        if len(_choice) >= CHOICES_KEPT:
+            _choice.clear()
+        _choice[whose] = max(scored)[1] if max(scored)[0] > 0 else rows[0]["band"]
+    return [r["band"] for r in rows], _choice.get(whose)
 
 
 def view(got, lat, lon, snap, now=None, unit=None):
@@ -397,14 +414,7 @@ def view(got, lat, lon, snap, now=None, unit=None):
     out["small"].sort(key=lambda q: q["km"])
     if out["far"] and located and snap and snap.get("ok"):
         q = out["far"][0]
-        rows = _bands(q["km"], snap, unit)
-        q["bands"] = [r["band"] for r in rows]
-        key = (q["id"], snap.get("fetched"), snap.get("muf"))
-        if key not in _choice and rows:
-            scored = [(_reach_here(r["mhz"], lat, lon, snap, q["lat"], q["lon"]), r["band"]) for r in rows[:6]]
-            _choice.clear()
-            _choice[key] = max(scored)[1] if max(scored)[0] > 0 else rows[0]["band"]
-        q["band"] = _choice.get(key)
+        q["bands"], q["band"] = far_band(q["id"], lat, lon, snap, q["lat"], q["lon"], q["km"], unit)
     # Only the quakes a screen draws carry their contours to the page.
     for q in out["far"][1:] + out["unmapped"] + out["small"]:
         q.pop("contours", None)

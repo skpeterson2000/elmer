@@ -218,7 +218,7 @@ FIGURES = [
     {"name": "clock-quake", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
      "seed": "clock-quake", "setup": CLOCK_READY + ";"
      " for (let i = 0; i < 80 && !(ckQuakes && ckQuakes.far && ckQuakes.far.length && ckQuakes.far[0].contours"
-     " && ckQuakeReach); i++) { if (i % 8 === 7) await loadQuakes(); await new Promise(r => setTimeout(r, 250)); }"
+     " && ckQuakes.far[0].band && ckFarReach[ckQuakes.far[0].band]); i++) { if (i % 8 === 7) await loadQuakes(); await new Promise(r => setTimeout(r, 250)); }"
      " ckShow('quake'); await new Promise(r => setTimeout(r, 800))",
      "why": "An earthquake far off that a station could help with: where it struck, and the reach of the band that carries the path from here now."},
     {"name": "clock-quake-near", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
@@ -228,6 +228,12 @@ FIGURES = [
      " { if (i % 8 === 7) await loadQuakes(); await new Promise(r => setTimeout(r, 250)); }"
      " ckShow('quake'); await new Promise(r => setTimeout(r, 800))",
      "why": "An earthquake shaking the QTH: the USGS's shaking in rings, where it falls below felt, and the bands that reach past it."},
+    {"name": "clock-volcano", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
+     "seed": "clock-volcano", "setup": CLOCK_READY + ";"
+     " for (let i = 0; i < 80 && !(ckVolcano() && ckVolcano().band && ckFarReach[ckVolcano().band]); i++)"
+     " { if (i % 8 === 7) await loadVolcanoes(); await new Promise(r => setTimeout(r, 250)); }"
+     " ckShow('volcano'); await new Promise(r => setTimeout(r, 800))",
+     "why": "A volcano the USGS has raised to WATCH and ORANGE: where it is, and the reach of the band that carries the path from here now."},
     {"name": "clock-clouds", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
      "seed": "clock-clouds", "setup": CLOCK_READY + ";"
      " for (let i = 0; i < 60 && !(ckCloudImg && ckAurora && (!ckAurora.ok || ckAuroraImg)); i++)"
@@ -465,11 +471,11 @@ propagation.snapshot = _stale
 # in a figure: each picture a seed does not bring itself is simply not in
 # hand, as it would be with the source not answering.
 NOTHING_OUTSIDE = """
-from elmer import clouds, drap, lightning, nwr, ovation, quakes, radar, wxalerts
+from elmer import clouds, drap, lightning, nwr, ovation, quakes, radar, volcanoes, wxalerts
 def _not_for_the_figure(*a, **k):
     raise OSError("not for the figure")
 for _m, _f in ((clouds, "_get"), (drap, "_fetch"), (lightning, "_get"), (nwr, "_fetch"), (ovation, "_fetch"),
-               (quakes, "_get"), (radar, "_get"), (wxalerts, "_fetch")):
+               (quakes, "_get"), (radar, "_get"), (volcanoes, "_get"), (wxalerts, "_fetch")):
     setattr(_m, _f, _not_for_the_figure)
 """
 # A flare, for the HF absorption screen: the sun is usually quiet, and a
@@ -610,6 +616,14 @@ from elmer import quakes
 _quakes.stub(quakes, time.time())
 """ % str(ROOT / "tests")
 
+# The USGS's list of US volcanoes above normal, as it was on 2026-12-06
+# (tests/data/volcanoes_elevated.json): Great Sitkin at WATCH / ORANGE,
+# Kilauea and Ahyi Seamount at ADVISORY / YELLOW. Nothing is asked of the USGS.
+VOLCANOES_LISTED = """
+from elmer import volcanoes
+volcanoes._get = lambda url: open(%r, 'rb').read()
+""" % str(ROOT / "tests" / "data" / "volcanoes_elevated.json")
+
 SEEDS = {
     "field": seed_field,
     "log-home": seed_log_home,
@@ -629,6 +643,7 @@ SEEDS = {
     "clock-quake-near": lambda state: (_unit(state, {"clock_fetch": True, "location": {
         "lat": 35.62, "lon": -117.67, "grid": "DM15", "short": "Example QTH"}}),
         NOTHING_OUTSIDE + CLOUDS + QUAKE_RIDGECREST)[1],
+    "clock-volcano": lambda state: (_unit(state, {"clock_fetch": True}), NOTHING_OUTSIDE + CLOUDS + VOLCANOES_LISTED)[1],
     "offline": lambda state: (_unit(state), OFFLINE)[1],
     # Two states' parks, held from POTA as a person would hold them.
     "parks": lambda state: _unit(state, python="from elmer import references\n"

@@ -40,7 +40,7 @@ from . import (
     golfmap, gps, groundwave, hall, host, ionosonde,
     landmarks, ledger, library, lightning, logbook, logs, mail, manuals, monitoring, nanovna,
     netcontrol, netwatch, nightsky, nwr, op25, drap, ovation, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
-    paths, personal, phonegps, places, pota, prints, programs, provenance, quakes,
+    paths, personal, phonegps, places, pota, prints, programs, provenance, quakes, volcanoes,
     palette, peeking, propagation, qr, radar, ranks, reachout, references, regional,
     repeaters, rfexposure, rfpdf, runladder, show, smith, spotlog,
     shackclock, srs, sweeps, terrain, ticket, touchstone, tournament, towerwitch,
@@ -1215,7 +1215,7 @@ def clock_guide_page():
                            rule_97_403=rule.get("paragraphs") or [], rule_97_403_title=rule.get("title") or "",
                            quake_far_mag=quakes.FAR_MAG, quake_past_mi=int(round(quakes.PAST_KM / quakes.KM_MI, -1)),
                            quake_unmapped_mi=quakes.UNMAPPED_MI, quake_small_mi=quakes.SMALL_MI,
-                           quake_small_hours=quakes.SMALL_HOURS,
+                           quake_small_hours=quakes.SMALL_HOURS, volcano_near_mi=volcanoes.NEAR_MI,
                            **profile_block(connection))
 
 
@@ -1529,6 +1529,29 @@ def api_clock_quakes():
     lat, lon = here if here else (None, None)
     snap = propagation.snapshot(lat=lat, lon=lon) if here else None
     out = quakes.view(got, lat, lon, snap, unit=settings.get("units"))
+    out.update(on=True, ok=got["ok"], located=here is not None, error=got["error"],
+               failing_since=got["failing_since"], age_minutes=got.get("age_minutes"))
+    return jsonify(out)
+
+
+@app.route("/api/clock/volcanoes")
+def api_clock_volcanoes():
+    """The US volcanoes the USGS has raised above normal, for the station
+    clock - only with its pictures from outside and its volcanoes both
+    switched on. The whole list is asked, never the QTH; distances, and
+    the band that carries the path to one at WATCH or ORANGE and up, are
+    worked out here (volcanoes.view)."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    settings = profile["settings"]
+    on = shackclock.switches(settings)
+    if not on["clock_fetch"] or not on["clock_volcanoes"]:
+        return jsonify({"on": False})
+    here = _clock_place(connection, profile)
+    got = volcanoes.current()
+    lat, lon = here if here else (None, None)
+    snap = propagation.snapshot(lat=lat, lon=lon) if here else None
+    out = volcanoes.view(got, lat, lon, snap, unit=settings.get("units"))
     out.update(on=True, ok=got["ok"], located=here is not None, error=got["error"],
                failing_since=got["failing_since"], age_minutes=got.get("age_minutes"))
     return jsonify(out)

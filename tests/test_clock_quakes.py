@@ -310,7 +310,7 @@ LOOK = """
 new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 200));
   const ready = () => ckQuakes && ((ckQuakes.near && ckQuakes.near.contours && ckRegionalMaps)
-                                   || (ckQuakes.far && ckQuakes.far.length && ckQuakes.far[0].band && ckQuakeReach));
+                                   || (ckQuakes.far && ckQuakes.far.length && ckQuakes.far[0].band && ckFarReach[ckQuakes.far[0].band]));
   for (let i = 0; i < 100 && !(window.ckFitted && ready()); i++) { if (i %% 8 === 7) await loadQuakes(); await nap(); }
   const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).innerText || ''};
   const said = () => { const got = [], f = CanvasRenderingContext2D.prototype.fillText;

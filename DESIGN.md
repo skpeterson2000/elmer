@@ -141,7 +141,8 @@ NOAA's list of its weather radio transmitters, once a month; and the US
 Geological Survey's earthquakes of the last day, the whole world's, at most
 every five minutes, with the details and the map of the shaking of every
 large one anywhere and every M4.5 and up in and round the US, chosen
-without the QTH - each only
+without the QTH; and its list of US volcanoes above normal, whole, at most
+every thirty minutes - each only
 while the clock is showing, and never the QTH itself; nothing
 about you travels with those requests beyond the thing asked. The moon, the meteor calendar and the sun come
 from a clock and arithmetic, and fetch nothing. Three things can be sent
@@ -3697,6 +3698,27 @@ Tohoku (Tsugawa and others, 2011) and Hunga Tonga (Themens and others,
 `data/notes/`. The test replays the real feed of 2026-12-06 with
 Ridgecrest's real details, grid and contours moved to half an hour ago
 (`tests/_quakes.py`); the guide's figures use the same.
+
+**Volcanoes** (`volcanoes.py`, `clock_volcanoes`, on as it comes, under the
+pictures from outside) came the same day, for the same reasons, more
+rarely: an eruption can cut a place off and ground its aircraft, and ash
+falls where people live. The source is the USGS's list of US volcanoes
+above normal (`volcanoApi/elevated`, 3 KB), asked whole every thirty
+minutes at most; it sends no Last-Modified, so it is asked plainly, about
+140 KB a day. Each volcano has two ratings from its observatory, the alert
+level for the ground (NORMAL, ADVISORY, WATCH, WARNING) and the aviation
+color code (GREEN, YELLOW, ORANGE, RED), and they are ranked side by side,
+the higher counting, since a volcano can carry one without the other (Ahyi
+Seamount came from UNASSIGNED). ADVISORY or YELLOW and up are triangles on
+the map in their color, drawn at both edges when they sit on the date
+line, as Great Sitkin does. WATCH or ORANGE and up are a line in the sky
+panel and a turn, drawn as a far quake's - the reach map of the band
+`quakes.far_band` chooses, which the two now share - with the level's
+meaning in the USGS's words, the latest synopsis, and since when, with the
+year, because Great Sitkin has been ORANGE since July 2021. One within 100
+miles says so first at any level. Worldwide volcanoes wait for a source as
+simple. The test and the guide's figure use the list as taken on
+2026-12-06.
 
 **The map** is the relief the reach map uses, with the night laid over it
 from a 360 by 180 grid of sun altitudes scaled up - a 4K screen does not

@@ -60,7 +60,7 @@
   <li><a href="#topic-bands">The bands</a></li><li><a href="#topic-reach">Where a band reaches</a></li>
   <li><a href="#topic-sky">The sky</a></li>
   <li><a href="#topic-absorption">HF absorption</a></li><li><a href="#topic-weather">The weather</a></li>
-  <li><a href="#topic-quakes">Earthquakes</a></li><li><a href="#topic-clouds">Clouds</a></li><li><a href="#topic-aurora">The aurora</a></li>
+  <li><a href="#topic-quakes">Earthquakes</a></li><li><a href="#topic-volcanoes">Volcanoes</a></li><li><a href="#topic-clouds">Clouds</a></li><li><a href="#topic-aurora">The aurora</a></li>
   <li><a href="#topic-sun">The sun and the moon</a></li><li><a href="#topic-stars">The night sky</a></li>
   <li><a href="#topic-eme">The moon for EME</a></li><li><a href="#topic-parks">Parks on the air</a></li>
   <li><a href="#topic-beacons">The beacons</a></li><li><a href="#topic-log">The log</a></li>
@@ -269,6 +269,43 @@
       {{ needs_outside() }}
     </div>
     <p class="cg-home">Goes deeper: <a href="/propagation">Propagation</a></p>
+  </div>
+</section>
+
+<section class="panel mt cg-topic" id="topic-volcanoes">
+  <div class="cg-pics">{{ pic('clock-volcano', 'A volcano at WATCH and ORANGE: Great Sitkin in the Aleutians, with the reach of the band that carries the path from here now.') }}</div>
+  <div>
+    <h2>Volcanoes</h2>
+    <p>For the same two reasons as the earthquakes, more rarely. An eruption can cut a place off, with its
+      roads closed and its aircraft grounded, and a station that is up and knows which band reaches there
+      can be the one that is reached. And ash falls where people live, far downwind.</p>
+    <p>The USGS's observatories watch the US volcanoes - Alaska, Hawaii, the Cascades, California,
+      Yellowstone and the Northern Mariana Islands - and give each two ratings. The <b>alert level</b> is
+      for the people on the ground, and the <b>aviation color code</b> for the aircraft above, because ash
+      can stop a jet's engines. In the USGS's words:</p>
+    <ul class="tiny">
+      <li><b>ADVISORY / YELLOW</b>: <q>Volcano is exhibiting signs of elevated unrest above known background
+        level or, after a change from a higher level, volcanic activity has decreased significantly but
+        continues to be closely monitored for possible renewed increase.</q></li>
+      <li><b>WATCH</b>: <q>Volcano is exhibiting heightened or escalating unrest with increased potential of
+        eruption, timeframe uncertain, OR eruption is underway but poses limited hazards.</q>
+        <b>ORANGE</b> is the same, the eruption <q>with no or minor volcanic-ash emissions</q>.</li>
+      <li><b>WARNING</b>: <q>Hazardous eruption is imminent, underway, or suspected.</q> <b>RED</b>:
+        <q>Eruption is imminent with significant emission of volcanic ash into the atmosphere likely OR
+        eruption is underway or suspected with significant emission of volcanic ash into the
+        atmosphere.</q></li>
+    </ul>
+    <p>Every volcano at ADVISORY or YELLOW and up is marked on the map as a triangle in its color. One at
+      WATCH or ORANGE and up is a line in the sky panel and takes the map's place in turn: the reach map of
+      the band that carries the path from here now, the volcano marked on it, what the level means and the
+      USGS's latest word on it. One within {{ volcano_near_mi }} miles of your QTH says so first, at any
+      level. A volcano can stay at a level for years, so the screen says since when.</p>
+    <p class="tiny muted">The list is the USGS's, public domain, asked for whole every thirty minutes at
+      most, so it says nothing about where you are. Volcanoes outside the US are not on it.</p>
+    <div class="cg-sets">
+      {{ switch('clock_volcanoes', 'Volcanoes in the map\'s place') }}
+      {{ needs_outside() }}
+    </div>
   </div>
 </section>
 

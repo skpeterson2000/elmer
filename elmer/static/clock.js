@@ -170,7 +170,7 @@ function drawMap() {
   // the day-night edge is a thin line (dayNightEdge).
   // The band's reach is drawn the same way, on the ground darkened, so the
   // band's color is the one thing on the map that is bright.
-  const plain = ckScreen === 'drap' || ckScreen === 'reach' || ckScreen === 'quake';
+  const plain = ckScreen === 'drap' || ckScreen === 'reach' || ckScreen === 'quake' || ckScreen === 'volcano';
   const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
   if (ckRelief) ctx.drawImage(ckRelief, 0, 0, w, h);
   else {
@@ -187,7 +187,7 @@ function drawMap() {
   // infrared sees cloud at night as well as by day, and so should the map.
   const clouded = ckScreen === 'clouds' && ckCloudImg;
   if (clouded) { ctx.fillStyle = 'rgba(5,9,14,.5)'; ctx.fillRect(0, 0, w, h); }
-  if (ckScreen === 'reach' || ckScreen === 'quake') { ctx.fillStyle = 'rgba(5,9,14,.62)'; ctx.fillRect(0, 0, w, h); }
+  if (ckScreen === 'reach' || ckScreen === 'quake' || ckScreen === 'volcano') { ctx.fillStyle = 'rgba(5,9,14,.62)'; ctx.fillRect(0, 0, w, h); }
   if (ckClock && !plain) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(nightLayer(ckClock.sun.lat, ckClock.sun.lon), 0, 0, w, h);
@@ -243,6 +243,7 @@ function drawMap() {
     ctx.setLineDash([]);
   }
   if (ckScreen === 'map' && ckPins.length) drawPins(ctx, w, h, X, Y);
+  volcanoMarks(ctx, w, X, Y);
   mark(ckClock.sun.lat, ckClock.sun.lon, '☀', '#ffd66b');
   mark(ckClock.moon.lat, ckClock.moon.lon, '☽', '#f3f6ff');
   if (ckClock.located) mark(ckClock.lat, ckClock.lon, '◯', '#ffffff');
@@ -382,7 +383,9 @@ let ckLarge = false;         // the map across the screen, the panels set aside 
 let ckMoonImg = null, ckMoonKey = '';
 let ckDrap = null;
 let ckRadar = null, ckRadarImg = null, ckRadarKey = '', ckWarn = null;
-let ckQuakes = null, ckQuakeReach = null, ckQuakeField = null;
+let ckQuakes = null, ckVolcanoes = null;
+// The reach maps of the bands that carry the path to a far quake or volcano, by band (ckFarReachLoad).
+const ckFarReach = {};
 let ckClouds = null, ckCloudImg = null, ckCloudKey = '';
 let ckLightning = null;
 let ckAurora = null, ckAuroraImg = null, ckAuroraKey = '';
@@ -417,6 +420,8 @@ function ckScreens() {
   // (loadQuakes): the screen comes before the weather's, because it is rarer
   // and matters more when it comes.
   if (CK.screens.quakes && ckQuake()) list.splice(1, 0, 'quake');
+  // A volcano at WATCH or ORANGE and up, the same way (loadVolcanoes).
+  if (CK.screens.volcanoes && ckVolcano()) list.splice(list.includes('quake') ? 2 : 1, 0, 'volcano');
   // The world's cloud, whenever there is a picture: there is always cloud.
   if (CK.screens.clouds && ckClouds && ckClouds.ok && ckCloudImg) list.push('clouds');
   // Where the focal band reaches from here now: whenever there is a map of
@@ -438,6 +443,7 @@ function drawScreen() {
   else if (ckScreen === 'drap' && ckDrap && ckDrap.ok) drawDrap();
   else if (ckScreen === 'radar' && ckRadar && ckRadar.ok && ckRadarImg) drawRadar();
   else if (ckScreen === 'quake' && ckQuake()) drawQuake();
+  else if (ckScreen === 'volcano' && ckVolcano()) drawVolcano(ckVolcano());
   else if (ckScreen === 'clouds' && ckClouds && ckClouds.ok && ckCloudImg) drawClouds();
   else if (ckScreen === 'moon' && ckClock && ckClock.moon_view) drawMoon();
   else if (ckScreen === 'sky' && ckSky && ckSky.located) drawSky();
@@ -525,10 +531,10 @@ function turnScreens() {
    looked at. The bar fades after ten seconds without a touch, so the map is
    the map again, and comes back at the next. The screens are the turn's own
    (ckScreens): no sky by day, no moon when there is none to see. */
-const SCREEN_NAMES = {map: 'Map', quake: 'Quake', reach: 'Reach', drap: 'Absorption', radar: 'Radar', clouds: 'Clouds', moon: 'Moon', sky: 'Sky'};
+const SCREEN_NAMES = {map: 'Map', quake: 'Quake', volcano: 'Volcano', reach: 'Reach', drap: 'Absorption', radar: 'Radar', clouds: 'Clouds', moon: 'Moon', sky: 'Sky'};
 // Each screen's and each panel's topic on the Station clock page, which
 // explains it and holds its switches (clock_guide.html).
-const SCREEN_TOPIC = {map: 'map', quake: 'quakes', reach: 'reach', drap: 'absorption', radar: 'weather', clouds: 'clouds', moon: 'sun', sky: 'stars'};
+const SCREEN_TOPIC = {map: 'map', quake: 'quakes', volcano: 'volcanoes', reach: 'reach', drap: 'absorption', radar: 'weather', clouds: 'clouds', moon: 'sun', sky: 'stars'};
 const PANEL_TOPIC = {'ck-head': 'clocks', 'ck-bands': 'bands', 'ck-sky': 'sky', 'ck-eme': 'eme', 'ck-sun': 'sun',
                      'ck-spots': 'parks', 'ck-beacons': 'beacons', 'ck-log': 'log'};
 function ckAbout(topic) { location.href = '/clock/guide#topic-' + topic; }
@@ -1633,16 +1639,7 @@ async function loadQuakes() {
   const now = ckQuake();
   if (now && now.kind === 'near') ckRegional();
   // The far quake's band: its reach from here, for the station's antenna.
-  if (now && now.kind === 'far' && now.q.band) {
-    const ask = Object.assign(ckReachQuestionFor(now.q.band), {});
-    const key = JSON.stringify(ask);
-    if (!ckQuakeReach || ckQuakeReach.ask !== key || Date.now() - ckQuakeReach.at > 10 * 60 * 1000) {
-      try {
-        const d = await (await fetch('/api/bandplan/reach?' + new URLSearchParams(ask), {cache: 'no-store'})).json();
-        if (d.ok) { d.band_key = now.q.band; ckQuakeReach = {ask: key, at: Date.now(), d}; ckQuakeField = null; }
-      } catch (e) { console.warn('station clock: the reach map for the quake did not answer: ' + e); }
-    }
-  }
+  if (now && now.kind === 'far' && now.q.band) await ckFarReachLoad(now.q.band);
   if (ckClock) { paintSky(ckClock.sky); fit(); }
   ckBar();
   if (ckScreen === 'quake') drawScreen();
@@ -1669,6 +1666,27 @@ function quakeLines() {
   if (q.failing_since) out.push('<div class="tiny ck-old">Earthquakes ' + ageWords(q.age_minutes) +
     ' old; the USGS has not answered since ' + when(q.failing_since) + '</div>');
   return out.join('');
+}
+
+// The reach map of a band that carries the path to a far quake or volcano,
+// asked of the unit as for the focal band, and kept ten minutes.
+async function ckFarReachLoad(band) {
+  const ask = ckReachQuestionFor(band), key = JSON.stringify(ask), had = ckFarReach[band];
+  if (had && had.ask === key && Date.now() - had.at < 10 * 60 * 1000) return;
+  try {
+    const d = await (await fetch('/api/bandplan/reach?' + new URLSearchParams(ask), {cache: 'no-store'})).json();
+    if (d.ok) ckFarReach[band] = {ask: key, at: Date.now(), d, field: null};
+  } catch (e) { console.warn('station clock: the reach map of ' + band + ' did not answer: ' + e); }
+}
+
+// Draw it, in the band's own color, as the Reach screen does.
+function ckFarReachDraw(ctx, w, h, band) {
+  const r = band && ckFarReach[band];
+  if (!r) return false;
+  if (!r.field) r.field = reachField(r.d, hexRGB(BAND_COLOR[band]));
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(r.field, 0, 0, w, h);
+  return true;
 }
 
 // The reach map is asked for the quake's band as for the focal band.
@@ -1725,12 +1743,7 @@ function drawQuakeFar(q) {
   const {ctx, w, h, canvas} = ckCanvas.last;
   canvas.setAttribute('aria-label', 'An earthquake far from here, and where the band that reaches it carries from here now');
   const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
-  const reach = ckQuakeReach && ckQuakeReach.d && ckQuakeReach.d.band_key === q.band ? ckQuakeReach.d : null;
-  if (reach) {
-    if (!ckQuakeField) ckQuakeField = reachField(reach, hexRGB(BAND_COLOR[q.band]));
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(ckQuakeField, 0, 0, w, h);
-  }
+  ckFarReachDraw(ctx, w, h, q.band);
   drawContours(ctx, q.contours, X, Y, w, h, 1.2);
   if (ckClock && ckClock.located) {
     const size = Math.max(12, w / 38);
@@ -1816,6 +1829,121 @@ function quakeWordsBox(ctx, w, h, words, keep, ring) {
   canvasWords(ctx, bx + tsize * 0.6, by + tsize * 0.5, tw, words, tsize);
 }
 
+/* ---------- volcanoes ---------- */
+
+/* The US volcanoes the USGS has raised above normal (volcanoes.py), for the
+   earthquakes' two reasons, more rarely: an eruption can cut a place off
+   and ground its aircraft, and ash falls where people live. ADVISORY or
+   YELLOW and up are marked on the map in their aviation color; WATCH or
+   ORANGE and up take a turn, on the reach map of the band that carries
+   the path from here now, and a line in the sky panel. */
+const VOLCANO_COLOR = ['#9aa4ae', '#ffd166', '#ff9a3c', '#ff4d4d'];
+// The USGS's own words for each level ("Alert Level System").
+const VOLCANO_MEANS = {
+  ADVISORY: 'Volcano is exhibiting signs of elevated unrest above known background level or, after a change from a higher level, volcanic activity has decreased significantly but continues to be closely monitored for possible renewed increase.',
+  WATCH: 'Volcano is exhibiting heightened or escalating unrest with increased potential of eruption, timeframe uncertain, OR eruption is underway but poses limited hazards.',
+  WARNING: 'Hazardous eruption is imminent, underway, or suspected.'};
+const COLOR_MEANS = {
+  ORANGE: 'Volcano is exhibiting heightened or escalating unrest with increased potential of eruption, timeframe uncertain, OR eruption is underway with no or minor volcanic-ash emissions.',
+  RED: 'Eruption is imminent with significant emission of volcanic ash into the atmosphere likely OR eruption is underway or suspected with significant emission of volcanic ash into the atmosphere.'};
+
+function ckVolcano() {
+  const v = ckVolcanoes;
+  return v && v.on && v.ok && v.first ? v.first : null;
+}
+
+async function loadVolcanoes() {
+  if (!CK.fetch || !CK.screens.volcanoes) return;
+  try {
+    const r = await fetch('/api/clock/volcanoes');
+    if (!r.ok) throw new Error(r.status);
+    ckVolcanoes = await r.json();
+  } catch (e) {
+    console.warn('station clock: /api/clock/volcanoes did not answer: ' + e);
+    return;
+  }
+  const v = ckVolcano();
+  if (v && v.band) await ckFarReachLoad(v.band);
+  if (ckClock) { paintSky(ckClock.sky); fit(); }
+  ckBar();
+  if (ckScreen === 'volcano' || ckScreen === 'map') drawScreen();
+}
+
+function volcanoTriangle(ctx, x, y, r, color) {
+  // On the date line - the Aleutians - drawn at both edges of the map.
+  const w = parseFloat(ctx.canvas.style.width) || ctx.canvas.width;
+  if (x < r) volcanoTriangle1(ctx, x + w, y, r, color);
+  if (x > w - r) volcanoTriangle1(ctx, x - w, y, r, color);
+  volcanoTriangle1(ctx, x, y, r, color);
+}
+
+function volcanoTriangle1(ctx, x, y, r, color) {
+  ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.95, y + r * 0.7); ctx.lineTo(x - r * 0.95, y + r * 0.7); ctx.closePath();
+  ctx.fillStyle = color; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(5,9,14,.9)'; ctx.stroke();
+}
+
+// Every volcano at ADVISORY or YELLOW and up, on the world map, in its color.
+function volcanoMarks(ctx, w, X, Y) {
+  const v = ckVolcanoes;
+  if (!CK.screens.volcanoes || !v || !v.on || !v.ok) return;
+  (v.marked || []).forEach(m => volcanoTriangle(ctx, X(m.lon), Y(m.lat), Math.max(5, w / 140), VOLCANO_COLOR[m.rank] || VOLCANO_COLOR[1]));
+}
+
+const levelWords = v => [v.alert, v.color].filter(Boolean).join(' / ');
+
+/* The sky panel: those at WATCH or ORANGE and up, and any marked one within
+   100 miles, nearest first among those - each a line. */
+function volcanoLines() {
+  const v = ckVolcanoes;
+  if (!v || !v.on) return '';
+  if (!v.ok) return v.failing_since ? '<div class="tiny ck-old">Volcanoes not in hand yet; the USGS has not answered since ' +
+    when(v.failing_since) + '</div>' : '';
+  const where = m => m.km != null ? ', ' + kmWords(m.km) + ' ' + compass(m.bearing) : '';
+  const out = [];
+  (v.marked || []).filter(m => m.near).forEach(m => out.push('<div class="' + (m.rank >= 2 ? 'ck-warn' : 'tiny') +
+    '"><b>Volcano within 100 mi</b>: ' + esc(m.name) + ', ' + esc(levelWords(m)) + where(m) + '</div>'));
+  (v.marked || []).filter(m => m.rank >= 2 && !m.near).slice(0, 2).forEach(m => out.push('<div class="ck-warn"><b>' +
+    esc(m.name) + ' volcano</b>' + (m.region ? ', ' + esc(m.region) : '') + ', ' + esc(levelWords(m)) + where(m) + '</div>'));
+  if (v.failing_since) out.push('<div class="tiny ck-old">Volcanoes ' + ageWords(v.age_minutes) +
+    ' old; the USGS has not answered since ' + when(v.failing_since) + '</div>');
+  return out.join('');
+}
+
+/* Its turn: the reach of the band that carries the path from here now, on
+   the plain map, as a far quake's, with the volcano marked large. */
+function drawVolcano(v) {
+  drawMap();
+  const {ctx, w, h, canvas} = ckCanvas.last;
+  canvas.setAttribute('aria-label', 'A volcano the USGS has raised to ' + levelWords(v) + ', and where the band that reaches it carries from here now');
+  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  ckFarReachDraw(ctx, w, h, v.band);
+  (ckVolcanoes.marked || []).forEach(m => m.vnum !== v.vnum &&
+    volcanoTriangle(ctx, X(m.lon), Y(m.lat), Math.max(5, w / 140), VOLCANO_COLOR[m.rank] || VOLCANO_COLOR[1]));
+  if (ckClock && ckClock.located) {
+    const size = Math.max(12, w / 38);
+    ctx.font = size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText('◯', X(ckClock.lon) + 1, Y(ckClock.lat) + 1);
+    ctx.fillStyle = '#ffffff'; ctx.fillText('◯', X(ckClock.lon), Y(ckClock.lat));
+  }
+  volcanoTriangle(ctx, X(v.lon), Y(v.lat), Math.max(9, w / 60), VOLCANO_COLOR[v.rank] || VOLCANO_COLOR[2]);
+  const short = ckShort(), others = (v.bands || []).filter(b => b !== v.band);
+  // Since when: a volcano can stay at one level for years (Great Sitkin, ORANGE since July 2021).
+  const since = v.changed ? ', since ' + new Date(v.changed).toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric'}) : '';
+  const meaning = VOLCANO_MEANS[v.alert] || COLOR_MEANS[v.color];
+  const syn = v.synopsis && v.synopsis.length > 260 ? v.synopsis.slice(0, 257).replace(/\s+\S*$/, '') + '…' : v.synopsis;
+  const words = [{text: 'Volcano: ' + esc0(v.name), big: true},
+    (v.region ? esc0(v.region) : 'The US') + (v.km != null ? ', ' + kmWords(v.km) + ' ' + compass(v.bearing) + ' from here' : ''),
+    'USGS: ' + (v.alert ? v.alert : '') + (v.alert && v.color ? '; aviation color code ' : '') + (v.color || '') + since,
+    v.band ? bandWords(v.band) + ' carries the path from here now' + (others.length ? '; so do ' + others.slice(0, 3).map(bandWords).join(', ') : '')
+      : v.km != null ? 'No band carries the path from here just now' : null,
+    short || !meaning ? null : {text: v.alert + ', in the USGS\'s words: "' + meaning + '"', small: true},
+    short || !syn ? null : {text: esc0(syn), small: true},
+    {text: 'USGS volcano notice' + (v.sent ? ' of ' + when(v.sent) : '') +
+      (short ? '; drawn by ELMER' : '. Drawn by ELMER from the USGS\'s data; not an official product.'), small: true}];
+  quakeWordsBox(ctx, w, h, words, [[X(v.lon), Y(v.lat)]].concat(ckClock && ckClock.located ? [[X(ckClock.lon), Y(ckClock.lat)]] : []));
+}
+
 function paintSky(sky) {
   if (!sky || !sky.ok) {
     body('ck-sky').innerHTML = '<span class="muted">No reading of the sky in hand yet.</span>';
@@ -1837,7 +1965,7 @@ function paintSky(sky) {
     (ckDrap && ckDrap.ok ? '<div class="tiny">' + (ckDrap.quiet
         ? 'No HF absorption (NOAA D-RAP, ' + esc(when(ckDrap.valid)) + ')'
         : 'HF absorption to ' + ckDrap.max.toFixed(1) + ' MHz at worst: on the map, in turn') + '</div>' : '') +
-    weatherLines() + quakeLines() +
+    weatherLines() + quakeLines() + volcanoLines() +
     '<div class="tiny ' + (sky.failing_since ? 'ck-old' : 'muted') + '">' + read + age + '</div>';
   show('ck-sky', true);
 }
@@ -2245,6 +2373,8 @@ loadLightning();
 setInterval(loadLightning, 5 * 60 * 1000);
 loadQuakes();
 setInterval(loadQuakes, 2 * 60 * 1000);
+loadVolcanoes();
+setInterval(loadVolcanoes, 5 * 60 * 1000);
 loadAurora();
 setInterval(loadAurora, 30 * 60 * 1000);
 loadClouds();
