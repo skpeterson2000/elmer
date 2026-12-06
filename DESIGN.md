@@ -137,7 +137,11 @@ most every five minutes and only when there is a newer one; the National Weather
 or states of the QTH's NOAA Weather Radio transmitter, at most every two
 minutes; NOAA's global infrared cloud mosaic, the whole world's, at most
 every twenty minutes and the picture only when the hourly one has turned;
-and NOAA's list of its weather radio transmitters, once a month - each only
+NOAA's list of its weather radio transmitters, once a month; and the US
+Geological Survey's earthquakes of the last day, the whole world's, at most
+every five minutes, with the details and the map of the shaking of every
+large one anywhere and every M4.5 and up in and round the US, chosen
+without the QTH - each only
 while the clock is showing, and never the QTH itself; nothing
 about you travels with those requests beyond the thing asked. The moon, the meteor calendar and the sun come
 from a clock and arithmetic, and fetch nothing. Three things can be sent
@@ -3631,6 +3635,68 @@ northern Minnesota at Kp 0.7 - the best night presented as every night.
 NOAA's measured OVATION forecast would replace the rule when a unit is
 allowed to fetch it; that is in docs/plans/clock-screens.md with the other
 fetched screens.
+
+**Earthquakes** (`quakes.py`, `clock_quakes`, on as it comes like the
+radar, asked only with the pictures from outside on) came at Scott's word
+on 2026-12-06, for two reasons that are the two screens. *The station that
+can be reached*: a quake that has taken down a place's phones leaves it
+with radio, and a station that is up and knows which band reaches there
+now can be the one that relays or hears the call. *The way out*: with the
+QTH in the shaken area, help comes from outside it, and the station needs
+to see which bands reach past the shaking. docs/plans/quakes.md has the
+plan; this is what was built.
+
+The feed is the USGS's whole world of M2.5 and up for the last day, every
+five minutes at most with If-Modified-Since, so most asks are a few
+hundred bytes. A quake is **far** when the USGS's PAGER rates it yellow,
+orange or red, or it is M6.5 or more, or it carries the tsunami flag,
+anywhere, for 24 hours (Scott's choice of the three). Its details, its
+ShakeMap's intensity grid at the lowest resolution (70 KB for Ridgecrest's
+M7.1) and its intensity contours are asked for every far quake and every
+M4.5 and up inside the radar's regions widened by ten degrees. Both lists
+are decided without the QTH, and the grid and contours are asked for every
+such quake, not only those whose map covers the QTH, which would have said
+where the unit is; four of those asks at most a call, the newest first, so
+a day of aftershocks does not arrive at once.
+
+**The shaking at the QTH is read, not estimated.** The plan's first draft
+had the unit work it out from magnitude and distance by an intensity
+equation. It does not: the coefficients are in papers that are not open,
+and the USGS's ShakeMap is built from the seismometers that recorded the
+quake and the public's "Did You Feel It?" reports as well as a model. An
+equation on a Pi would disagree with it, and the operator would rightly
+believe the USGS. The intensity here is the grid's, between its four
+nearest points. **Near** is IV or more at the QTH ("felt indoors by many"),
+**shaken** VI or more ("felt by all, many frightened"); both chosen, and
+either could move a level. A quake without a ShakeMap yet is a line in the
+sky panel within 300 miles, with nothing claimed about its shaking, and a
+small one is a line within 100 miles for six hours, a fact about where.
+
+**The far screen** is the clock's reach map of the band that carries the
+path best now, the epicenter a red star and the ShakeMap's contours drawn
+in the USGS's colors. Which band: `path_bands` at the distance gives those
+that work, and of the best six the one the reach map itself scores highest
+at the epicenter is drawn, read from a two-degree window round it so the
+map and the choice cannot disagree. **The near screen** is the radar's
+regional map round the QTH with the contours, the epicenter, the QTH, and a
+dashed ring at the distance to the nearest place shaken less than IV,
+measured on the grid; the bands are those `path_bands` says carry a path
+both to that ring and 400 km past it, grouped by how they get there. That
+is NVIS more often than not, and the words say why. 11 m is left out: the
+citizens band is not a station's way out.
+
+**The teaching** is a topic of its own on the Station clock page: magnitude
+against intensity and the Mercalli words in the USGS's own phrasing, what
+PAGER's colors mean, Part 97's own reason (§97.403, rendered from the copy
+of Part 97 ELMER ships rather than typed into the page) with a link to the
+Technician pool's T2C, the USGS's account of amateur radio after the Alaska
+earthquake of 1964 (Professional Paper 545-B, p. B18), why the way out is
+usually 80 or 60 meters, and what was measured in the ionosphere after
+Tohoku (Tsugawa and others, 2011) and Hunga Tonga (Themens and others,
+2022), said as measurement and not as a forecast. None of it is in
+`data/notes/`. The test replays the real feed of 2026-12-06 with
+Ridgecrest's real details, grid and contours moved to half an hour ago
+(`tests/_quakes.py`); the guide's figures use the same.
 
 **The map** is the relief the reach map uses, with the night laid over it
 from a 360 by 180 grid of sun altitudes scaled up - a 4K screen does not

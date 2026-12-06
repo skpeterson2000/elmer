@@ -84,7 +84,11 @@ REST_CHOICES = (0, 5, 10, 15, 30, 60)          # 0 is off
 # The band's reach (2026-12-03) is one of them, on as it comes like the moon:
 # where the focal band - the one picked on the Band Plan or on the clock -
 # reaches from here now. See focal_name() and reach_band() below.
-TURN_SCREENS = ("clock_moon", "clock_sky", "clock_clouds", "clock_radar", "clock_reach")
+#
+# The quakes (2026-12-06), on as they come like the radar - asked only with
+# the pictures from outside on, as the radar is: a far quake a station could
+# help with, or one shaking the QTH (quakes.py).
+TURN_SCREENS = ("clock_moon", "clock_sky", "clock_clouds", "clock_radar", "clock_reach", "clock_quakes")
 PANELS = ("clock_parks", "clock_beacons", "clock_log")
 OFF_AS_IT_COMES = ("clock_local_first", "clock_night", "clock_fetch", "clock_drap", "clock_band_spots",
                    "clock_eme")
@@ -337,6 +341,13 @@ FETCHED = [
     {"key": "nwr", "what": "NOAA Weather Radio's list of transmitters",
      "who": "the National Weather Service, weather.gov - the whole country's, to keep their status current",
      "every": "once a month"},
+    {"key": "quakes", "what": "Earthquakes, with their shaking",
+     "who": "the US Geological Survey, earthquake.usgs.gov - the whole world's of the last day, M2.5 and up, "
+            "a few KB when there is something new; and for the large ones anywhere, and M4.5 and up in and "
+            "round the US (the radar's regions and ten degrees past them), each one's details and the USGS's "
+            "map of its shaking. "
+            "Which are asked is decided without the QTH",
+     "every": "every five minutes"},
 ]
 
 

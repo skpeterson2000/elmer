@@ -269,8 +269,12 @@ outside switched on - to NOAA's map of HF absorption, on a plain map and with a 
 swallowing a band and to NOAA's radar round the QTH when there is rain or
 snow or lightning on it, or a warning out, with the warnings its NOAA
 Weather Radio would sound shaded on it where the NWS issued them and the
-lightning near and the warnings in the sky panel, and to the whole world's cloud
-from NOAA's satellites; it comes up over an idle kiosk after ten quiet minutes, never
+lightning near and the warnings in the sky panel, to the whole world's cloud
+from NOAA's satellites, and to an earthquake from the USGS - one far off that a
+station could help with, on the reach map of the band that carries the path
+now, or one shaking the QTH, with the USGS's own map of the shaking and the
+bands that reach past it - with a topic on the Station clock page that teaches
+why it is there; it comes up over an idle kiosk after ten quiet minutes, never
 over an exam, a net or CW, and the clocks in the top bar open it on any
 page; opened by the Station clock button it is a page to look at, with a bar
 on the map to step between its screens, hold one, make the map large across
@@ -310,7 +314,8 @@ part at a time, with a picture of each and its switches beside it.
 - The station clock's burn-in drift, night dimming and the new sources in
   docs/plans/screen-saver.md are still to come, and so are the rest of its
   fetched screens (cloud cover, satellite passes, NOAA's measured aurora,
-  the sun; docs/plans/clock-screens.md). It has
+  the sun; docs/plans/clock-screens.md), and the volcanoes that are to come
+  with the earthquakes (docs/plans/quakes.md). It has
   not yet been measured on a Pi.
 - The log cannot say whether you are inside a park. POTA publishes one point
   per park, not its boundary, and the boundary data that exists is too big

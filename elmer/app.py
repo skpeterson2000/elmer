@@ -40,7 +40,7 @@ from . import (
     golfmap, gps, groundwave, hall, host, ionosonde,
     landmarks, ledger, library, lightning, logbook, logs, mail, manuals, monitoring, nanovna,
     netcontrol, netwatch, nightsky, nwr, op25, drap, ovation, outing, outingpdf, papers, party, pathto, patterns, pdfcard,
-    paths, personal, phonegps, places, pota, prints, programs, provenance,
+    paths, personal, phonegps, places, pota, prints, programs, provenance, quakes,
     palette, peeking, propagation, qr, radar, ranks, reachout, references, regional,
     repeaters, rfexposure, rfpdf, runladder, show, smith, spotlog,
     shackclock, srs, sweeps, terrain, ticket, touchstone, tournament, towerwitch,
@@ -1205,11 +1205,17 @@ def clock_guide_page():
     its switches belong. The gear keeps only when the clock comes up."""
     connection = conn()
     settings = db.get_profile(connection)["settings"]
+    # Part 97's own reason for the earthquakes topic, quoted from the copy ELMER ships.
+    rule = explain.part97().get("97.403") or {}
     return render_template("clock_guide.html", on=shackclock.switches(settings),
                            rest=settings.get("rest_minutes", shackclock.REST_MINUTES),
                            rest_choices=shackclock.REST_CHOICES,
                            nwr_mine=settings.get("clock_nwr", ""),
                            partner=settings.get("clock_eme_partner", ""),
+                           rule_97_403=rule.get("paragraphs") or [], rule_97_403_title=rule.get("title") or "",
+                           quake_far_mag=quakes.FAR_MAG, quake_past_mi=int(round(quakes.PAST_KM / quakes.KM_MI, -1)),
+                           quake_unmapped_mi=quakes.UNMAPPED_MI, quake_small_mi=quakes.SMALL_MI,
+                           quake_small_hours=quakes.SMALL_HOURS,
                            **profile_block(connection))
 
 
@@ -1501,6 +1507,30 @@ def api_clock_warnings():
            "tx": {k: tx[k] for k in ("call", "site", "freq", "mi", "bearing", "status", "chosen")},
            "alerts": [{k: a[k] for k in ("event", "severity", "headline", "onset", "ends", "over", "sender", "polygon", "ugc")}
                       for a in wxalerts.watched(got["alerts"], [c["same"] for c in covers], here[0], here[1])]}
+    return jsonify(out)
+
+
+@app.route("/api/clock/quakes")
+def api_clock_quakes():
+    """Earthquakes for the station clock, from the USGS - only when the
+    operator has switched on the clock's pictures from outside and its
+    quakes. The whole world's are asked, never the QTH (quakes.current);
+    which shake the QTH, by the USGS's own ShakeMap, and which bands carry
+    the path to a far one or past the edge of a near one's shaking, are
+    worked out here (quakes.view)."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    settings = profile["settings"]
+    on = shackclock.switches(settings)
+    if not on["clock_fetch"] or not on["clock_quakes"]:
+        return jsonify({"on": False})
+    here = _clock_place(connection, profile)
+    got = quakes.current()
+    lat, lon = here if here else (None, None)
+    snap = propagation.snapshot(lat=lat, lon=lon) if here else None
+    out = quakes.view(got, lat, lon, snap, unit=settings.get("units"))
+    out.update(on=True, ok=got["ok"], located=here is not None, error=got["error"],
+               failing_since=got["failing_since"], age_minutes=got.get("age_minutes"))
     return jsonify(out)
 
 

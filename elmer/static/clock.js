@@ -170,7 +170,7 @@ function drawMap() {
   // the day-night edge is a thin line (dayNightEdge).
   // The band's reach is drawn the same way, on the ground darkened, so the
   // band's color is the one thing on the map that is bright.
-  const plain = ckScreen === 'drap' || ckScreen === 'reach';
+  const plain = ckScreen === 'drap' || ckScreen === 'reach' || ckScreen === 'quake';
   const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
   if (ckRelief) ctx.drawImage(ckRelief, 0, 0, w, h);
   else {
@@ -187,7 +187,7 @@ function drawMap() {
   // infrared sees cloud at night as well as by day, and so should the map.
   const clouded = ckScreen === 'clouds' && ckCloudImg;
   if (clouded) { ctx.fillStyle = 'rgba(5,9,14,.5)'; ctx.fillRect(0, 0, w, h); }
-  if (ckScreen === 'reach') { ctx.fillStyle = 'rgba(5,9,14,.62)'; ctx.fillRect(0, 0, w, h); }
+  if (ckScreen === 'reach' || ckScreen === 'quake') { ctx.fillStyle = 'rgba(5,9,14,.62)'; ctx.fillRect(0, 0, w, h); }
   if (ckClock && !plain) {
     ctx.imageSmoothingEnabled = true;
     ctx.drawImage(nightLayer(ckClock.sun.lat, ckClock.sun.lon), 0, 0, w, h);
@@ -382,6 +382,7 @@ let ckLarge = false;         // the map across the screen, the panels set aside 
 let ckMoonImg = null, ckMoonKey = '';
 let ckDrap = null;
 let ckRadar = null, ckRadarImg = null, ckRadarKey = '', ckWarn = null;
+let ckQuakes = null, ckQuakeReach = null, ckQuakeField = null;
 let ckClouds = null, ckCloudImg = null, ckCloudKey = '';
 let ckLightning = null;
 let ckAurora = null, ckAuroraImg = null, ckAuroraKey = '';
@@ -412,6 +413,10 @@ function ckScreens() {
   // sky panel instead (loadRadar, paintSky).
   if (CK.screens.radar && ckRadar && ckRadar.ok && (ckRadar.wet || ckStrikes().length || ckMapped().length) && ckRadarImg)
     list.push('radar');
+  // An earthquake a station could help with, or one shaking the QTH
+  // (loadQuakes): the screen comes before the weather's, because it is rarer
+  // and matters more when it comes.
+  if (CK.screens.quakes && ckQuake()) list.splice(1, 0, 'quake');
   // The world's cloud, whenever there is a picture: there is always cloud.
   if (CK.screens.clouds && ckClouds && ckClouds.ok && ckCloudImg) list.push('clouds');
   // Where the focal band reaches from here now: whenever there is a map of
@@ -432,6 +437,7 @@ function drawScreen() {
   if (ckScreen === 'reach' && ckReach && ckReach.ok) drawReach();
   else if (ckScreen === 'drap' && ckDrap && ckDrap.ok) drawDrap();
   else if (ckScreen === 'radar' && ckRadar && ckRadar.ok && ckRadarImg) drawRadar();
+  else if (ckScreen === 'quake' && ckQuake()) drawQuake();
   else if (ckScreen === 'clouds' && ckClouds && ckClouds.ok && ckCloudImg) drawClouds();
   else if (ckScreen === 'moon' && ckClock && ckClock.moon_view) drawMoon();
   else if (ckScreen === 'sky' && ckSky && ckSky.located) drawSky();
@@ -519,10 +525,10 @@ function turnScreens() {
    looked at. The bar fades after ten seconds without a touch, so the map is
    the map again, and comes back at the next. The screens are the turn's own
    (ckScreens): no sky by day, no moon when there is none to see. */
-const SCREEN_NAMES = {map: 'Map', reach: 'Reach', drap: 'Absorption', radar: 'Radar', clouds: 'Clouds', moon: 'Moon', sky: 'Sky'};
+const SCREEN_NAMES = {map: 'Map', quake: 'Quake', reach: 'Reach', drap: 'Absorption', radar: 'Radar', clouds: 'Clouds', moon: 'Moon', sky: 'Sky'};
 // Each screen's and each panel's topic on the Station clock page, which
 // explains it and holds its switches (clock_guide.html).
-const SCREEN_TOPIC = {map: 'map', reach: 'reach', drap: 'absorption', radar: 'weather', clouds: 'clouds', moon: 'sun', sky: 'stars'};
+const SCREEN_TOPIC = {map: 'map', quake: 'quakes', reach: 'reach', drap: 'absorption', radar: 'weather', clouds: 'clouds', moon: 'sun', sky: 'stars'};
 const PANEL_TOPIC = {'ck-head': 'clocks', 'ck-bands': 'bands', 'ck-sky': 'sky', 'ck-eme': 'eme', 'ck-sun': 'sun',
                      'ck-spots': 'parks', 'ck-beacons': 'beacons', 'ck-log': 'log'};
 function ckAbout(topic) { location.href = '/clock/guide#topic-' + topic; }
@@ -1153,18 +1159,17 @@ const ckBox = line => line.reduce((b, [x, y]) => [Math.min(b[0], x), Math.max(b[
 const MI_KM = 1.609344;
 const distWords = mi => CK.unit === 'km' ? Math.round(mi * MI_KM) + ' km' : Math.round(mi) + ' mi';
 
-function drawRadar() {
-  const {ctx, w, h, canvas} = ckCanvas();
-  const d = ckRadar, maps = ckRegional();
-  canvas.setAttribute('aria-label', d.wet || ckStrikes().length ? 'Weather radar round the QTH, from NOAA nowCOAST'
-                                   : 'Weather warnings round the QTH, from the National Weather Service');
+/* The regional map a few hundred miles needs, for the box d (west, east,
+   south, north): the relief taken down, so what is laid on it is what the
+   eye goes to, the water, the counties, the coast, the states, and the
+   national borders heavier. The radar and a quake near draw on it. */
+function regionalBase(ctx, w, h, d, maps) {
   const X = lon => (lon - d.west) / (d.east - d.west) * w, Y = lat => (d.north - lat) / (d.north - d.south) * h;
   ctx.fillStyle = '#0b1622'; ctx.fillRect(0, 0, w, h);
   if (maps.relief) {
     const rw = maps.relief.width, rh = maps.relief.height;
     ctx.drawImage(maps.relief, (d.west + 180) / 360 * rw, (90 - d.north) / 180 * rh,
                   (d.east - d.west) / 360 * rw, (d.north - d.south) / 180 * rh, 0, 0, w, h);
-    // Taken down, so the radar's colors are what the eye goes to.
     ctx.fillStyle = 'rgba(5,9,14,.5)'; ctx.fillRect(0, 0, w, h);
   }
   const inView = b => !(b[1] < d.west || b[0] > d.east || b[3] < d.south || b[2] > d.north);
@@ -1200,6 +1205,15 @@ function drawRadar() {
   // A national border is a heavier line than a state's, so Canada and
   // Mexico read as other countries, not another state.
   lines(maps.countries, 'rgba(240,244,248,.8)', 2.4);
+  return {X, Y, inView, trace, lines};
+}
+
+function drawRadar() {
+  const {ctx, w, h, canvas} = ckCanvas();
+  const d = ckRadar, maps = ckRegional();
+  canvas.setAttribute('aria-label', d.wet || ckStrikes().length ? 'Weather radar round the QTH, from NOAA nowCOAST'
+                                   : 'Weather warnings round the QTH, from the National Weather Service');
+  const {X, Y, inView, trace} = regionalBase(ctx, w, h, d, maps);
   // The watched warnings' areas: a storm warning's own polygon, else the
   // zones and counties it is written for. Shaded under the rain, so the
   // rain still reads, and outlined over it; red over the QTH, amber not.
@@ -1576,6 +1590,232 @@ function paintWhere(d) {
   document.getElementById('ck-where').innerHTML = call + place;
 }
 
+/* ---------- earthquakes ---------- */
+
+/* Earthquakes from the USGS (quakes.py), for Scott's two reasons
+   (2026-12-06): a far quake a station could help with - where it struck and
+   the reach of the band that carries the path from here now, so a station
+   that is up can be the one that is reached - and a quake shaking the QTH,
+   where help is likely to come from outside the shaken area: where the
+   shaking fades and which bands reach past it. The shaking is the USGS's
+   own ShakeMap, read on the unit; until a quake has one, nothing is said
+   about its shaking here. */
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+const roman = m => ROMAN[Math.max(1, Math.min(12, Math.round(m)))];
+// The ShakeMap legend's word for the shaking at each level (USGS).
+const SHAKING = ['', 'not felt', 'weak', 'weak', 'light', 'moderate', 'strong', 'very strong', 'severe', 'violent',
+                 'extreme', 'extreme', 'extreme'];
+const shakingWords = m => roman(m) + ', ' + SHAKING[Math.max(1, Math.min(12, Math.round(m)))];
+const PAGER_WORDS = {yellow: 'yellow', orange: 'orange', red: 'red', green: 'green'};
+const agoWords = hours => hours < 1 ? Math.max(1, Math.round(hours * 60)) + ' minutes ago'
+  : hours < 2 ? 'an hour ago' : Math.round(hours) + ' hours ago';
+const kmWords = km => distWords(km / MI_KM);
+
+// The quake the screen is for: one shaking the QTH first, else the far one.
+function ckQuake() {
+  const q = ckQuakes;
+  if (!q || !q.on || !q.ok) return null;
+  if (q.near) return {kind: 'near', q: q.near};
+  if (q.far && q.far.length) return {kind: 'far', q: q.far[0]};
+  return null;
+}
+
+async function loadQuakes() {
+  if (!CK.fetch || !CK.screens.quakes) return;
+  try {
+    const r = await fetch('/api/clock/quakes');
+    if (!r.ok) throw new Error(r.status);
+    ckQuakes = await r.json();
+  } catch (e) {
+    console.warn('station clock: /api/clock/quakes did not answer: ' + e);
+    return;
+  }
+  const now = ckQuake();
+  if (now && now.kind === 'near') ckRegional();
+  // The far quake's band: its reach from here, for the station's antenna.
+  if (now && now.kind === 'far' && now.q.band) {
+    const ask = Object.assign(ckReachQuestionFor(now.q.band), {});
+    const key = JSON.stringify(ask);
+    if (!ckQuakeReach || ckQuakeReach.ask !== key || Date.now() - ckQuakeReach.at > 10 * 60 * 1000) {
+      try {
+        const d = await (await fetch('/api/bandplan/reach?' + new URLSearchParams(ask), {cache: 'no-store'})).json();
+        if (d.ok) { d.band_key = now.q.band; ckQuakeReach = {ask: key, at: Date.now(), d}; ckQuakeField = null; }
+      } catch (e) { console.warn('station clock: the reach map for the quake did not answer: ' + e); }
+    }
+  }
+  if (ckClock) { paintSky(ckClock.sky); fit(); }
+  ckBar();
+  if (ckScreen === 'quake') drawScreen();
+}
+
+/* The sky panel: the quake shaking the QTH first, then the far ones, those
+   near with no ShakeMap yet, and the small ones near - each a line. */
+function quakeLines() {
+  const q = ckQuakes;
+  if (!q || !q.on) return '';
+  if (!q.ok) return '<div class="tiny ck-old">Earthquakes not in hand yet' +
+    (q.failing_since ? '; the USGS has not answered since ' + when(q.failing_since) : '') + '</div>';
+  const where = e => e.km != null ? ', ' + kmWords(e.km) + ' ' + compass(e.bearing) : '';
+  const out = [];
+  if (q.near) out.push('<div class="ck-warn"><b>M' + q.near.mag.toFixed(1) + ' earthquake' + where(q.near) +
+    '</b>: shaking here ' + shakingWords(q.near.mmi_here) + '</div>');
+  (q.far || []).slice(0, 2).forEach(e => out.push('<div class="ck-warn"><b>M' + e.mag.toFixed(1) + ' earthquake</b> ' +
+    esc(e.place) + where(e) + (e.pager && e.pager !== 'green' ? ', PAGER ' + esc(e.pager) : '') +
+    (e.tsunami ? ', tsunami flag' : '') + '</div>'));
+  (q.unmapped || []).slice(0, 1).forEach(e => out.push('<div class="tiny">M' + e.mag.toFixed(1) + ' earthquake' + where(e) +
+    ', ' + agoWords(e.hours) + ': the USGS has not mapped its shaking yet</div>'));
+  (q.small || []).slice(0, 1).forEach(e => out.push('<div class="tiny">M' + e.mag.toFixed(1) + ' earthquake' + where(e) +
+    ', ' + agoWords(e.hours) + '</div>'));
+  if (q.failing_since) out.push('<div class="tiny ck-old">Earthquakes ' + ageWords(q.age_minutes) +
+    ' old; the USGS has not answered since ' + when(q.failing_since) + '</div>');
+  return out.join('');
+}
+
+// The reach map is asked for the quake's band as for the focal band.
+function ckReachQuestionFor(band) {
+  const was = ckReachBand;
+  ckReachBand = band;
+  try { return ckReachQuestion(); } finally { ckReachBand = was; }
+}
+
+// A ShakeMap's contours, whole levels only, in the USGS's own colors, each
+// named once by its level; drawn with whatever X and Y the map has.
+function drawContours(ctx, contours, X, Y, w, h, width) {
+  const named = [];
+  const size = Math.max(9, h / 40);
+  ctx.font = 'bold ' + size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  (contours || []).filter(c => Math.abs(c.mmi - Math.round(c.mmi)) < 0.01).forEach(c => {
+    ctx.strokeStyle = c.color; ctx.lineWidth = width;
+    let label = null;
+    c.lines.forEach(line => {
+      ctx.beginPath();
+      line.forEach(([x, y], n) => n ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
+      ctx.stroke();
+      const mid = line[Math.floor(line.length / 2)], mx = X(mid[0]), my = Y(mid[1]);
+      if (!label && mx > size && mx < w - size && my > size && my < h - size) label = [mx, my];
+    });
+    if (label && !named.some(([x, y]) => Math.hypot(x - label[0], y - label[1]) < size * 2.5)) {
+      named.push(label);
+      ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(5,9,14,.85)'; ctx.strokeText(roman(c.mmi), label[0], label[1]);
+      ctx.fillStyle = c.color; ctx.fillText(roman(c.mmi), label[0], label[1]);
+    }
+  });
+}
+
+function quakeMark(ctx, x, y, r) {
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.45 : r;
+    i ? ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)) : ctx.moveTo(x + rr * Math.cos(a), y + rr * Math.sin(a));
+  }
+  ctx.closePath();
+  ctx.fillStyle = '#ff5a5a'; ctx.fill();
+  ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(5,9,14,.9)'; ctx.stroke();
+}
+
+function drawQuake() {
+  const now = ckQuake();
+  if (now.kind === 'near') drawQuakeNear(now.q); else drawQuakeFar(now.q);
+}
+
+/* Far: the reach of the band that carries the path best now, on the
+   world map, as the Reach screen draws it, with the quake marked on it. */
+function drawQuakeFar(q) {
+  drawMap();
+  const {ctx, w, h, canvas} = ckCanvas.last;
+  canvas.setAttribute('aria-label', 'An earthquake far from here, and where the band that reaches it carries from here now');
+  const X = lon => (lon + 180) / 360 * w, Y = lat => (90 - lat) / 180 * h;
+  const reach = ckQuakeReach && ckQuakeReach.d && ckQuakeReach.d.band_key === q.band ? ckQuakeReach.d : null;
+  if (reach) {
+    if (!ckQuakeField) ckQuakeField = reachField(reach, hexRGB(BAND_COLOR[q.band]));
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(ckQuakeField, 0, 0, w, h);
+  }
+  drawContours(ctx, q.contours, X, Y, w, h, 1.2);
+  if (ckClock && ckClock.located) {
+    const size = Math.max(12, w / 38);
+    ctx.font = size + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillText('◯', X(ckClock.lon) + 1, Y(ckClock.lat) + 1);
+    ctx.fillStyle = '#ffffff'; ctx.fillText('◯', X(ckClock.lon), Y(ckClock.lat));
+  }
+  quakeMark(ctx, X(q.lon), Y(q.lat), Math.max(8, w / 70));
+  const short = ckShort(), others = (q.bands || []).filter(b => b !== q.band);
+  const words = [{text: 'Earthquake, M' + q.mag.toFixed(1), big: true},
+    esc0(q.place) + (q.km != null ? ', ' + kmWords(q.km) + ' ' + compass(q.bearing) + ' from here' : '') + ', ' + agoWords(q.hours),
+    q.pager && q.pager !== 'green' ? 'USGS PAGER: ' + PAGER_WORDS[q.pager] + (q.tsunami ? '; the tsunami flag is up' : '')
+      : q.tsunami ? 'The tsunami flag is up' : null,
+    q.band ? bandWords(q.band) + ' carries the path from here now' + (others.length ? '; so do ' + others.slice(0, 3).map(bandWords).join(', ') : '')
+      : q.km != null ? 'No band carries the path from here just now' : null,
+    short ? null : {text: 'Where phones and the internet are down, a station that can be reached is worth having on the air: ' +
+      'to listen, to relay, to carry a welfare message. Drawn is where ' + (q.band ? bandWords(q.band) : 'the band') +
+      ' reaches from here, brighter where it is better, and where the quake struck' + (q.contours ? ', with the USGS\'s shaking in rings' : '') + '.', small: true},
+    {text: 'USGS, read ' + (ckQuakes.age_minutes ? ageWords(ckQuakes.age_minutes) + ' ago' : 'just now') +
+      (short ? '; drawn by ELMER' : '. Drawn by ELMER from the USGS\'s data; not an official product.'), small: true}];
+  quakeWordsBox(ctx, w, h, words, [[X(q.lon), Y(q.lat)]].concat(ckClock && ckClock.located ? [[X(ckClock.lon), Y(ckClock.lat)]] : []));
+}
+
+/* Near: the region round the QTH, the USGS's shaking in rings, the quake,
+   the QTH, and a dashed ring as far as the nearest place the shaking falls
+   below "felt" - where help is likely to come from. */
+function drawQuakeNear(q) {
+  const {ctx, w, h, canvas} = ckCanvas();
+  canvas.setAttribute('aria-label', 'An earthquake shaking here, from the USGS ShakeMap');
+  const lat = ckClock.lat, lon = ckClock.lon;
+  const half = Math.min(8, Math.max(2.5, (Math.max(q.edge_km || 0, q.km || 0) / 111) * 1.3));
+  const halfLon = half * 2 / Math.max(0.2, Math.cos(lat * Math.PI / 180));
+  const d = {west: lon - halfLon, east: lon + halfLon, south: lat - half, north: lat + half};
+  const {X, Y} = regionalBase(ctx, w, h, d, ckRegional());
+  drawContours(ctx, q.contours, X, Y, w, h, 2);
+  const qx = X(lon), qy = Y(lat), perKm = h / ((d.north - d.south) * 111.2);
+  if (q.edge_km) {
+    ctx.setLineDash([6, 6]); ctx.strokeStyle = 'rgba(230,236,242,.85)'; ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.arc(qx, qy, q.edge_km * perKm, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+  }
+  quakeMark(ctx, X(q.lon), Y(q.lat), Math.max(8, w / 60));
+  // The QTH, on a dark edge, so it reads over the rings' colors.
+  const cross = Math.max(8, w / 90);
+  ctx.beginPath(); ctx.moveTo(qx - cross, qy); ctx.lineTo(qx + cross, qy); ctx.moveTo(qx, qy - cross); ctx.lineTo(qx, qy + cross);
+  ctx.strokeStyle = 'rgba(5,9,14,.9)'; ctx.lineWidth = 5; ctx.stroke();
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2.2; ctx.stroke();
+  const short = ckShort();
+  // The bands, grouped by how each gets there: "80 m and 60 m straight up and back; 40 m one hop".
+  const ways = {};
+  (q.bands || []).slice(0, 4).forEach(b => (ways[(q.how || {})[b] || ''] = ways[(q.how || {})[b] || ''] || []).push(bandWords(b)));
+  const and = list => list.length > 1 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list[0];
+  const reachWords = Object.entries(ways).map(([how, list]) => and(list) + (how ? ' ' + how : '')).join('; ');
+  const words = [{text: q.shaken ? 'Earthquake: in the shaken area' : 'Earthquake: felt here', big: true},
+    'M' + q.mag.toFixed(1) + ', ' + kmWords(q.km) + ' ' + compass(q.bearing) + ', ' + agoWords(q.hours),
+    'Shaking here: ' + shakingWords(q.mmi_here) + ' (USGS ShakeMap)',
+    q.edge_km != null ? (q.edge_beyond ? 'IV, light, or more as far as the USGS\'s map goes: past ' + kmWords(q.edge_km)
+                                       : 'The nearest place shaken less than IV, light: ' + kmWords(q.edge_km) + ' away, the dashed ring') : null,
+    reachWords ? 'To reach past it now: ' + reachWords : null,
+    short ? null : {text: 'Help is likely to come from outside the shaken area. The lower bands straight up and back - NVIS - ' +
+      'reach a few hundred miles with no skip zone, which is how a region\'s emergency nets are worked.', small: true},
+    {text: 'USGS ShakeMap' + (short ? '; drawn by ELMER' : '. Drawn by ELMER from the USGS\'s data; not an official product.'), small: true}];
+  quakeWordsBox(ctx, w, h, words, [[qx, qy], [X(q.lon), Y(q.lat)]], q.edge_km ? q.edge_km * perKm : 0);
+}
+
+const esc0 = t => String(t == null ? '' : t);
+
+/* The words on a backing, in whichever corner keeps the places that matter -
+   the quake, the QTH - in sight, and as far as it can from the first of
+   them when none can (the ring round it, when there is one, counted in). */
+function quakeWordsBox(ctx, w, h, words, keep, ring) {
+  const tsize = Math.max(10, h / 30), tw = w * 0.38;
+  const th = canvasWords(ctx, 0, 0, tw, words, tsize, true);
+  const boxW = tw + tsize * 1.2, boxH = th + tsize, m = w * 0.02;
+  const corners = [[m, h * 0.04], [w - boxW - m, h * 0.04], [m, h - boxH - h * 0.04], [w - boxW - m, h - boxH - h * 0.04]];
+  const pad = 14 + (ring || 0);
+  const cost = ([x, y]) => (keep || []).reduce((c, [px, py], n) => {
+    const dx = Math.max(x - px, 0, px - (x + boxW)), dy = Math.max(y - py, 0, py - (y + boxH));
+    const gap = Math.hypot(dx, dy);
+    return c + (gap < (n ? 14 : pad) ? 1e6 : 0) - (n ? 0 : gap);
+  }, 0);
+  const [bx, by] = corners.reduce((a, b) => cost(b) < cost(a) ? b : a);
+  ctx.fillStyle = 'rgba(3,6,10,.78)'; ctx.fillRect(bx, by, boxW, boxH);
+  canvasWords(ctx, bx + tsize * 0.6, by + tsize * 0.5, tw, words, tsize);
+}
+
 function paintSky(sky) {
   if (!sky || !sky.ok) {
     body('ck-sky').innerHTML = '<span class="muted">No reading of the sky in hand yet.</span>';
@@ -1597,7 +1837,7 @@ function paintSky(sky) {
     (ckDrap && ckDrap.ok ? '<div class="tiny">' + (ckDrap.quiet
         ? 'No HF absorption (NOAA D-RAP, ' + esc(when(ckDrap.valid)) + ')'
         : 'HF absorption to ' + ckDrap.max.toFixed(1) + ' MHz at worst: on the map, in turn') + '</div>' : '') +
-    weatherLines() +
+    weatherLines() + quakeLines() +
     '<div class="tiny ' + (sky.failing_since ? 'ck-old' : 'muted') + '">' + read + age + '</div>';
   show('ck-sky', true);
 }
@@ -2003,6 +2243,8 @@ loadWarnings();
 setInterval(loadWarnings, 2 * 60 * 1000);
 loadLightning();
 setInterval(loadLightning, 5 * 60 * 1000);
+loadQuakes();
+setInterval(loadQuakes, 2 * 60 * 1000);
 loadAurora();
 setInterval(loadAurora, 30 * 60 * 1000);
 loadClouds();

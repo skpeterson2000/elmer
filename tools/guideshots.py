@@ -212,6 +212,22 @@ FIGURES = [
      " for (let i = 0; i < 40 && !ckLightning; i++) await new Promise(r => setTimeout(r, 250));"
      " ckShow('radar'); await new Promise(r => setTimeout(r, 800))",
      "why": "Radar and lightning round the QTH from NOAA nowCOAST, and the warnings its NOAA Weather Radio would sound, in the sky panel."},
+    # An earthquake far off and one shaking the QTH: the 2019 Ridgecrest M7.1,
+    # replayed half an hour old from the USGS's own data (seed below), seen
+    # from Minnesota and from Ridgecrest.
+    {"name": "clock-quake", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
+     "seed": "clock-quake", "setup": CLOCK_READY + ";"
+     " for (let i = 0; i < 80 && !(ckQuakes && ckQuakes.far && ckQuakes.far.length && ckQuakes.far[0].contours"
+     " && ckQuakeReach); i++) { if (i % 8 === 7) await loadQuakes(); await new Promise(r => setTimeout(r, 250)); }"
+     " ckShow('quake'); await new Promise(r => setTimeout(r, 800))",
+     "why": "An earthquake far off that a station could help with: where it struck, and the reach of the band that carries the path from here now."},
+    {"name": "clock-quake-near", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
+     "seed": "clock-quake-near", "setup": CLOCK_READY + ";"
+     " for (let i = 0; i < 80 && !(ckQuakes && ckQuakes.near && ckQuakes.near.contours && ckRegionalMaps"
+     " && ckRegionalMaps.relief && ckRegionalMaps.states && ckRegionalMaps.water && ckRegionalMaps.land); i++)"
+     " { if (i % 8 === 7) await loadQuakes(); await new Promise(r => setTimeout(r, 250)); }"
+     " ckShow('quake'); await new Promise(r => setTimeout(r, 800))",
+     "why": "An earthquake shaking the QTH: the USGS's shaking in rings, where it falls below felt, and the bands that reach past it."},
     {"name": "clock-clouds", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
      "seed": "clock-clouds", "setup": CLOCK_READY + ";"
      " for (let i = 0; i < 60 && !(ckCloudImg && ckAurora && (!ckAurora.ok || ckAuroraImg)); i++)"
@@ -449,11 +465,11 @@ propagation.snapshot = _stale
 # in a figure: each picture a seed does not bring itself is simply not in
 # hand, as it would be with the source not answering.
 NOTHING_OUTSIDE = """
-from elmer import clouds, drap, lightning, nwr, ovation, radar, wxalerts
+from elmer import clouds, drap, lightning, nwr, ovation, quakes, radar, wxalerts
 def _not_for_the_figure(*a, **k):
     raise OSError("not for the figure")
 for _m, _f in ((clouds, "_get"), (drap, "_fetch"), (lightning, "_get"), (nwr, "_fetch"), (ovation, "_fetch"),
-               (radar, "_get"), (wxalerts, "_fetch")):
+               (quakes, "_get"), (radar, "_get"), (wxalerts, "_fetch")):
     setattr(_m, _f, _not_for_the_figure)
 """
 # A flare, for the HF absorption screen: the sun is usually quiet, and a
@@ -582,6 +598,18 @@ installreport.LOG.write_text("Reading package lists...\nE: Unable to locate pack
 installreport.record(False, "System packages needed", "sudo apt-get install -y python3-sounddevice", 100)
 '''
 
+# The 2019 Ridgecrest M7.1 (PAGER yellow), replayed as though it had struck
+# half an hour before the figure: the USGS's real feed, details, ShakeMap
+# grid and contours, from tests/data (tests/_quakes.py). Nothing is asked of
+# the USGS.
+QUAKE_RIDGECREST = """
+import sys, time
+sys.path.insert(0, %r)
+import _quakes
+from elmer import quakes
+_quakes.stub(quakes, time.time())
+""" % str(ROOT / "tests")
+
 SEEDS = {
     "field": seed_field,
     "log-home": seed_log_home,
@@ -597,6 +625,10 @@ SEEDS = {
     "clock-stale": lambda state: (_unit(state), STALE)[1],
     "clock-radar": lambda state: (_unit(state, {"clock_fetch": True, "location": {
         "lat": 33.45, "lon": -112.07, "grid": "DM33", "short": "Example QTH"}}), NOTHING_OUTSIDE + CLOUDS + RADAR_ARIZONA)[1],
+    "clock-quake": lambda state: (_unit(state, {"clock_fetch": True}), NOTHING_OUTSIDE + CLOUDS + QUAKE_RIDGECREST)[1],
+    "clock-quake-near": lambda state: (_unit(state, {"clock_fetch": True, "location": {
+        "lat": 35.62, "lon": -117.67, "grid": "DM15", "short": "Example QTH"}}),
+        NOTHING_OUTSIDE + CLOUDS + QUAKE_RIDGECREST)[1],
     "offline": lambda state: (_unit(state), OFFLINE)[1],
     # Two states' parks, held from POTA as a person would hold them.
     "parks": lambda state: _unit(state, python="from elmer import references\n"

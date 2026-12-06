@@ -60,7 +60,7 @@
   <li><a href="#topic-bands">The bands</a></li><li><a href="#topic-reach">Where a band reaches</a></li>
   <li><a href="#topic-sky">The sky</a></li>
   <li><a href="#topic-absorption">HF absorption</a></li><li><a href="#topic-weather">The weather</a></li>
-  <li><a href="#topic-clouds">Clouds</a></li><li><a href="#topic-aurora">The aurora</a></li>
+  <li><a href="#topic-quakes">Earthquakes</a></li><li><a href="#topic-clouds">Clouds</a></li><li><a href="#topic-aurora">The aurora</a></li>
   <li><a href="#topic-sun">The sun and the moon</a></li><li><a href="#topic-stars">The night sky</a></li>
   <li><a href="#topic-eme">The moon for EME</a></li><li><a href="#topic-parks">Parks on the air</a></li>
   <li><a href="#topic-beacons">The beacons</a></li><li><a href="#topic-log">The log</a></li>
@@ -198,6 +198,77 @@
         follows where it is.</p>
       {{ needs_outside() }}
     </div>
+  </div>
+</section>
+
+<section class="panel mt cg-topic" id="topic-quakes">
+  <div class="cg-pics">{{ pic('clock-quake', 'A far earthquake: the 20 meter reach map with the epicenter starred and the rings of its shaking.') }}
+    {{ pic('clock-quake-near', 'A near earthquake: the shaking round the QTH, the dashed ring where it falls below IV, and the bands that reach past it.') }}</div>
+  <div>
+    <h2>Earthquakes</h2>
+    <p>When an earthquake has done damage somewhere, or is shaking here, it takes the map's place in turn.
+      It is there for two reasons, and they are the two screens.</p>
+    <p><b>The station that can be reached.</b> A quake that has taken down a place's phones and internet
+      leaves its people with radio. A station that is up, far from the damage, and knows which band reaches
+      there now can be the one that relays a message or hears a call nobody else does. The far screen is
+      the reach map of the band that carries the path best right now, with the epicenter as a red star and
+      the rings of its shaking. A quake is far enough to show when the USGS rates its impact yellow,
+      orange or red (below), or it is magnitude {{ quake_far_mag }} or more, or the USGS flags it for a
+      tsunami: anywhere in the world, for a day.</p>
+    <p><b>The way out.</b> In the shaken area, help is likely to come from outside it, and the people
+      organizing it are a few hundred miles off. The near screen is the region round you with the rings of
+      the shaking in the USGS's colors, a dashed ring where the shaking nearest you falls below IV, and the
+      bands that reach past that ring from here now. It comes up when the shaking at your QTH is IV or
+      more.</p>
+    <p><b>Magnitude and intensity are different numbers.</b> In the USGS's words: <q>Magnitude is the size
+      of the earthquake. An earthquake has a single magnitude. The shaking that it causes has many values
+      that vary from place to place based on distance, type of surface material, and other factors.</q>
+      The shaking is the intensity, on the Modified Mercalli scale, written in Roman numerals: I not felt,
+      II and III weak, IV light (<q>felt indoors by many</q>), V moderate, VI strong (<q>felt by all, many
+      frightened&hellip; Damage slight</q>), VII very strong, VIII severe, IX violent, X and up extreme. That
+      is why an M6 under a city can matter more than an M7 at sea, and why the near screen speaks in
+      intensity.</p>
+    <p><b>The shaking is the USGS's, not a guess.</b> Its ShakeMap is built from the seismometers that
+      recorded the quake and from people's <q>Did You Feel It?</q> reports as well as a model, and is
+      revised as they come in. The clock reads the shaking at your QTH from it. Until a quake has one, the
+      clock says so and claims nothing about the shaking here.</p>
+    <p><b>PAGER</b> is the USGS's estimate, within the hour, of what a quake has done to people. It rates
+      the estimated deaths and the estimated losses, and the worse of the two sets the color: yellow for 1
+      to 99 deaths or $1 million to $100 million, orange for 100 to 999 or up to $1 billion, red for 1,000
+      or more or over $1 billion. In the USGS's words those are <q>yellow (regional impact and response),
+      orange (national-scale impact and response), and red (international response)</q>. Green, little
+      or no impact, does not take a turn.</p>
+    <p><b>Why this is on a radio amateur's screen.</b> It is in the rules themselves, &sect;97.403,
+      {{ rule_97_403_title }}:</p>
+    {% for para in rule_97_403 %}<blockquote class="tiny">{{ para }}</blockquote>{% endfor %}
+    <p>It is in the Technician pool too, in <a href="/browse/tech2026?section=T2C">T2C, public service</a>.
+      After the Alaska earthquake of 1964 the USGS wrote that while power was being restored, radio and
+      television were <q>replaced temporarily by a fantastic patchwork of amateur radios in Alaska and the
+      conterminous United States</q> and other short-wave sets, which <q>served well in reestablishing
+      contacts with isolated communities and with the outside world</q> (Professional Paper 545-B, p.
+      B18).</p>
+    <p><b>Why the way out is usually 80 or 60 meters.</b> Help comes from the next region over, a few
+      hundred miles off, which is too far for VHF and too near for the skip of 20 meters. Sent nearly
+      straight up, a low band comes down all round in a circle a few hundred miles wide with no gap
+      (near-vertical incidence, NVIS), which is what a regional emergency net runs on. The bands on the near
+      screen are the ones ELMER's propagation model says carry a path from here to the dashed ring and
+      {{ quake_past_mi }} miles past it, now.</p>
+    <p><b>The ionosphere feels it too.</b> A great quake heaves the ground, and the push travels up into the
+      ionosphere. After the Tohoku earthquake of 2011, GPS receivers in Japan saw it disturbed above the
+      epicenter about seven minutes after the quake, with rings spreading out from it (Tsugawa and others,
+      <i>Earth, Planets and Space</i>, 2011). After the Hunga Tonga eruption of January 2022, more than
+      4,700 receivers traced its disturbance round the whole world (Themens and others, <i>Geophysical
+      Research Letters</i>, 2022). Those are measurements, not a forecast: the clock does not predict what
+      a quake does to a path, but a band behaving oddly after one may be why.</p>
+    <p class="tiny muted">A quake with no ShakeMap yet within {{ quake_unmapped_mi }} miles, and a small
+      one within {{ quake_small_mi }} miles in the last {{ quake_small_hours }} hours, are a line in the sky
+      panel, with where and when, and nothing said about the shaking. The quakes and their shaking are the
+      US Geological Survey's, public domain.</p>
+    <div class="cg-sets">
+      {{ switch('clock_quakes', 'Earthquakes in the map\'s place') }}
+      {{ needs_outside() }}
+    </div>
+    <p class="cg-home">Goes deeper: <a href="/propagation">Propagation</a></p>
   </div>
 </section>
 
