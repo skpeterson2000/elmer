@@ -18,6 +18,13 @@ What is being proved, and why:
 - /api/clock answers with no network (the sky is stubbed here, as it is
   the snapshot every page reads), and awards nothing: the Propagation
   page's medal is for somebody looking at the sky.
+- The bands' first box is the word beside it. The outlook used to start at
+  the top of the hour, so at 07:59 a unit showed 15 m "Excellent" over a red
+  box from 07:00, before sunrise (Scott, 2026-12-06). Its first hour is now
+  this minute, scored as the word is, and the next the next whole hour. The
+  stubbed sky has the sun up whatever the hour the test runs at, so the old
+  first box, worked out for the real sun at the top of the hour, would not
+  have matched it.
 - In a real browser at 800x480, 1280x720, 1920x1080 and 3840x2160, and
   on a tall 600x1024: nothing overflows; the parks pinned on the map are
   the ones the panel lists - its rows trimmed to fit, or the panel left out,
@@ -222,6 +229,16 @@ def the_api():
     client = appmod.app.test_client()
     client.post("/api/settings", json={"location": {"lat": 46.60, "lon": -94.31, "short": "Pequot Lakes",
                                                     "grid": "EN36"}, "units": "imperial"})
+    o = client.get("/api/propagation/outlook").get_json()
+    hf = [b for b in o["bands"] if b["hours"]]
+    check("the outlook's first hour is the word beside it, band by band",
+          [(b["band"], b["hours"][0]["score"]) for b in hf], [(b["band"], b["now"]["score"]) for b in hf])
+    first = datetime.fromisoformat(hf[0]["hours"][0]["at"])
+    check("  and it is this minute, not the top of the hour",
+          abs((datetime.now(timezone.utc) - first).total_seconds()) < 120, True)
+    after = datetime.fromisoformat(hf[0]["hours"][1]["at"])
+    check("  and the next is the next whole hour",
+          (after.minute, after.second, timedelta(0) < after - first <= timedelta(hours=1)), (0, 0, True))
     d = client.get("/api/clock").get_json()
     check("answers, located", (d["located"], d["qth"]), (True, "Pequot Lakes"))
     check("the sun's subpoint is within the tropics", -23.5 <= d["sun"]["lat"] <= 23.5, True)

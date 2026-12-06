@@ -852,7 +852,7 @@ function forecastStrip(cond) {
       (atBest ? ' peak' : '') +
       (h.regime === 'gray' ? ' gray' : h.regime === 'twilight' ? ' dusk'
                                      : h.regime === 'dark' ? '' : ' day') +
-      '" title="' + label + ':00 local — ' + h.score +
+      '" title="' + (i === 0 ? 'Now' : label + ':00 local') + ' — ' + h.score +
       '/100, MUF about ' + h.muf + ' MHz' + sky +
       '">' + (tick ? '<span>' + tick + '</span>' : '') + '</i>';
   }).join('');

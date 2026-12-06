@@ -5,6 +5,10 @@ which in this repository is written as a sentence about what changed for
 the person using it. `git log` has the rest. The build a unit runs is the
 short commit id on its dashboard and in every problem report.
 
+## 2026-12-06
+
+- The first box in the station clock's bands, and the band plan's "now" cell, are now the word beside them: they were the top of the hour, so at 07:59 a band read Excellent with the sun up over a red box from 07:00, before sunrise. The rest of the strip is the hours ahead, as before.
+
 ## 2026-12-05
 
 - The station clock's radar draws the borders with Canada and Mexico heavier and brighter than a state line, where before the national border was not drawn at all and the state and province lines simply stopped at it, and it draws the water people find their way by - the sea, the lakes down to ones the size of Mille Lacs and Leech, and the rivers - in a dark blue that is not the radar's, so light rain over a lake still reads as rain.

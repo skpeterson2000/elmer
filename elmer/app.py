@@ -5806,6 +5806,18 @@ def api_propagation_outlook():
                                        or propagation.HMF2_DEFAULT,
                                        bias=bias, calibration=table,
                                        persist=persist)
+            # The outlook starts at the top of this hour, which can be most
+            # of an hour gone, and at sunrise or sunset a different sky from
+            # this one: at 07:59 the band plan's "now" cell and the station
+            # clock's first box were 07:00, before sunrise, beside a word
+            # worked out with the sun up. The first row is the now the word
+            # is, so the two cannot disagree; the rest are the hours ahead.
+            if when:
+                when[0] = dict(when[0], at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                               score=now["score"], label=now["label"], muf=now["muf"],
+                               elevation=elevation, fof2=snap.get("fof2"),
+                               regime=snap.get("regime") or when[0]["regime"])
+                when[0]["day"] = when[0]["regime"] == "lit"
             hours = [{"at": row["at"], "score": row["score"], "muf": row["muf"],
                       "regime": row["regime"], "day": row["day"]}
                      for row in when]

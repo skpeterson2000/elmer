@@ -1760,8 +1760,9 @@ function paintBands(o) {
   const counts = CK.band_spots && ckClock && ckClock.per_band;
   const rows = (o.bands || []).filter(b => b.mhz < 30).map(b => {
     const score = (b.now && b.now.score) || 0;
-    const cells = (b.hours || []).slice(0, 7).map(h => '<i class="' + QUALITY(h.score) + '" title="' +
-      at(h.at) + ' ' + h.score + '/100"></i>').join('');
+    // The first box is now - the word beside it - and the rest the hours ahead.
+    const cells = (b.hours || []).slice(0, 7).map((h, i) => '<i class="' + QUALITY(h.score) + '" title="' +
+      (i ? at(h.at) : 'Now') + ' ' + h.score + '/100"></i>').join('');
     const mine = !CK.permitted || CK.permitted.indexOf(bandKey(b.band)) >= 0;
     const focal = CK.screens.reach && bandKey(b.band) === ckReachBand;
     return '<div class="ck-band ' + QUALITY(score) + (mine ? '' : ' not-yours') + (counts ? ' counted' : '') +

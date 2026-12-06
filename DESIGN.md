@@ -3233,7 +3233,11 @@ the MUF is on screen sticks much better than reading an answer key.
 
 This page is the state of the sky. The [band plan](#band-plan) turns it into a
 decision about one band: a 0–100 score for the band in front of you, what it
-means for the mode, and the next 24 hours hour by hour.
+means for the mode, and the next 24 hours hour by hour. The first of those
+hours is now, not the top of this hour: it is the score the word beside it
+is, so the two cannot disagree. It was the top of the hour until Scott saw
+a station clock at 07:59 with 15 m Excellent, the sun just up, over a red
+box from 07:00, before sunrise.
 
 ### The station clock
 
