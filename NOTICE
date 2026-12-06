@@ -102,6 +102,19 @@ Natural Earth - public domain
     one anyway. https://www.naturalearthdata.com/
 
 
+National Weather Service - public domain
+----------------------------------------
+
+    elmer/static/maps/alert-areas.json         the NWS public forecast zones (z_16ap26) and
+                                               counties (c_16ap26), by UGC code
+
+    The areas a weather alert is issued for, simplified to about a pixel
+    on the station clock's radar by tools/alertareas.py, so the clock can
+    shade a zone's or county's alert where it is and say whether it is
+    over the QTH. Data of the US government, in the public domain.
+    https://www.weather.gov/gis/
+
+
 US Census Bureau - public domain
 --------------------------------
 

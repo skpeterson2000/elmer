@@ -22,7 +22,11 @@ What is being proved, and why:
 - A warning is watched when it names one of the transmitter's counties'
   SAME codes, and its own area, when it has one, is tested against the
   QTH (tests/data/nws_alerts_sample.json, three real alerts taken
-  2026-12-02); one ended is not shown.
+  2026-12-02); one ended is not shown. One with no area of its own - most
+  of them: a fog advisory, a winter storm warning - is tested against the
+  NWS zones it names, as the NWS draws them and the program ships them:
+  the High Surf Advisory for Ventura County Beaches is not over Hollywood,
+  and it is over the beach at Ventura.
 - Nothing about where the station is goes with a request: the warnings are
   asked by state, the radar by region, and every address asked is checked
   for the QTH's coordinates. Each keeps its floor - warnings every two
@@ -58,7 +62,10 @@ What is being proved, and why:
   is on, and refuse a transmitter that is not on NOAA's list.
 - In a real browser, with rain round the QTH and a warning over it, the
   radar takes its turn, drawn and named, and so does the cloud, and the sky panel says the warning
-  and its transmitter; with a clear sky there is no radar screen and the
+  and its transmitter; with no rain or lightning but an advisory out for a
+  zone of the transmitter's, the screen still takes its turn, as a map of
+  the warnings, saying there is no rain and naming the advisory on its
+  shaded zone; with a clear, quiet sky there is no radar screen and the
   sky panel says so in the same line; and the page asks nothing of
   anywhere but the unit.
 
@@ -268,10 +275,15 @@ def warnings():
     at = datetime(2026, 12, 2, 4, 30, tzinfo=timezone.utc)
     got = wxalerts.watched(alerts, codes, *LA, now=at)
     check("watched: the two for its counties, the one over the QTH first",
-          [(a["event"], a["over"]) for a in got], [("Flood Advisory", True), ("High Surf Advisory", None)])
+          [(a["event"], a["over"]) for a in got], [("Flood Advisory", True), ("High Surf Advisory", False)])
     got = wxalerts.watched(alerts, codes, 34.6, -118.9, now=at)
     check("  from elsewhere in its counties, the flood advisory is not over the QTH; both Minor, the sooner ending first",
-          [(a["event"], a["over"]) for a in got], [("Flood Advisory", False), ("High Surf Advisory", None)])
+          [(a["event"], a["over"]) for a in got], [("Flood Advisory", False), ("High Surf Advisory", False)])
+    got = wxalerts.watched(alerts, codes, 34.27, -119.27, now=at)
+    check("  on the beach at Ventura, the surf advisory's zone is over the QTH",
+          [(a["event"], a["over"]) for a in got if a["event"] == "High Surf Advisory"], [("High Surf Advisory", True)])
+    check("  its zone is the NWS's, as the program ships it", (len(wxalerts.area_rings("CAZ354")) > 0,
+          wxalerts.area_rings("XXZ999")), (True, []))
     check("  the Alaska marine advisory is not this radio's", any(a["event"] == "Small Craft Advisory" for a in got), False)
     later = datetime(2026, 12, 2, 9, 0, tzinfo=timezone.utc)
     check("  once the flood advisory has ended, it is gone",
@@ -590,7 +602,9 @@ def routes():
     w = client.get("/api/clock/warnings").get_json()
     check("  the warnings: KWO37's, the flood advisory over the QTH first",
           (w["tx"]["call"], [(a["event"], a["over"]) for a in w["alerts"]]),
-          ("KWO37", [("Flood Advisory", True), ("High Surf Advisory", None)]))
+          ("KWO37", [("Flood Advisory", True), ("High Surf Advisory", False)]))
+    check("  each with the zones and counties it names, for the clock to shade",
+          [a["ugc"] for a in w["alerts"]], [["CAC037", "CAC111"], ["CAZ354"]])
     check("  asked of the NWS for California only", [a for a in asked if not a.startswith("http")], ["CA"])
     lt = client.get("/api/clock/lightning").get_json()
     check("  the lightning: three cells, the nearest NE, fresh", (lt["ok"], len(lt["cells"]), lt["stale"],
@@ -636,7 +650,7 @@ appmod._prefetch_regional = lambda place: None
 _png = T.radar_png(rain=%(wet)r)
 radar._get = lambda url, gzip_ok=False: (T.CAPS %% datetime.now(timezone.utc).strftime('%%Y-%%m-%%dT%%H:%%M:00Z')).encode() \\
     if 'GetCapabilities' in url else _png
-_alerts = T.ALERTS if %(wet)r else {'features': [f for f in T.ALERTS['features'] if 'Small Craft' in f['properties']['event']]}
+_alerts = {'features': [f for f in T.ALERTS['features'] if f['properties']['event'] in %(alerts)r]}
 wxalerts._fetch = lambda area: T.shifted(_alerts, datetime.now(timezone.utc))
 nwr._fetch = lambda: (_ for _ in ()).throw(OSError('not in a test'))
 _bolts = T.lightning_png(strikes=%(wet)r)
@@ -654,7 +668,7 @@ new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 150));
   const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
   await until(() => window.ckFitted && ckClock && ckRadar && ckWarn && ckLightning && (!ckRadar.wet || ckRadarImg) && ckCloudImg
-                    && ckAuroraImg, 15000);
+                    && ckAuroraImg && (!ckMapped().length || (ckRadarImg && ckRegionalMaps && ckRegionalMaps.alertAreas)), 15000);
   const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).innerText || '',
                aurora: !!(ckAurora && ckAurora.ok && ckAuroraImg && ckAuroraImg.naturalWidth === 360)};
   // What a screen writes, full and then short: every fillText while it is
@@ -680,12 +694,15 @@ def in_a_browser():
     check("chromium is on this machine", bool(_browser.available()), True)
     if not _browser.available():
         return
-    for wet in (True, False):
+    every = [f["properties"]["event"] for f in ALERTS["features"]]
+    for case, alerts in (("wet", every), ("warned", ["High Surf Advisory", "Small Craft Advisory"]),
+                         ("clear", ["Small Craft Advisory"])):
+        wet = case == "wet"
         port = _browser._free_port()
         state = Path(tempfile.mkdtemp(dir=os.environ.get("ELMER_STATE")))
         server = subprocess.Popen([sys.executable, "-c", SERVE % {
             "root": str(ROOT), "tests": str(Path(__file__).parent), "quiet": str(DATA / "drap_quiet.txt"),
-            "wet": wet, "port": port, "mosaic": str(DATA / "clouds_mosaic.jpg")}], env=dict(os.environ, ELMER_STATE=str(state)),
+            "wet": wet, "alerts": alerts, "port": port, "mosaic": str(DATA / "clouds_mosaic.jpg")}], env=dict(os.environ, ELMER_STATE=str(state)),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             base = f"http://127.0.0.1:{port}"
@@ -727,6 +744,13 @@ def in_a_browser():
                 check("  the sky panel says the warning over the QTH, and the transmitter to listen on",
                       ("Flood Advisory" in sky and "over the QTH" in sky, "NWR KWO37 Los Angeles, 162.550 MHz" in sky),
                       (True, True))
+            elif case == "warned":
+                r = got.get("radar_words") or {"full": "", "short": ""}
+                check("no rain and no lightning, but a surf advisory out: the map of it takes the radar's turn",
+                      "radar" in (got.get("screens") or []), True)
+                check("  called what it is, saying there is no rain, and naming the advisory on its shaded zone",
+                      ("Weather warnings" in r["full"], "No rain or snow in view" in r["full"],
+                       r["full"].count("High Surf Advisory") >= 2), (True, True, True))
             else:
                 check("a clear sky: no radar screen", "radar" in (got.get("screens") or ["radar"]), False)
                 check("  one line in the sky panel says so, with the transmitter",

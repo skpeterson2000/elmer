@@ -208,7 +208,7 @@ FIGURES = [
      "seed": "clock-radar", "setup": CLOCK_READY + ";"
      " for (let i = 0; i < 60 && !(ckRadarImg && ckWarn && ckRegionalMaps && ckRegionalMaps.relief"
      " && ckRegionalMaps.states && ckRegionalMaps.counties && ckRegionalMaps.countries"
-     " && ckRegionalMaps.land && ckRegionalMaps.water); i++) await new Promise(r => setTimeout(r, 250));"
+     " && ckRegionalMaps.land && ckRegionalMaps.water && ckRegionalMaps.alertAreas); i++) await new Promise(r => setTimeout(r, 250));"
      " for (let i = 0; i < 40 && !ckLightning; i++) await new Promise(r => setTimeout(r, 250));"
      " ckShow('radar'); await new Promise(r => setTimeout(r, 800))",
      "why": "Radar and lightning round the QTH from NOAA nowCOAST, and the warnings its NOAA Weather Radio would sound, in the sky panel."},

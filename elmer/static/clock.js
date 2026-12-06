@@ -407,9 +407,11 @@ function ckScreens() {
   // HF absorption, when something is being absorbed: a quiet sun is a line
   // in the sky panel instead (drap.QUIET_MHZ).
   if (ckDrap && ckDrap.ok && !ckDrap.quiet) list.push('drap');
-  // Radar round the QTH, when there is rain or snow on it: a clear sky is a
-  // line in the sky panel instead (loadRadar, paintSky).
-  if (CK.screens.radar && ckRadar && ckRadar.ok && (ckRadar.wet || ckStrikes().length) && ckRadarImg) list.push('radar');
+  // Radar round the QTH, when there is rain or snow on it, lightning, or a
+  // warning out with an area to shade: a clear, quiet sky is a line in the
+  // sky panel instead (loadRadar, paintSky).
+  if (CK.screens.radar && ckRadar && ckRadar.ok && (ckRadar.wet || ckStrikes().length || ckMapped().length) && ckRadarImg)
+    list.push('radar');
   // The world's cloud, whenever there is a picture: there is always cloud.
   if (CK.screens.clouds && ckClouds && ckClouds.ok && ckCloudImg) list.push('clouds');
   // Where the focal band reaches from here now: whenever there is a map of
@@ -1077,6 +1079,12 @@ async function loadLightning() {
   if (ckClock) { paintSky(ckClock.sky); fit(); }
   if (ckScreen === 'radar') drawScreen();
 }
+// The warnings with an area to shade: a storm warning's own polygon, or the
+// zones and counties the rest are written for.
+function ckMapped() {
+  return ((ckWarn && ckWarn.alerts) || []).filter(a => (a.polygon && a.polygon.length) || (a.ugc && a.ugc.length));
+}
+
 // The strikes to draw: none from a reading too old to stand for now.
 function ckStrikes() { return ckLightning && ckLightning.ok && !ckLightning.stale ? ckLightning.cells || [] : []; }
 
@@ -1090,6 +1098,7 @@ async function loadWarnings() {
     console.warn('station clock: /api/clock/warnings did not answer: ' + e);
     return;
   }
+  if (ckMapped().length && CK.screens.radar) ckRegional();
   if (ckClock) { paintSky(ckClock.sky); fit(); }
   if (ckScreen === 'radar') drawScreen();
 }
@@ -1099,7 +1108,8 @@ async function loadWarnings() {
    county and coast lines the band plan's map draws, the national borders
    at the states' own scale, so the border meets the state lines it ends,
    and the water: the land to fill the sea round, and the lakes and rivers
-   people find their way by. */
+   people find their way by. And the NWS's zones and counties, by UGC code,
+   for the warnings written for them (tools/alertareas.py). */
 let ckRegionalMaps = null;
 function ckRegional() {
   if (ckRegionalMaps) return ckRegionalMaps;
@@ -1112,6 +1122,8 @@ function ckRegional() {
   const boxed = lines => (lines || []).map(l => [l, ckBox(l)]);
   fetch('/static/maps/land-50m.json').then(r => r.json())
     .then(l => { ckRegionalMaps.land = boxed(l.land); got(); }).catch(() => {});
+  fetch('/static/maps/alert-areas.json').then(r => r.json())
+    .then(a => { ckRegionalMaps.alertAreas = a; ckRegionalMaps.alertRings = {}; got(); }).catch(() => {});
   fetch('/static/maps/water-10m.json').then(r => r.json())
     .then(wt => { ckRegionalMaps.water = {lakes: boxed(wt.lakes), rivers: boxed(wt.rivers), major: boxed(wt.major)}; got(); })
     .catch(() => {});
@@ -1119,6 +1131,21 @@ function ckRegional() {
   img.onload = () => { ckRegionalMaps.relief = img; got(); };
   img.src = '/static/maps/relief-4k.jpg';
   return ckRegionalMaps;
+}
+/* A zone's or county's rings, [lon, lat], each with its box: written in
+   whole hundredths of a degree, each point the step from the last. */
+function ckAreaRings(code) {
+  const maps = ckRegionalMaps;
+  if (!maps || !maps.alertAreas) return [];
+  if (maps.alertRings[code]) return maps.alertRings[code];
+  const set = maps.alertAreas[String(code).charAt(2).toLowerCase()] || {};
+  const rings = (set[code] || []).map(flat => {
+    let x = flat[0], y = flat[1];
+    const ring = [[x / 100, y / 100]];
+    for (let i = 2; i < flat.length; i += 2) { x += flat[i]; y += flat[i + 1]; ring.push([x / 100, y / 100]); }
+    return [ring, ckBox(ring)];
+  });
+  return (maps.alertRings[code] = rings);
 }
 const ckBox = line => line.reduce((b, [x, y]) => [Math.min(b[0], x), Math.max(b[1], x), Math.min(b[2], y), Math.max(b[3], y)],
                                   [180, -180, 90, -90]);
@@ -1129,7 +1156,8 @@ const distWords = mi => CK.unit === 'km' ? Math.round(mi * MI_KM) + ' km' : Math
 function drawRadar() {
   const {ctx, w, h, canvas} = ckCanvas();
   const d = ckRadar, maps = ckRegional();
-  canvas.setAttribute('aria-label', 'Weather radar round the QTH, from NOAA nowCOAST');
+  canvas.setAttribute('aria-label', d.wet || ckStrikes().length ? 'Weather radar round the QTH, from NOAA nowCOAST'
+                                   : 'Weather warnings round the QTH, from the National Weather Service');
   const X = lon => (lon - d.west) / (d.east - d.west) * w, Y = lat => (d.north - lat) / (d.north - d.south) * h;
   ctx.fillStyle = '#0b1622'; ctx.fillRect(0, 0, w, h);
   if (maps.relief) {
@@ -1172,15 +1200,27 @@ function drawRadar() {
   // A national border is a heavier line than a state's, so Canada and
   // Mexico read as other countries, not another state.
   lines(maps.countries, 'rgba(240,244,248,.8)', 2.4);
+  // The watched warnings' areas: a storm warning's own polygon, else the
+  // zones and counties it is written for. Shaded under the rain, so the
+  // rain still reads, and outlined over it; red over the QTH, amber not.
+  const areas = ckMapped().map(a => ({a, rings: a.polygon && a.polygon.length
+    ? a.polygon.map(ring => [ring, ckBox(ring)])
+    : [].concat(...a.ugc.map(ckAreaRings))})).filter(m => m.rings.some(([, b]) => inView(b)));
+  const hue = a => a.over ? '255,90,90' : '255,190,80';
+  areas.forEach(({a, rings}) => {
+    ctx.beginPath();
+    rings.forEach(([ring, b]) => { if (inView(b)) { trace(ring); ctx.closePath(); } });
+    ctx.fillStyle = 'rgba(' + hue(a) + ',.16)'; ctx.fill('evenodd');
+  });
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(ckRadarImg, 0, 0, w, h);
-  // A watched warning's own area, when it has one.
-  ((ckWarn && ckWarn.alerts) || []).forEach(a => (a.polygon || []).forEach(ring => {
+  areas.forEach(({a, rings}) => {
     ctx.beginPath();
-    ring.forEach(([x, y], n) => n ? ctx.lineTo(X(x), Y(y)) : ctx.moveTo(X(x), Y(y)));
-    ctx.closePath();
-    ctx.strokeStyle = a.over ? 'rgba(255,90,90,.95)' : 'rgba(255,190,80,.9)'; ctx.lineWidth = 2; ctx.stroke();
-  }));
+    rings.forEach(([ring, b]) => { if (inView(b)) { trace(ring); ctx.closePath(); } });
+    // A storm warning's own polygon heavier than a zone's: zones in the
+    // mountains follow the contours and read as lace at full weight.
+    ctx.strokeStyle = 'rgba(' + hue(a) + ',.9)'; ctx.lineWidth = a.polygon && a.polygon.length ? 2 : 1.2; ctx.stroke();
+  });
   // Lightning in the last fifteen minutes: a mark, bigger as it is heavier,
   // bright on a dark edge so it reads over any color of rain. The cells are
   // 8 km and touch in a busy storm, where a mark each made a hatched block:
@@ -1214,7 +1254,9 @@ function drawRadar() {
   const old = d.age_minutes > 20;
   const lt = ckLightning && ckLightning.ok && !ckLightning.stale ? ckLightning.nearest : null;
   const short = ckShort();
-  const words = [{text: 'Radar', big: true},
+  const quiet = !d.wet && !ckStrikes().length;
+  const words = [{text: quiet ? 'Weather warnings' : 'Radar', big: true},
+    quiet ? 'No rain or snow in view' : null,
     over ? 'Rain or snow over the QTH now' : n ? 'Nearest rain or snow: ' + distWords(n.mi) + ' ' + compass(n.bearing) : null,
     lt ? 'Lightning, the last 15 minutes: ' + distWords(lt.mi) + ' ' + compass(lt.bearing) + ' (+)' : null,
     // A line a kind of warning, with how many when there are several.
@@ -1226,9 +1268,29 @@ function drawRadar() {
     {text: 'NOAA nowCOAST, ' + at(d.time) + (old ? ' (' + ageWords(d.age_minutes) + ' old' +
            (d.failing_since ? '; nowCOAST has not answered since ' + when(d.failing_since) : '') + ')' : '') +
            (short ? '; NOAA data, drawn by ELMER' : ''), small: true},
-    short ? null : {text: 'Light echoes blue and green, heavy yellow to red.' + (lt ? ' Lightning from Vaisala\'s networks, gridded by NOAA\'s Ocean Prediction Center.' : '') +
+    short ? null : {text: (quiet ? '' : 'Light echoes blue and green, heavy yellow to red.') +
+           (lt ? ' Lightning from Vaisala\'s networks, gridded by NOAA\'s Ocean Prediction Center.' : '') +
+           (areas.length ? ' Warnings shaded where the National Weather Service issued them, red over the QTH.' : '') +
            ' Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
-  wordsClear(ctx, w, h, words, ckRadarImg, qx, qy);
+  const box = wordsClear(ctx, w, h, words, ckRadarImg, qx, qy);
+  // Each warning named on its area, where the most of it is in view - after
+  // the words, so a name is never half under them: one that would be, or
+  // would be on another's name, is left off; the words list every kind.
+  const named = [box], lsize = Math.max(10, h / 34);
+  ctx.font = 'bold ' + lsize + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  areas.forEach(({a, rings}) => {
+    const seen = rings.filter(([, b]) => inView(b)).map(([, b]) =>
+      [Math.max(b[0], d.west), Math.min(b[1], d.east), Math.max(b[2], d.south), Math.min(b[3], d.north)]);
+    const big = seen.reduce((m, b) => (b[1] - b[0]) * (b[3] - b[2]) > (m[1] - m[0]) * (m[3] - m[2]) ? b : m);
+    const tw = ctx.measureText(a.event).width + 8, th = lsize * 1.3;
+    const x = Math.min(w - tw / 2, Math.max(tw / 2, X((big[0] + big[1]) / 2)));
+    const y = Math.min(h - th / 2, Math.max(th / 2, Y((big[2] + big[3]) / 2)));
+    const r = [x - tw / 2, y - th / 2, tw, th];
+    if (named.some(n => r[0] < n[0] + n[2] && n[0] < r[0] + r[2] && r[1] < n[1] + n[3] && n[1] < r[1] + r[3])) return;
+    named.push(r);
+    ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(5,9,14,.85)'; ctx.strokeText(a.event, x, y);
+    ctx.fillStyle = 'rgba(' + hue(a) + ',1)'; ctx.fillText(a.event, x, y);
+  });
 }
 
 /* Words on a backing, in whichever corner covers least of a picture laid
@@ -1254,6 +1316,7 @@ function wordsClear(ctx, w, h, words, img, qx, qy) {
   const [bx0, by0] = corners.reduce((a, b) => cost(b) < cost(a) ? b : a);
   ctx.fillStyle = 'rgba(3,6,10,.78)'; ctx.fillRect(bx0, by0, boxW, boxH);
   canvasWords(ctx, bx0 + tsize * 0.6, by0 + tsize * 0.5, tw, words, tsize);
+  return [bx0, by0, boxW, boxH];
 }
 
 /* Cloud cover over the whole world (clouds.py): NOAA's global infrared

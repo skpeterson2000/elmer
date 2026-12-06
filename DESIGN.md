@@ -3549,7 +3549,24 @@ operator's own choice while it is within 100 miles, else the nearest in
 service, so a jeep Pi follows where it is. The NWS is asked for the alerts
 of that transmitter's states, never a point, and an alert is watched when
 it names one of its counties' SAME codes; a storm warning's polygon is
-tested against the QTH for "over the QTH". The arithmetic is a thousand
+tested against the QTH for "over the QTH". Most alerts have no polygon -
+a dense fog advisory, a winter storm warning, a watch - and name the NWS
+forecast zones or counties they are for, by UGC code. At Scott's word,
+after a night of dense fog advisories he could read but not see, those are
+drawn too: the NWS's own zone and county shapefiles ship as
+`elmer/static/maps/alert-areas.json` (`tools/alertareas.py`, simplified to
+about a pixel on the radar's map, 1.5 MB), and an alert's area is its
+polygon or else its zones and counties. Zones and not counties, because a
+zone is not always a county: on the North Shore the fog advisory is for the
+shore and not for the forest behind it. They ship rather than being asked
+of the NWS's zone service, because asking for a zone's outline says which
+zones a unit is looking at. The QTH is tested against them for "over the
+QTH" as it is against a polygon, and on the radar each watched alert is
+shaded under the rain and outlined over it, red over the QTH, amber not,
+and named where its name does not cover the words or another's. With an
+alert out and no rain or lightning, the radar's screen still takes its
+turn, as a map of the warnings: the point is seeing the area at a glance.
+The arithmetic is a thousand
 distances and stays on the unit: Scott offered TowerWitch for it, but the
 clock should not wait on a second Pi being on.
 
