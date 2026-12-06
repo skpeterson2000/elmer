@@ -1,0 +1,177 @@
+"""The station clock's alerts panel: who may need a radio amateur now.
+
+Scott, 2026-12-06: the clock's empty corner, where the log was, serves
+better as an emergency and alert monitor - something that tells a station
+from across the room that someone may need what it can do, and helps the
+operator at the screen see what comes first and what to send where
+(docs/plans/alerts.md).
+
+This module asks nobody anything. It ranks what the clock's sources already
+hold - the weather warnings (wxalerts), the earthquakes (quakes) and the
+volcanoes (volcanoes) - into one list, and puts beside each the band that
+reaches it from here now and where to listen. ELMER advises; it never
+transmits and never contacts anyone (Scott, 2026-12-06).
+
+The tiers, printed on the Station clock page and nowhere moved by a rule
+that is not printed there:
+
+1. **Here** - the operator's own station and family first:
+   - a warning over the QTH that the NWS rates Severe or Extreme;
+   - an earthquake shaking the QTH at VI or more (quakes.SHAKEN_MMI);
+   - a volcano within volcanoes.NEAR_MI at WATCH or ORANGE and up.
+2. **Someone may need a station now**:
+   - an earthquake the USGS's PAGER rates orange or red;
+   - a volcano at WARNING or RED.
+3. **Worth watching**:
+   - any other warning the QTH's weather radio would sound;
+   - an earthquake felt here (IV or V);
+   - one PAGER rates yellow, or of M6.5 and up, or with the tsunami flag;
+   - one near with no ShakeMap yet, and a small one near;
+   - a volcano at WATCH or ORANGE;
+   - one within NEAR_MI at ADVISORY or YELLOW.
+
+Within a tier: those a band reaches from here now first, then the
+source's own severity, then the nearest.
+"""
+import json
+import logging
+
+from . import paths
+
+log = logging.getLogger("elmer")
+
+TIER_WORDS = {1: "here", 2: "someone may need a station now", 3: "worth watching"}
+SEVERE = ("Extreme", "Severe")          # the NWS's own severity words
+PAGER_RANK = {"red": 3, "orange": 2, "yellow": 1, "green": 0}
+
+_centers = None
+
+
+def centers():
+    """The IARU's emergency centers of activity, as shipped
+    (data/emergency/iaru-centers.json): {"source", "taken", "regions":
+    {"1": {"80m": [kHz, ...], ...}, ...}}."""
+    global _centers
+    if _centers is None:
+        _centers = json.loads((paths.CONTENT / "emergency" / "iaru-centers.json").read_text(encoding="utf-8"))
+    return _centers
+
+
+def region(lat, lon):
+    """The ITU region a place is in, 1, 2 or 3 (itu_regions)."""
+    from .itu_regions import region as itu
+    return itu(lat, lon)
+
+
+def listen(lat, lon, bands):
+    """Where to listen for a place: the first of `bands` (best first) that
+    has an IARU emergency center of activity in the place's region, as
+    {"region", "band", "khz": [...]}, or None."""
+    table = centers()["regions"].get(str(region(lat, lon))) or {}
+    for b in bands or []:
+        if table.get(b):
+            return {"region": region(lat, lon), "band": b, "khz": table[b]}
+    return None
+
+
+def _where(q):
+    return {k: q[k] for k in ("km", "bearing") if q.get(k) is not None}
+
+
+def _bands_to(km, snap, unit):
+    from . import quakes
+    if km is None or not snap or not snap.get("ok"):
+        return []
+    return [r["band"] for r in quakes._bands(km, snap, unit)]
+
+
+def weather(warn):
+    """The weather warnings the QTH's NOAA Weather Radio would sound."""
+    out = []
+    if not warn or not warn.get("on") or not warn.get("covered") or not warn.get("ok"):
+        return out
+    tx = warn["tx"]
+    for a in warn.get("alerts") or []:
+        severe = a.get("severity") in SEVERE
+        out.append({"id": "wx " + a["event"] + " " + (a.get("onset") or ""), "kind": "weather", "screen": "radar",
+                    "tier": 1 if a.get("over") and severe else 3,
+                    "severity": 2 if severe else 1, "title": a["event"], "over": bool(a.get("over")),
+                    "ends": a.get("ends"), "source": "NWS",
+                    "nwr": {"call": tx["call"], "site": tx["site"], "freq": tx["freq"]}})
+    return out
+
+
+def earthquakes(view, snap, unit):
+    """The earthquakes: the one shaking here, the far ones, and those near
+    with no ShakeMap yet or small."""
+    out = []
+    if not view:
+        return out
+    near = view.get("near")
+    if near:
+        shaken = bool(near.get("shaken"))
+        out.append(dict(_where(near), id="quake " + near["id"], kind="quake", screen="quake",
+                        tier=1 if shaken else 3, severity=near["mmi_here"], title="M%.1f earthquake" % near["mag"],
+                        mmi_here=near["mmi_here"], shaken=shaken, place=near["place"], when=near["time"],
+                        bands=near.get("bands") or [], at=(near["lat"], near["lon"]), source="USGS"))
+    for n, q in enumerate(view.get("far") or []):
+        pager = PAGER_RANK.get(q.get("pager") or "", 0)
+        bands = q.get("bands") if q.get("bands") is not None else _bands_to(q.get("km"), snap, unit)
+        out.append(dict(_where(q), id="quake " + q["id"], kind="quake", screen="quake" if n == 0 else None,
+                        tier=2 if pager >= 2 else 3, severity=pager + q["mag"] / 10.0,
+                        title="M%.1f earthquake" % q["mag"], pager=q.get("pager"), tsunami=bool(q.get("tsunami")),
+                        place=q["place"], when=q["time"], bands=bands, band=q.get("band"),
+                        at=(q["lat"], q["lon"]), source="USGS"))
+    for kind, qs in (("unmapped", view.get("unmapped") or []), ("small", view.get("small") or [])):
+        for q in qs[:1]:
+            out.append(dict(_where(q), id="quake " + q["id"], kind="quake", screen=None, tier=3, severity=q["mag"] / 10.0,
+                            title="M%.1f earthquake" % q["mag"], place=q["place"], when=q["time"],
+                            unmapped=kind == "unmapped", bands=[], source="USGS"))
+    return out
+
+
+def volcanoes_(view, snap, unit):
+    """The volcanoes at WATCH or ORANGE and up, and any within NEAR_MI."""
+    out = []
+    if not view:
+        return out
+    first = (view.get("first") or {}).get("vnum")
+    for v in view.get("marked") or []:
+        near = bool(v.get("near"))
+        if v["rank"] < 2 and not near:
+            continue
+        tier = 1 if near and v["rank"] >= 2 else 2 if v["rank"] >= 3 else 3
+        bands = v.get("bands") if v.get("bands") is not None else _bands_to(v.get("km"), snap, unit)
+        out.append(dict(_where(v), id="volcano " + v["vnum"], kind="volcano",
+                        screen="volcano" if v["vnum"] == first else None, tier=tier, severity=v["rank"],
+                        title=v["name"] + " volcano", region=v.get("region"), alert=v.get("alert"),
+                        color=v.get("color"), near=near, since=v.get("changed"), bands=bands, band=v.get("band"),
+                        at=(v["lat"], v["lon"]), source="USGS"))
+    return out
+
+
+def rank(items):
+    """The tiers in order; within one, those a band reaches now first,
+    then the source's own severity, then the nearest."""
+    return sorted(items, key=lambda i: (i["tier"], 0 if i.get("bands") or i["kind"] == "weather" else 1,
+                                        -(i.get("severity") or 0), i.get("km") if i.get("km") is not None else 0))
+
+
+def assemble(warn, quake_view, volcano_view, snap, unit=None):
+    """The panel: {items, watching}. Each item ranked, with where to listen
+    beside it; `watching` each source on, with the age of its reading."""
+    items = weather(warn) + earthquakes(quake_view, snap, unit) + volcanoes_(volcano_view, snap, unit)
+    for i in items:
+        if i.get("at") and i.get("bands"):
+            i["band"] = i.get("band") or i["bands"][0]
+            order = [i["band"]] + [b for b in i["bands"] if b != i["band"]]
+            i["listen"] = listen(i["at"][0], i["at"][1], order)
+        i.pop("at", None)
+        i["tier_words"] = TIER_WORDS[i["tier"]]
+    watching = []
+    for name, got in (("NWS", warn if warn and warn.get("covered") else None), ("USGS quakes", quake_view),
+                      ("USGS volcanoes", volcano_view)):
+        if got and got.get("on"):
+            watching.append({"source": name, "ok": bool(got.get("ok")), "age_minutes": got.get("age_minutes"),
+                             "failing_since": got.get("failing_since")})
+    return {"items": rank(items), "watching": watching}

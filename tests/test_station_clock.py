@@ -384,8 +384,10 @@ new Promise(async resolve => {
 })
 """
 
-RANK = ["ck-bands", "ck-sky", "ck-sun", "ck-spots", "ck-beacons", "ck-log"]
-RANK_EME = ["ck-bands", "ck-sky", "ck-eme", "ck-sun", "ck-spots", "ck-beacons", "ck-log"]
+# The log left the clock for the alerts (2026-12-06), which need the
+# pictures from outside, off here.
+RANK = ["ck-bands", "ck-sky", "ck-sun", "ck-spots", "ck-beacons"]
+RANK_EME = ["ck-bands", "ck-sky", "ck-eme", "ck-sun", "ck-spots", "ck-beacons"]
 
 
 def in_a_browser():
@@ -454,7 +456,7 @@ def in_a_browser():
                 check("once there is a record, the score is said with its count",
                       "off by 1.2 MHz on average here (30 readings)" in got.get("scored", ""), True)
                 check("the page's beacons are the server's, at the same instants", got.get("beacons"), want_beacons)
-                check("on a full HD screen, all six panels", fitted, RANK)
+                check("on a full HD screen, all five panels", fitted, RANK)
                 check("a General's bands are none of them dimmed", got.get("dimmed"), [])
                 check("the parks on show are rated, each with its word", (got.get("rated") or 0) >= 3, True)
                 from elmer import palette

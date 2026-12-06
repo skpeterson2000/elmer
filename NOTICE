@@ -92,6 +92,9 @@ Natural Earth - public domain
     elmer/static/maps/borders-states.json      state and province boundaries, 1:50,000,000
     elmer/static/maps/relief.jpg               cross-blended hypsometric tints with shaded relief and water, 1:50,000,000
     elmer/static/maps/relief-4k.jpg            the same at twice the size, for the reach map zoomed in
+    data/emergency/itu-named.json              the outlines of the countries the ITU's Radio Regulations name
+                                               in defining Regions 1 and 3, 1:50,000,000, for the station
+                                               clock's alerts (tools/ituregions.py)
 
     Natural Earth's coastlines and boundaries, snapped to a pixel's grid by
     tools/coastline.py, tools/borders.py and tools/water.py, and its shaded relief, toned

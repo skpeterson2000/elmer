@@ -34,7 +34,7 @@ What is being proved, and why:
 - The route answers only with the pictures from outside and the quakes
   both on; the guide page quotes Part 97 from the copy ELMER ships.
 - In a real browser the far screen and the near screen take their turns,
-  drawn and named, the sky panel says each quake, and the page asks
+  drawn and named, the alerts panel says each quake, and the page asks
   nothing of anywhere but the unit.
 
 Nothing here touches the network.
@@ -312,7 +312,8 @@ new Promise(async resolve => {
   const ready = () => ckQuakes && ((ckQuakes.near && ckQuakes.near.contours && ckRegionalMaps)
                                    || (ckQuakes.far && ckQuakes.far.length && ckQuakes.far[0].band && ckFarReach[ckQuakes.far[0].band]));
   for (let i = 0; i < 100 && !(window.ckFitted && ready()); i++) { if (i %% 8 === 7) await loadQuakes(); await nap(); }
-  const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).innerText || ''};
+  await loadAlerts();
+  const out = {screens: ckScreens(), sky: (document.querySelector('#ck-alerts .body') || {}).innerText || ''};
   const said = () => { const got = [], f = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { got.push(String(t)); return f.call(this, t, ...a); };
     try { drawScreen(); } finally { CanvasRenderingContext2D.prototype.fillText = f; }
@@ -359,14 +360,14 @@ def in_a_browser():
                       ("quake" in (got.get("screens") or []), (got.get("label") or "").startswith("An earthquake far")),
                       (True, True))
                 check("  saying where it struck, and PAGER's color", ("M7.1" in words, "PAGER" in words), (True, True))
-                check("  the sky panel says it", "M7.1 earthquake" in sky, True)
+                check("  the alerts panel says it", "M7.1 earthquake" in sky, True)
             else:
                 check("near: the quake takes its turn, drawn and named",
                       ("quake" in (got.get("screens") or []), (got.get("label") or "").startswith("An earthquake shaking here")),
                       (True, True))
                 check("  saying the shaking here, and the way out",
                       ("VII" in words, "To reach past it" in words), (True, True))
-                check("  the sky panel says the shaking here", "shaking here" in sky, True)
+                check("  the alerts panel says the shaking here", "shaking here" in sky, True)
             check("  nothing asked of anywhere but the unit, by the page", got.get("away"), [])
         finally:
             server.terminate()

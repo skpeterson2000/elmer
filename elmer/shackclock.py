@@ -91,9 +91,11 @@ REST_CHOICES = (0, 5, 10, 15, 30, 60)          # 0 is off
 # The volcanoes (2026-12-06) the same, for the same reasons (volcanoes.py).
 TURN_SCREENS = ("clock_moon", "clock_sky", "clock_clouds", "clock_radar", "clock_reach", "clock_quakes",
                 "clock_volcanoes")
-PANELS = ("clock_parks", "clock_beacons", "clock_log")
+# The log left the clock for the alerts panel (Scott, 2026-12-06); its line
+# is on the Station clock page.
+PANELS = ("clock_parks", "clock_beacons")
 OFF_AS_IT_COMES = ("clock_local_first", "clock_night", "clock_fetch", "clock_drap", "clock_band_spots",
-                   "clock_eme")
+                   "clock_eme", "clock_alert_tone")
 SWITCHES = OFF_AS_IT_COMES + TURN_SCREENS + PANELS
 
 

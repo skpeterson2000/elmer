@@ -83,6 +83,17 @@ html.night #ck-canvas, html.night #ck-fade { filter: brightness(.45); }
 .ck-old { color: var(--amber); }
 .ck-warn { font-size: .85rem; color: var(--amber); line-height: 1.3; margin-top: .2rem; }
 .ck-warn b { font-weight: 600; }
+/* The alerts panel: red for here, amber for someone who may need a station,
+   on its edge as well as its first line, to be seen from across the room. */
+.ck-here { font-size: .85rem; color: #ff6b6b; line-height: 1.3; margin-top: .2rem; }
+.ck-here b { font-weight: 600; }
+.ck-p.ck-alert-1 { border-color: #ff6b6b; box-shadow: inset 0 0 0 1px #ff6b6b; }
+.ck-p.ck-alert-1 h2 { color: #ff6b6b; }
+.ck-p.ck-alert-2 { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
+.ck-p.ck-alert-2 h2 { color: var(--amber); }
+.ck-alert-line + .ck-alert-line { margin-top: .3rem; }
+.ck-alert-how { color: var(--text); opacity: .85; }
+.asks .ck-alert-line[data-screen] { cursor: pointer; }
 .ck-stale small { display: block; font-size: .8rem; font-weight: 400; color: var(--dim); }
 #ck-map { flex: none; display: flex; justify-content: center; position: relative; }
 /* Opened by the Station clock button: a bar along the foot of the map to
@@ -177,7 +188,7 @@ html.night #ck-canvas, html.night #ck-fade { filter: brightness(.45); }
    asking, and the station's class so the bands it may not use are dimmed. #}
 <script type="application/json" id="ck-data">{{ {"clock24": clock24, "local_first": local_first, "license_class": license_class, "callsign": callsign,
   "unit": unit, "beacons": beacons, "beacon_khz": beacon_khz, "permitted": permitted,
-  "d_layer_dip": d_layer_dip, "eme": eme, "screens": screens, "panels": panels, "fetch": fetch, "drap": drap, "band_spots": band_spots,
+  "d_layer_dip": d_layer_dip, "eme": eme, "screens": screens, "panels": panels, "fetch": fetch, "drap": drap, "band_spots": band_spots, "alert_tone": alert_tone,
   "reach_band": reach_band, "station_antenna": station_antenna,
   "palette": band_palette}|tojson }}</script>
 <div class="ck" id="ck">
@@ -202,7 +213,9 @@ html.night #ck-canvas, html.night #ck-fade { filter: brightness(.45); }
       </div></div>
     <div id="ck-under">
       <section class="ck-p" id="ck-beacons" data-rank="6" data-under="1" hidden><h2>NCDXF beacons, by the schedule</h2><div class="body"></div></section>
-      <section class="ck-p" id="ck-log" data-rank="7" data-under="1" hidden><h2>The log</h2><div class="body"></div></section>
+      {# The alerts: here in the log's old place, and at the top of the column beside the map when one
+         of the first two tiers is out (paintAlerts). #}
+      <section class="ck-p" id="ck-alerts" data-rank="7" data-under="1" hidden><h2>Alerts</h2><div class="body"></div></section>
     </div>
   </div>
   {# Ranked: the first panel is the last to be left out on a small screen. #}

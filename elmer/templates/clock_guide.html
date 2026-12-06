@@ -58,7 +58,7 @@
 <ul class="cg-contents" aria-label="The parts of the clock">
   <li><a href="#topic-clocks">The clocks</a></li><li><a href="#topic-map">The map</a></li>
   <li><a href="#topic-bands">The bands</a></li><li><a href="#topic-reach">Where a band reaches</a></li>
-  <li><a href="#topic-sky">The sky</a></li>
+  <li><a href="#topic-sky">The sky</a></li><li><a href="#topic-alerts">Alerts</a></li>
   <li><a href="#topic-absorption">HF absorption</a></li><li><a href="#topic-weather">The weather</a></li>
   <li><a href="#topic-quakes">Earthquakes</a></li><li><a href="#topic-volcanoes">Volcanoes</a></li><li><a href="#topic-clouds">Clouds</a></li><li><a href="#topic-aurora">The aurora</a></li>
   <li><a href="#topic-sun">The sun and the moon</a></li><li><a href="#topic-stars">The night sky</a></li>
@@ -157,6 +157,52 @@
   </div>
 </section>
 
+<section class="panel mt cg-topic" id="topic-alerts">
+  <div class="cg-pics">{{ pic('clock-alerts-far', 'The alerts panel with two worth watching: a volcano and a far quake, each with the band that reaches it and where to listen.') }}
+    {{ pic('clock-alerts', 'The whole clock with an alert here: the alerts panel red at the top of the column, a quake shaking the QTH.') }}</div>
+  <div>
+    <h2>Alerts</h2>
+    <p>Who may need a radio amateur now, in one list: something to tell you from across the room that
+      someone may need what you can do, and to help you see at the screen what comes first. Each line says
+      what and where, in the words of the agency that issued it, the band that reaches it from here now, and
+      where to listen.</p>
+    <p><b>What comes first.</b> Three tiers, and nothing moves between them by a rule that is not printed
+      here:</p>
+    <ol class="tiny">
+      <li><b>Here</b>, in red, at the top of the column beside the map: a weather warning over your QTH that
+        the National Weather Service rates {{ alert_severe|join(" or ") }}; an earthquake shaking your QTH at
+        VI, strong, or more; a volcano within {{ volcano_near_mi }} miles at WATCH or ORANGE and up. Your own
+        station and family first, which is where every emergency plan starts.</li>
+      <li><b>Someone may need a station now</b>, in amber, at the top of the column: an earthquake the USGS's
+        PAGER rates orange or red; a volcano at WARNING or RED.</li>
+      <li><b>Worth watching</b>, in the panel's usual place: any other warning your weather radio would
+        sound; an earthquake felt here; one PAGER rates yellow, of magnitude {{ quake_far_mag }} or more, or
+        with the tsunami flag; one nearby the USGS has not mapped yet, or a small one nearby; a volcano at
+        WATCH or ORANGE, or one within {{ volcano_near_mi }} miles at ADVISORY or YELLOW.</li>
+    </ol>
+    <p>Within a tier, those a band reaches from here now come first, then the most severe by the source's
+      own measure, then the nearest. A line with a screen of its own - the radar, the quake, the volcano -
+      shows it when you tap it, on a clock opened by its button. The panel shows as many lines as the
+      screen has room for, at least the first, and under them how many more there are.</p>
+    <p><b>Where to listen</b> is the IARU's emergency center of activity on the band that reaches there, for
+      the place's ITU region, from each region's own band plan. They are centers of activity, not channels:
+      Region 1 says emergency traffic <q>may be found ±20kHz from these centres</q>, and Region 3's plan
+      gives ±5 kHz. For a weather warning it is the NOAA Weather Radio transmitter.</p>
+    <p><b>ELMER advises; it never transmits and never calls anyone.</b> Part 97 is about what a station and
+      its control operator may do, and a program keying a radio or calling an emergency operations center
+      on its own is no part of it. The panel's job is to make your next step quick, with the facts in hand.</p>
+    <p>With nothing out, one line says so, with how old each source's reading is, so a quiet panel is never a
+      dead one. The alerts come from the earthquakes, the volcanoes and the weather warnings, and need
+      <a href="#topic-outside">pictures from outside</a>.</p>
+    <div class="cg-sets">
+      {{ switch('clock_alert_tone', 'A tone when an alert of the first two tiers comes') }}
+      <p class="tiny muted">Off as it comes. Two short, plain notes, once for each alert, however often the clock
+        comes up. A browser keeps sound off until the page has been touched once.</p>
+      {{ needs_outside() }}
+    </div>
+  </div>
+</section>
+
 <section class="panel mt cg-topic" id="topic-absorption">
   <div class="cg-pics">{{ pic('clock-drap', 'HF absorption with an example flare: the day side shaded by how high it is absorbed, on a plain map.') }}</div>
   <div>
@@ -177,17 +223,17 @@
 </section>
 
 <section class="panel mt cg-topic" id="topic-weather">
-  <div class="cg-pics">{{ pic('clock-radar', 'The weather: radar and lightning round the QTH, and the warnings in the sky panel.') }}</div>
+  <div class="cg-pics">{{ pic('clock-radar', 'The weather: radar and lightning round the QTH, and the warnings shaded where they are.') }}</div>
   <div>
     <h2>The weather</h2>
     <p>Radar and lightning round your QTH, from NOAA, take the map's place in turn when there is rain,
       snow or lightning in view: how far and which way the nearest is, with rings to judge it by.
       Lightning within a hundred miles is said in the sky panel, which is the time to think about the
-      antenna. The warnings a NOAA Weather Radio here would sound are lines in the sky panel too, in
-      amber, with the transmitter to listen on.</p>
+      antenna. The warnings a NOAA Weather Radio here would sound are lines in the
+      <a href="#topic-alerts">alerts</a>, with the transmitter to listen on.</p>
     <div class="cg-sets">
       {{ switch('clock_radar', 'The radar in the map\'s place') }}
-      <p class="tiny muted">Off, the warnings and the lightning are still said in the sky panel.</p>
+      <p class="tiny muted">Off, the warnings are still in the alerts, and the lightning in the sky panel.</p>
       <label class="setup-label" for="cg-clock_nwr">The warnings follow this NOAA Weather Radio transmitter</label>
       <select id="cg-clock_nwr" data-setting="clock_nwr" data-mine="{{ nwr_mine }}">
         <option value="">The nearest in service</option>
@@ -261,8 +307,8 @@
       Research Letters</i>, 2022). Those are measurements, not a forecast: the clock does not predict what
       a quake does to a path, but a band behaving oddly after one may be why.</p>
     <p class="tiny muted">A quake with no ShakeMap yet within {{ quake_unmapped_mi }} miles, and a small
-      one within {{ quake_small_mi }} miles in the last {{ quake_small_hours }} hours, are a line in the sky
-      panel, with where and when, and nothing said about the shaking. The quakes and their shaking are the
+      one within {{ quake_small_mi }} miles in the last {{ quake_small_hours }} hours, are a line in the
+      <a href="#topic-alerts">alerts</a>, with where and when, and nothing said about the shaking. The quakes and their shaking are the
       US Geological Survey's, public domain.</p>
     <div class="cg-sets">
       {{ switch('clock_quakes', 'Earthquakes in the map\'s place') }}
@@ -296,7 +342,7 @@
         atmosphere.</q></li>
     </ul>
     <p>Every volcano at ADVISORY or YELLOW and up is marked on the map as a triangle in its color. One at
-      WATCH or ORANGE and up is a line in the sky panel and takes the map's place in turn: the reach map of
+      WATCH or ORANGE and up is a line in the <a href="#topic-alerts">alerts</a> and takes the map's place in turn: the reach map of
       the band that carries the path from here now, the volcano marked on it, what the level means and the
       USGS's latest word on it. One within {{ volcano_near_mi }} miles of your QTH says so first, at any
       level. A volcano can stay at a level for years, so the screen says since when.</p>
@@ -421,14 +467,13 @@
   </div>
 </section>
 
-<section class="panel mt cg-topic" id="topic-log">
-  <div class="cg-pics">{{ pic('clock-log', 'The log panel: contacts this UTC day, and the last one.') }}</div>
+<section class="panel mt cg-topic wordy" id="topic-log">
   <div>
     <h2>The log</h2>
-    <p>How many contacts you have logged this UTC day, and the last one. A fact, not a target.</p>
-    <div class="cg-sets">
-      {{ switch('clock_log', 'The log') }}
-    </div>
+    <p>The log was a panel on the clock, and the alerts have its place there now. Its line is here instead:
+      {% if log_glance.last %}{{ log_glance.today }} {{ "contact" if log_glance.today == 1 else "contacts" }} this UTC
+      day; the last, {{ log_glance.last.call }} on {{ log_glance.last.band }} {{ log_glance.last.mode }} at
+      {{ log_glance.last.utc[11:16] }}Z.{% else %}no contacts logged yet.{% endif %} A fact, not a target.</p>
     <p class="cg-home">Goes deeper: <a href="/logbook">the Log</a></p>
   </div>
 </section>

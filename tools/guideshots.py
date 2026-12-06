@@ -280,9 +280,17 @@ FIGURES = [
     {"name": "clock-beacons", "chapter": "clock", "url": "/clock", "where": "#ck-beacons", "settle": 6.0,
      "seed": "clock", "setup": CLOCK_READY,
      "why": "The NCDXF beacons by the schedule."},
-    {"name": "clock-log", "chapter": "clock", "url": "/clock", "where": "#ck-log", "settle": 6.0,
-     "seed": "clock", "setup": CLOCK_READY,
-     "why": "The log panel: this UTC day's contacts and the last one."},
+    {"name": "clock-alerts", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0,
+     "seed": "clock-alerts", "setup": CLOCK_READY + ";"
+     " for (let i = 0; i < 80 && !(ckAlerts && ckAlerts.items && ckAlerts.items.length && ckAlerts.items[0].tier === 1"
+     " && ckFitted && ckFitted[0] === 'ck-alerts'); i++)"
+     " { if (i % 8 === 7) { await loadQuakes(); await loadAlerts(); } await new Promise(r => setTimeout(r, 250)); }",
+     "why": "An alert here: the alerts panel red at the top of the column, the quake shaking the QTH first, with the bands past the shaking and where to listen."},
+    {"name": "clock-alerts-far", "chapter": "clock", "url": "/clock", "where": "#ck-alerts", "settle": 6.0,
+     "seed": "clock-alerts-far", "setup": CLOCK_READY + ";"
+     " for (let i = 0; i < 80 && !(ckAlerts && ckAlerts.items && ckAlerts.items.length >= 2); i++)"
+     " { if (i % 8 === 7) { await loadQuakes(); await loadAlerts(); } await new Promise(r => setTimeout(r, 250)); }",
+     "why": "Alerts worth watching: a far quake and a volcano, each with the band that reaches it from here now and where to listen."},
     {"name": "clock-emepanel", "chapter": "clock", "url": "/clock", "where": "#ck-eme", "settle": 6.0,
      "seed": "clock-eme", "setup": CLOCK_READY,
      "why": "The moon for EME: where to point, the path, and a sked partner's window."},
@@ -643,6 +651,11 @@ SEEDS = {
     "clock-quake-near": lambda state: (_unit(state, {"clock_fetch": True, "location": {
         "lat": 35.62, "lon": -117.67, "grid": "DM15", "short": "Example QTH"}}),
         NOTHING_OUTSIDE + CLOUDS + QUAKE_RIDGECREST)[1],
+    "clock-alerts": lambda state: (_unit(state, {"clock_fetch": True, "location": {
+        "lat": 35.62, "lon": -117.67, "grid": "DM15", "short": "Example QTH"}}),
+        NOTHING_OUTSIDE + CLOUDS + QUAKE_RIDGECREST + VOLCANOES_LISTED)[1],
+    "clock-alerts-far": lambda state: (_unit(state, {"clock_fetch": True}),
+                                       NOTHING_OUTSIDE + CLOUDS + QUAKE_RIDGECREST + VOLCANOES_LISTED)[1],
     "clock-volcano": lambda state: (_unit(state, {"clock_fetch": True}), NOTHING_OUTSIDE + CLOUDS + VOLCANOES_LISTED)[1],
     "offline": lambda state: (_unit(state), OFFLINE)[1],
     # Two states' parks, held from POTA as a person would hold them.

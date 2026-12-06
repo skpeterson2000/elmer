@@ -3251,7 +3251,8 @@ left open from yesterday makes it look broken. The station clock (`/clock`,
 `elmer/shackclock.py`, `static/clock.js`) is the shack at a glance instead,
 for a screen read from across a room: the clocks, the world by day and
 night, the bands from here, the sky, the sun and the moon, the parks on the
-air, the NCDXF beacons and the log. HamClock filled that kind of screen in
+air, the NCDXF beacons and the alerts (where the log was until
+2026-12-06). HamClock filled that kind of screen in
 a great many shacks until its author, WB0OEW, died in January 2026 and its
 servers with him; the plan this came from is `docs/plans/screen-saver.md`.
 It is ELMER's own design, built from what ELMER already holds. Its top
@@ -3272,7 +3273,12 @@ Propagation page's medal is for somebody looking at the sky.
 screen's shorter side, and the same page fills 800x480 and 3840x2160. What
 does not fit is left out whole, never shrunk - measured once it is drawn,
 as the hall board drops rows. The panels are ranked: the bands, the sky,
-the sun and the moon, the spots, the beacons, the log. On a wide screen the
+the sun and the moon, the spots, the beacons, the alerts - and the alerts
+first of all when one is *here* or someone may need a station now. The
+alerts give up lines from their foot as the spots do, down to the first,
+so a warning out is a line on the screen however little room there is;
+an urgent alert at the top gives up its lines before the bands or the sky
+give up their place beside the map. On a wide screen the
 first four sit beside the map and the last two under it; while the column
 beside the map overflows, the spot list gives up rows from its foot, down
 to three, and then its lowest panel moves under the map, where the lowest
@@ -3509,7 +3515,8 @@ meant. With the absorption the one thing shaded, what is shaded is what is
 absorbed. docs/plans/clock-guide.md has the rest of that day's decisions.
 
 **The weather round the QTH** came second, at Scott's word that radar come
-first, with the warnings as a line in the sky panel (plan, section 6). The
+first, with the warnings as a line in the sky panel (plan, section 6; in
+the alerts panel since 2026-12-06). The
 first look at the fetched screens asked only for whole-world maps, and so
 missed NOAA's best, which is the US. **Radar** is nowCOAST's
 (`radar.py`), NOAA's operational map service: the NWS base reflectivity
@@ -3670,7 +3677,7 @@ believe the USGS. The intensity here is the grid's, between its four
 nearest points. **Near** is IV or more at the QTH ("felt indoors by many"),
 **shaken** VI or more ("felt by all, many frightened"); both chosen, and
 either could move a level. A quake without a ShakeMap yet is a line in the
-sky panel within 300 miles, with nothing claimed about its shaking, and a
+alerts panel within 300 miles, with nothing claimed about its shaking, and a
 small one is a line within 100 miles for six hours, a fact about where.
 
 **The far screen** is the clock's reach map of the band that carries the
@@ -3711,7 +3718,7 @@ color code (GREEN, YELLOW, ORANGE, RED), and they are ranked side by side,
 the higher counting, since a volcano can carry one without the other (Ahyi
 Seamount came from UNASSIGNED). ADVISORY or YELLOW and up are triangles on
 the map in their color, drawn at both edges when they sit on the date
-line, as Great Sitkin does. WATCH or ORANGE and up are a line in the sky
+line, as Great Sitkin does. WATCH or ORANGE and up are a line in the alerts
 panel and a turn, drawn as a far quake's - the reach map of the band
 `quakes.far_band` chooses, which the two now share - with the level's
 meaning in the USGS's words, the latest synopsis, and since when, with the
@@ -3719,6 +3726,50 @@ year, because Great Sitkin has been ORANGE since July 2021. One within 100
 miles says so first at any level. Worldwide volcanoes wait for a source as
 simple. The test and the guide's figure use the list as taken on
 2026-12-06.
+
+**The alerts** (`alerts.py`, `/api/clock/alerts`) took the log's corner
+at Scott's word on 2026-12-06: something to tell a station from across the
+room that someone may need what it can do, and to help the operator at the
+screen see what comes first and what to send where. docs/plans/alerts.md
+has the plan and his decisions. The panel asks nobody anything: it ranks
+what the weather warnings, the quakes and the volcanoes already hold, so it
+lives under the pictures from outside, and the log's line went to the
+Station clock page.
+
+The tiers are printed on the Station clock page and moved by nothing that
+is not printed there. **Here**: a warning over the QTH the NWS rates Severe
+or Extreme (its own word), a quake shaking the QTH at VI, a volcano within
+100 miles at WATCH or ORANGE - the station's own people first, where every
+emergency plan starts. **Someone may need a station now**: PAGER orange or
+red, a volcano at WARNING or RED. **Worth watching**: the rest. Within a
+tier, those a band reaches now come first, then the source's own severity,
+then the nearest. The first two tiers color the panel red or amber and move
+it to the top of the column beside the map, so it is seen from across the
+room; the third keeps the log's place. With nothing out, one line names
+what was read and how long ago, so a quiet panel is not mistaken for a dead
+one. A tone (`clock_alert_tone`, off as it comes) sounds two plain notes
+once per alert, remembered in the browser: sound is off until the operator
+turns it on, and nothing here is a buzzer.
+
+**Where to listen** is the IARU's emergency centers of activity, for the
+ITU Region of the place in trouble, on the band that reaches it (data/
+emergency/iaru-centers.json, with each region's band plan and how far from
+the center it says traffic may be: Region 1 ±20 kHz, Region 3 ±5, Region 2
+gives none). The Region is the Radio Regulations' (No. 5.2 to 5.9, which 47
+CFR 2.104(b) repeats for the lines): lines A, B and C are worked out on the
+unit as meridians, parallels and great-circle arcs, and the countries the
+text names whole - Russia, Kazakhstan, Mongolia, Türkiye and the rest in
+Region 1, Iran in Region 3 - are Natural Earth's outlines simplified to a
+twentieth of a degree (`itu_regions.py`, `tools/ituregions.py`, 56 KB),
+with a margin of 0.12 degrees so Vladivostok and Anadyr on their shores
+count while Hunchun across the border in China does not. It chooses a
+frequency to listen on, not a border, and says so.
+
+**ELMER advises; it never transmits and never calls anyone** (Scott,
+2026-12-06). Part 97 is about what a station and its control operator may
+do; a program keying a radio or calling an emergency operations center on
+its own is no part of that. Listening with an SDR, and what a TowerWitch
+on the network hears, are later phases in the plan, each on Scott's word.
 
 **The map** is the relief the reach map uses, with the night laid over it
 from a 360 by 180 grid of sun altitudes scaled up - a 4K screen does not

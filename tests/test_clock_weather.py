@@ -61,12 +61,13 @@ What is being proved, and why:
   anybody, whatever the page asks. The settings list each source before it
   is on, and refuse a transmitter that is not on NOAA's list.
 - In a real browser, with rain round the QTH and a warning over it, the
-  radar takes its turn, drawn and named, and so does the cloud, and the sky panel says the warning
+  radar takes its turn, drawn and named, and so does the cloud, and the alerts panel says the warning
   and its transmitter; with no rain or lightning but an advisory out for a
   zone of the transmitter's, the screen still takes its turn, as a map of
   the warnings, saying there is no rain and naming the advisory on its
-  shaded zone; with a clear, quiet sky there is no radar screen and the
-  sky panel says so in the same line; and the page asks nothing of
+  shaded zone; with a clear, quiet sky there is no radar screen, the
+  sky panel says so in one line and the alerts that nothing is out; and
+  the page asks nothing of
   anywhere but the unit.
 
 The radar pictures are drawn here, a disk of rain at a known place, so the
@@ -642,6 +643,8 @@ sys.path.insert(0, %(root)r); sys.path.insert(0, %(tests)r)
 from datetime import datetime, timezone
 import test_clock_weather as T            # the fixtures; it isolates the state first, as it must
 from elmer import app as appmod, clouds, drap, lightning, nwr, ovation, places, propagation, radar, spotlog, wxalerts
+import _isolate
+_isolate.nothing_outside()        # the quakes and the volcanoes too: nobody is asked; the weather's own are stubbed below
 drap._fetch = lambda: open(%(quiet)r).read()
 propagation.snapshot = lambda *a, **k: {'ok': True, 'k_index': 2, 'sfi': 150, 'fetched': None}
 spotlog.live = lambda now=None: {'as_of': None, 'stale': False, 'spots': []}
@@ -668,8 +671,10 @@ new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 150));
   const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
   await until(() => window.ckFitted && ckClock && ckRadar && ckWarn && ckLightning && (!ckRadar.wet || ckRadarImg) && ckCloudImg
-                    && ckAuroraImg && (!ckMapped().length || (ckRadarImg && ckRegionalMaps && ckRegionalMaps.alertAreas)), 15000);
+                    && ckAuroraImg && (!ckMapped().length || (ckRadarImg && ckRegionalMaps && ckRegionalMaps.alertAreas))
+                    && ckAlerts && ckAlerts.on, 15000);
   const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).innerText || '',
+               alerts: (document.querySelector('#ck-alerts .body') || {}).innerText || '',
                aurora: !!(ckAurora && ckAurora.ok && ckAuroraImg && ckAuroraImg.naturalWidth === 360)};
   // What a screen writes, full and then short: every fillText while it is
   // drawn, joined, so a phrase wrapped across two rows still reads whole.
@@ -741,9 +746,11 @@ def in_a_browser():
                        or "Aurora: OVATION" in m["short"]), (True, True))
                 check("  and the lightning, in a line of its own", bool(re.search(r"Lightning \d+ mi (NE|ENE|NNE), the last 15 minutes", sky)),
                       True)
-                check("  the sky panel says the warning over the QTH, and the transmitter to listen on",
-                      ("Flood Advisory" in sky and "over the QTH" in sky, "NWR KWO37 Los Angeles, 162.550 MHz" in sky),
+                alerts = got.get("alerts") or ""
+                check("  the alerts say the warning over the QTH, and the transmitter to listen on",
+                      ("Flood Advisory" in alerts and "over the QTH" in alerts, "NWR KWO37 Los Angeles, 162.550 MHz" in alerts),
                       (True, True))
+                check("  and the sky panel leaves the warnings to them", "Flood Advisory" in sky, False)
             elif case == "warned":
                 r = got.get("radar_words") or {"full": "", "short": ""}
                 check("no rain and no lightning, but a surf advisory out: the map of it takes the radar's turn",
@@ -753,9 +760,10 @@ def in_a_browser():
                        r["full"].count("High Surf Advisory") >= 2), (True, True, True))
             else:
                 check("a clear sky: no radar screen", "radar" in (got.get("screens") or ["radar"]), False)
-                check("  one line in the sky panel says so, with the transmitter",
-                      bool(re.search(r"No weather warnings, radar clear, no lightning within 100 mi \(NWR KWO37 Los Angeles, 162\.550 MHz\)",
-                                     sky)), True)
+                check("  one line in the sky panel says so",
+                      bool(re.search(r"Radar: no rain or snow within 170 mi, no lightning within 100 mi", sky)), True)
+                check("  and the alerts say nothing is out, with how old the warnings' reading is",
+                      bool(re.search(r"Nothing out\. Read: NWS (just now|\d+ minutes ago)", got.get("alerts") or "")), True)
             check("  nothing asked of anywhere but the unit, by the page", got.get("away"), [])
         finally:
             server.terminate()

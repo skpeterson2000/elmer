@@ -536,7 +536,7 @@ const SCREEN_NAMES = {map: 'Map', quake: 'Quake', volcano: 'Volcano', reach: 'Re
 // explains it and holds its switches (clock_guide.html).
 const SCREEN_TOPIC = {map: 'map', quake: 'quakes', volcano: 'volcanoes', reach: 'reach', drap: 'absorption', radar: 'weather', clouds: 'clouds', moon: 'sun', sky: 'stars'};
 const PANEL_TOPIC = {'ck-head': 'clocks', 'ck-bands': 'bands', 'ck-sky': 'sky', 'ck-eme': 'eme', 'ck-sun': 'sun',
-                     'ck-spots': 'parks', 'ck-beacons': 'beacons', 'ck-log': 'log'};
+                     'ck-spots': 'parks', 'ck-beacons': 'beacons', 'ck-alerts': 'alerts'};
 function ckAbout(topic) { location.href = '/clock/guide#topic-' + topic; }
 const BAR_FADE_S = 10;
 
@@ -611,6 +611,9 @@ function ckBarWire() {
     // A band tapped is the focal band: its reach, held on the map.
     const row = e.target.closest('.ck-band[data-band]');
     if (row) { ckPickBand(row.dataset.band); return; }
+    // An alert with a screen of its own - the radar, the quake, the volcano - shows it, held.
+    const line = e.target.closest('.ck-alert-line[data-screen]');
+    if (line && ckScreens().includes(line.dataset.screen)) { ckHeld = true; ckShow(line.dataset.screen); return; }
     const part = e.target.closest('.ck-p, #ck-head');
     if (part && PANEL_TOPIC[part.id] && !e.target.closest('a, button')) ckAbout(PANEL_TOPIC[part.id]);
   });
@@ -1645,29 +1648,6 @@ async function loadQuakes() {
   if (ckScreen === 'quake') drawScreen();
 }
 
-/* The sky panel: the quake shaking the QTH first, then the far ones, those
-   near with no ShakeMap yet, and the small ones near - each a line. */
-function quakeLines() {
-  const q = ckQuakes;
-  if (!q || !q.on) return '';
-  if (!q.ok) return '<div class="tiny ck-old">Earthquakes not in hand yet' +
-    (q.failing_since ? '; the USGS has not answered since ' + when(q.failing_since) : '') + '</div>';
-  const where = e => e.km != null ? ', ' + kmWords(e.km) + ' ' + compass(e.bearing) : '';
-  const out = [];
-  if (q.near) out.push('<div class="ck-warn"><b>M' + q.near.mag.toFixed(1) + ' earthquake' + where(q.near) +
-    '</b>: shaking here ' + shakingWords(q.near.mmi_here) + '</div>');
-  (q.far || []).slice(0, 2).forEach(e => out.push('<div class="ck-warn"><b>M' + e.mag.toFixed(1) + ' earthquake</b> ' +
-    esc(e.place) + where(e) + (e.pager && e.pager !== 'green' ? ', PAGER ' + esc(e.pager) : '') +
-    (e.tsunami ? ', tsunami flag' : '') + '</div>'));
-  (q.unmapped || []).slice(0, 1).forEach(e => out.push('<div class="tiny">M' + e.mag.toFixed(1) + ' earthquake' + where(e) +
-    ', ' + agoWords(e.hours) + ': the USGS has not mapped its shaking yet</div>'));
-  (q.small || []).slice(0, 1).forEach(e => out.push('<div class="tiny">M' + e.mag.toFixed(1) + ' earthquake' + where(e) +
-    ', ' + agoWords(e.hours) + '</div>'));
-  if (q.failing_since) out.push('<div class="tiny ck-old">Earthquakes ' + ageWords(q.age_minutes) +
-    ' old; the USGS has not answered since ' + when(q.failing_since) + '</div>');
-  return out.join('');
-}
-
 // The reach map of a band that carries the path to a far quake or volcano,
 // asked of the unit as for the focal band, and kept ten minutes.
 async function ckFarReachLoad(band) {
@@ -1836,7 +1816,7 @@ function quakeWordsBox(ctx, w, h, words, keep, ring) {
    and ground its aircraft, and ash falls where people live. ADVISORY or
    YELLOW and up are marked on the map in their aviation color; WATCH or
    ORANGE and up take a turn, on the reach map of the band that carries
-   the path from here now, and a line in the sky panel. */
+   the path from here now, and a line in the alerts panel. */
 const VOLCANO_COLOR = ['#9aa4ae', '#ffd166', '#ff9a3c', '#ff4d4d'];
 // The USGS's own words for each level ("Alert Level System").
 const VOLCANO_MEANS = {
@@ -1892,24 +1872,6 @@ function volcanoMarks(ctx, w, X, Y) {
 
 const levelWords = v => [v.alert, v.color].filter(Boolean).join(' / ');
 
-/* The sky panel: those at WATCH or ORANGE and up, and any marked one within
-   100 miles, nearest first among those - each a line. */
-function volcanoLines() {
-  const v = ckVolcanoes;
-  if (!v || !v.on) return '';
-  if (!v.ok) return v.failing_since ? '<div class="tiny ck-old">Volcanoes not in hand yet; the USGS has not answered since ' +
-    when(v.failing_since) + '</div>' : '';
-  const where = m => m.km != null ? ', ' + kmWords(m.km) + ' ' + compass(m.bearing) : '';
-  const out = [];
-  (v.marked || []).filter(m => m.near).forEach(m => out.push('<div class="' + (m.rank >= 2 ? 'ck-warn' : 'tiny') +
-    '"><b>Volcano within 100 mi</b>: ' + esc(m.name) + ', ' + esc(levelWords(m)) + where(m) + '</div>'));
-  (v.marked || []).filter(m => m.rank >= 2 && !m.near).slice(0, 2).forEach(m => out.push('<div class="ck-warn"><b>' +
-    esc(m.name) + ' volcano</b>' + (m.region ? ', ' + esc(m.region) : '') + ', ' + esc(levelWords(m)) + where(m) + '</div>'));
-  if (v.failing_since) out.push('<div class="tiny ck-old">Volcanoes ' + ageWords(v.age_minutes) +
-    ' old; the USGS has not answered since ' + when(v.failing_since) + '</div>');
-  return out.join('');
-}
-
 /* Its turn: the reach of the band that carries the path from here now, on
    the plain map, as a far quake's, with the volcano marked large. */
 function drawVolcano(v) {
@@ -1944,6 +1906,116 @@ function drawVolcano(v) {
   quakeWordsBox(ctx, w, h, words, [[X(v.lon), Y(v.lat)]].concat(ckClock && ckClock.located ? [[X(ckClock.lon), Y(ckClock.lat)]] : []));
 }
 
+/* ---------- the alerts ---------- */
+
+/* Who may need a radio amateur now (alerts.py; Scott, 2026-12-06): one
+   ranked list, in the tiers the Station clock page prints - here, someone
+   may need a station now, worth watching - each line with the band that
+   reaches it from here now and where to listen. From across the room the
+   first two tiers color the panel, red or amber, and move it to the top of
+   the column beside the map. With nothing out, one line says what is
+   watched and how old each reading is, so a quiet panel is not mistaken
+   for a dead one. ELMER advises; it never transmits or calls anyone. */
+let ckAlerts = null;
+const ALERTS_HEARD = 'elmer.clock.alerts.heard';
+const SHOWN_ALERTS = 5;
+
+async function loadAlerts() {
+  if (!CK.fetch) { ckAlerts = null; paintAlerts(); return; }
+  try {
+    const r = await fetch('/api/clock/alerts');
+    if (!r.ok) throw new Error(r.status);
+    ckAlerts = await r.json();
+  } catch (e) {
+    console.warn('station clock: /api/clock/alerts did not answer: ' + e);
+    return;
+  }
+  paintAlerts();
+  fit();
+}
+
+const agoAt = iso => agoWords(Math.max(0, (Date.now() - new Date(iso)) / 3600e3));
+const khzWords = l => l.khz.map(k => String(k)).join(' or ') + ' kHz';
+
+function alertLine(i) {
+  const cls = i.tier === 1 ? 'ck-here' : i.tier === 2 ? 'ck-warn' : 'tiny';
+  const where = i.km != null ? ', ' + kmWords(i.km) + ' ' + compass(i.bearing) : '';
+  let what = '<b>' + esc(i.title) + '</b>';
+  if (i.kind === 'weather') what += (i.ends ? ' until ' + at(i.ends) : '') + (i.over ? ', over the QTH' : '');
+  else if (i.kind === 'quake') what += i.mmi_here ? where + (i.when ? ', ' + agoAt(i.when) : '') + ': shaking here ' + shakingWords(i.mmi_here)
+    : ' ' + esc(i.place) + where + (i.pager && i.pager !== 'green' ? ', PAGER ' + esc(i.pager) : '') +
+      (i.tsunami ? ', tsunami flag' : '') + (i.when ? ', ' + agoAt(i.when) : '') + (i.unmapped ? ', not yet mapped by the USGS' : '');
+  else what += (i.region ? ', ' + esc(i.region) : '') + ', ' + esc(levelWords(i)) + where +
+    (i.near ? ', within ' + distWords(100) : '');
+  let how = '';
+  if (i.kind === 'weather' && i.nwr) how = 'NWR ' + esc(i.nwr.call) + ' ' + esc(i.nwr.site) + ', ' + esc(i.nwr.freq) + ' MHz';
+  else if (i.band) {
+    const listen = i.listen ? '; listen on ' + khzWords(i.listen) + (i.listen.band !== i.band ? ' (' + bandWords(i.listen.band) + ')' : '') : '';
+    how = (i.mmi_here ? 'Past the shaking, ' : '') + bandWords(i.band) + ' reaches it now' + listen;
+  } else if (i.km != null && !i.unmapped && i.kind !== 'weather') how = 'No band reaches it from here just now';
+  return '<div class="ck-alert-line ' + cls + '"' + (i.screen ? ' data-screen="' + esc(i.screen) + '"' : '') + '>' + what +
+    (how ? '<br><span class="ck-alert-how">' + how + '</span>' : '') + '</div>';
+}
+
+function quietLine(watching) {
+  const each = (watching || []).map(w => w.ok
+    ? esc(w.source) + ' ' + (w.age_minutes ? ageWords(w.age_minutes) + ' ago' : 'just now')
+      + (w.failing_since ? ' (not answering since ' + when(w.failing_since) + ')' : '')
+    : esc(w.source) + (w.failing_since ? ' not answering since ' + when(w.failing_since) : ' not in hand yet'));
+  return '<div class="tiny">Nothing out' + (each.length ? '. Read: ' + each.join(', ') : '') + '</div>';
+}
+
+function paintAlerts() {
+  const el = document.getElementById('ck-alerts');
+  if (!el) return;
+  const a = ckAlerts;
+  if (!a || !a.on) { show('ck-alerts', false); return; }
+  const items = a.items || [];
+  const top = items.length ? items[0].tier : null;
+  el.classList.toggle('ck-alert-1', top === 1);
+  el.classList.toggle('ck-alert-2', top === 2);
+  // The first two tiers at the top of the column beside the map; the third
+  // where the log was, under it (fit places the panels by rank).
+  if (top && top <= 2) { el.dataset.rank = '0'; delete el.dataset.under; }
+  else { el.dataset.rank = '7'; el.dataset.under = '1'; }
+  el.querySelector('h2').textContent = top === 1 ? 'Alerts: here' : top === 2 ? 'Alerts: someone may need a station' : 'Alerts';
+  // As many lines as there is room for (fit trims them from the foot, as
+  // it trims the parks), and under them how many more there are.
+  body('ck-alerts').dataset.total = items.length;
+  body('ck-alerts').innerHTML = items.length
+    ? items.slice(0, SHOWN_ALERTS).map(alertLine).join('') + '<div class="tiny" id="ck-alerts-foot"></div>'
+    : quietLine(a.watching);
+  show('ck-alerts', true);
+  alertTone(items);
+}
+
+/* A neutral tone, two short notes, when an alert of the first two tiers
+   first comes - only with its switch on, and once for each alert in this
+   browser, however often the clock comes up. A browser keeps sound off
+   until the page has been touched once. */
+let ckAudio = null;
+function alertTone(items) {
+  if (!CK.alert_tone) return;
+  const urgent = items.filter(i => i.tier <= 2).map(i => i.id);
+  let heard = [];
+  try { heard = JSON.parse(localStorage.getItem(ALERTS_HEARD) || '[]'); } catch (e) { heard = []; }
+  if (!urgent.some(id => !heard.includes(id))) return;
+  try { localStorage.setItem(ALERTS_HEARD, JSON.stringify(urgent.concat(heard.filter(id => !urgent.includes(id))).slice(0, 60))); }
+  catch (e) { /* a browser that keeps nothing hears it each time */ }
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    ckAudio = ckAudio || new Ctx();
+    if (ckAudio.state === 'suspended') ckAudio.resume();
+    [0, 0.35].forEach(at0 => {
+      const o = ckAudio.createOscillator(), g = ckAudio.createGain(), t = ckAudio.currentTime + 0.05 + at0;
+      o.frequency.value = 660;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.12, t + 0.01);
+      g.gain.setValueAtTime(0.12, t + 0.2); g.gain.linearRampToValueAtTime(0, t + 0.22);
+      o.connect(g).connect(ckAudio.destination); o.start(t); o.stop(t + 0.25);
+    });
+  } catch (e) { console.warn('station clock: the alert tone did not sound: ' + e); }
+}
+
 function paintSky(sky) {
   if (!sky || !sky.ok) {
     body('ck-sky').innerHTML = '<span class="muted">No reading of the sky in hand yet.</span>';
@@ -1965,15 +2037,14 @@ function paintSky(sky) {
     (ckDrap && ckDrap.ok ? '<div class="tiny">' + (ckDrap.quiet
         ? 'No HF absorption (NOAA D-RAP, ' + esc(when(ckDrap.valid)) + ')'
         : 'HF absorption to ' + ckDrap.max.toFixed(1) + ' MHz at worst: on the map, in turn') + '</div>' : '') +
-    weatherLines() + quakeLines() + volcanoLines() +
+    weatherLines() +
     '<div class="tiny ' + (sky.failing_since ? 'ck-old' : 'muted') + '">' + read + age + '</div>';
   show('ck-sky', true);
 }
 
-/* The weather in the sky panel: a warning the QTH's weather radio would
-   sound, each on a line of its own, and its transmitter, which is the
-   frequency to listen on; with none, one line, and the radar's clear sky
-   in it when there is no rain to give the radar a turn. */
+/* The weather in the sky panel: lightning near, and the radar's clear sky
+   when there is no rain to give the radar a turn. The warnings are in the
+   alerts panel (paintAlerts). */
 function lightningLine() {
   const lg = ckLightning;
   if (!lg || !lg.on || !lg.covered || !lg.ok) return null;
@@ -1985,26 +2056,13 @@ function lightningLine() {
 }
 
 function weatherLines() {
-  const wn = ckWarn, rd = ckRadar, lt = lightningLine();
+  // The warnings themselves, and the transmitter to listen on, are in the
+  // alerts panel (paintAlerts); here, the radar and the lightning.
+  const rd = ckRadar, lt = lightningLine();
   const bolt = lt && lt.near ? '<div class="ck-warn"><b>' + esc(lt.near) + '</b></div>' : '';
   const stale = lt && lt.old ? '<div class="tiny ck-old">' + esc(lt.old) + '</div>' : '';
-  if (!wn || !wn.on || !wn.covered) {
-    return bolt + (rd && rd.on && rd.ok && !rd.wet ? '<div class="tiny">Radar: no rain or snow within ' + distWords(170) +
-                   (lt && lt.clear ? ', ' + lt.clear : '') + '</div>' : '') + stale;
-  }
-  const tx = wn.tx, radio = 'NWR ' + esc(tx.call) + ' ' + esc(tx.site) + ', ' + esc(tx.freq) + ' MHz';
-  const silent = wn.failing_since ? '; the NWS has not answered since ' + when(wn.failing_since) : '';
-  if (!wn.ok) return bolt + '<div class="tiny ck-old">Weather warnings not in hand yet' + silent + ' (' + radio + ')</div>' + stale;
-  const alerts = wn.alerts || [];
-  if (!alerts.length) {
-    const clear = (rd && rd.ok && !rd.wet ? ', radar clear' : '') + (lt && lt.clear ? ', ' + lt.clear : '');
-    return bolt + '<div class="tiny">No weather warnings' + clear + ' (' + radio + ')' +
-           (silent ? '<span class="ck-old">' + silent + '</span>' : '') + '</div>' + stale;
-  }
-  return bolt + alerts.slice(0, 3).map(a => '<div class="ck-warn"><b>' + esc(a.event) + '</b>' +
-      (a.ends ? ' until ' + at(a.ends) : '') + (a.over ? ', over the QTH' : '') + '</div>').join('') +
-    (alerts.length > 3 ? '<div class="tiny">and ' + (alerts.length - 3) + ' more</div>' : '') +
-    '<div class="tiny muted">' + radio + (silent ? '<span class="ck-old">' + silent + '</span>' : '') + '</div>' + stale;
+  return bolt + (rd && rd.on && rd.ok && !rd.wet ? '<div class="tiny">Radar: no rain or snow within ' + distWords(170) +
+                 (lt && lt.clear ? ', ' + lt.clear : '') + '</div>' : '') + stale;
 }
 
 function paintSun(d) {
@@ -2100,17 +2158,6 @@ function paintSpots(sp) {
   body('ck-spots').innerHTML = html + '<div class="tiny muted" id="ck-spots-foot"></div>';
   body('ck-spots').dataset.total = sp.count;
   show('ck-spots', true);
-}
-
-function paintLog(lg) {
-  if (!CK.panels.log || !lg || !lg.last) { show('ck-log', false); return; }
-  const when = lg.last.utc ? lg.last.utc.slice(11, 16) + 'Z' : '';
-  body('ck-log').innerHTML =
-    '<div class="ck-row"><span class="k">This UTC day</span><span class="v">' + lg.today +
-    (lg.today === 1 ? ' contact' : ' contacts') + '</span></div>' +
-    '<div class="ck-row"><span class="k">Last</span><span class="v">' + esc(lg.last.call) + ' ' +
-    esc(lg.last.band) + ' ' + esc(lg.last.mode) + ' ' + when + '</span></div>';
-  show('ck-log', true);
 }
 
 /* The strip across the top when the readings have stopped: the unit not
@@ -2263,17 +2310,45 @@ function fit() {
   const footWords = n => n < total ? n + ' of ' + total + ' activators, the best placed from here first' : '';
   if (foot) foot.textContent = footWords(Math.min(trims.length, total - 1));
   const trim = area => { while (spots.parentNode === area && !spots.hidden && over(area) && shown > 3) trims[--shown].hidden = true; };
+  // The alerts the same way, down to the first: a warning out is one line
+  // in the panel however little room there is, rather than the panel left
+  // out whole as the log was (it was often left out on a laptop's screen
+  // with the parks and the beacons on).
+  const alerts = document.getElementById('ck-alerts');
+  const alertRows = Array.from(alerts.querySelectorAll('.ck-alert-line'));
+  const alertTotal = +body('ck-alerts').dataset.total || alertRows.length;
+  let alertsShown = alertRows.length;
+  const alertFoot = () => {
+    const f = document.getElementById('ck-alerts-foot');
+    if (f) f.textContent = alertsShown < alertTotal ? 'and ' + (alertTotal - alertsShown) + ' more' : '';
+  };
+  const alertsWhole = () => { alertRows.forEach(r => { r.hidden = false; }); alertsShown = alertRows.length; alertFoot(); };
+  const trimAlerts = area => {
+    while (alerts.parentNode === area && !alerts.hidden && over(area) && alertsShown > 1) {
+      alertRows[--alertsShown].hidden = true;
+      alertFoot();
+    }
+  };
+  alertsWhole();
   const ranked = area => all.filter(p => p.parentNode === area && !p.hidden);
   trim(side);
   if (!tall()) {
     while (over(side) && ranked(side).length > 1) {
       const last = ranked(side).pop();
+      // An alert at the top of the column gives up its last lines before
+      // the bands or the sky give up their place beside the map.
+      if (+last.dataset.rank <= 2 && alerts.parentNode === side && !alerts.hidden && alertsShown > 1) {
+        trimAlerts(side);
+        continue;
+      }
       under.insertBefore(last, under.firstChild);
       if (last === spots) { trims.forEach(r => { r.hidden = false; }); shown = trims.length; }
+      if (last === alerts) alertsWhole();
     }
     trim(under);
   }
   const area = tall() ? side : under;
+  trimAlerts(area);
   for (let list = ranked(area); over(area) && list.length; list = ranked(area)) list.pop().hidden = true;
   // Room left beside the map. Panels move under it while the column beside
   // it overflows, and the lowest of them may then be left out for want of
@@ -2285,6 +2360,7 @@ function fit() {
     for (const p of all.filter(p => p.hidden && p.dataset.has)) {
       side.appendChild(p);
       p.hidden = false;
+      if (p === alerts) { alertsWhole(); trimAlerts(side); }
       if (over(side)) { p.hidden = true; break; }
     }
   }
@@ -2332,7 +2408,6 @@ async function loadClock() {
   }
   if (ckOutlook) paintBands(ckOutlook);
   paintWhere(ckClock); paintSky(ckClock.sky); paintEme(ckClock); paintSun(ckClock); paintSpots(ckClock.spots);
-  paintLog(ckClock.log);
   layout();
 }
 
@@ -2375,6 +2450,8 @@ loadQuakes();
 setInterval(loadQuakes, 2 * 60 * 1000);
 loadVolcanoes();
 setInterval(loadVolcanoes, 5 * 60 * 1000);
+loadAlerts();
+setInterval(loadAlerts, 2 * 60 * 1000);
 loadAurora();
 setInterval(loadAurora, 30 * 60 * 1000);
 loadClouds();

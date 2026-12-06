@@ -276,7 +276,11 @@ What they prove:
 1. **The panel**, from what ELMER already holds: the weather warnings,
    the quakes, the volcanoes. The tiers, the band and the frequency on
    each line, the IARU table, the move to the top, the optional tone; the
-   sky panel's lines move here. No new fetch.
+   sky panel's lines move here. No new fetch. *Landed 2026-12-06; DESIGN.md,
+   "The alerts", has what was built.* One change from this plan: the panel
+   gives up lines from its foot, down to the first, rather than being left
+   out whole, because on a 1280 by 720 screen with the parks and the
+   beacons on it was left out as the log had been.
 2. **Tsunamis and tropical cyclones**: PTWC, NTWC, NHC and the WMO list.
 3. **GDACS**, the IARU's notices, and the Hurricane Watch Net's page.
 4. **TowerWitch's local resources** on the lines (a change in TowerWitch

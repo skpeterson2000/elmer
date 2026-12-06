@@ -1,0 +1,77 @@
+{
+ "about": "The IARU's emergency centers of activity, in kHz, from each region's own HF band plan, read 2026-12-06. They are centers of activity, not channels. Region 1's page 'Emergency Communications Frequencies' (updated 2026-09-19) says emergency communications 'may be found ±20kHz from these centres'; Region 3's plan gives each '(all modes ± 5 kHz)'; Region 2's gives no tolerance. None of the three lists one on 160, 60, 30, 12 or 10 m.",
+ "sources": {
+  "1": {
+   "title": "IARU Region 1 HF Band Plan, effective from 16 Oct 2020",
+   "url": "https://www.iaru-r1.org/wp-content/uploads/2021/06/hf_r1_bandplan.pdf",
+   "within_khz": 20,
+   "within_from": "https://www.iaru-r1.org/about-us/committees-and-working-groups/emcomm/emergency-communications-frequencies/"
+  },
+  "2": {
+   "title": "IARU Region 2 Band Plan, September 2020",
+   "url": "https://www.iaru-r2.org/wp-content/uploads/2020/02/IARU-Region-2-Band-plan.pdf",
+   "within_khz": null
+  },
+  "3": {
+   "title": "IARU Region 3 Band Plan, R3-004 Rev. 2, November 2024",
+   "url": "https://iaru-r3.org/wp-content/uploads/2025/01/R3-004-Band-Plans-IARU-Region-3.pdf",
+   "within_khz": 5
+  }
+ },
+ "regions": {
+  "1": {
+   "80m": [
+    3760
+   ],
+   "40m": [
+    7110
+   ],
+   "20m": [
+    14300
+   ],
+   "17m": [
+    18160
+   ],
+   "15m": [
+    21360
+   ]
+  },
+  "2": {
+   "80m": [
+    3750,
+    3985
+   ],
+   "40m": [
+    7060,
+    7240,
+    7275
+   ],
+   "20m": [
+    14300
+   ],
+   "17m": [
+    18160
+   ],
+   "15m": [
+    21360
+   ]
+  },
+  "3": {
+   "80m": [
+    3600
+   ],
+   "40m": [
+    7110
+   ],
+   "20m": [
+    14300
+   ],
+   "17m": [
+    18160
+   ],
+   "15m": [
+    21360
+   ]
+  }
+ }
+}

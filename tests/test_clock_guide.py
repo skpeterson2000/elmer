@@ -129,7 +129,7 @@ def the_page():
           [k for k in shackclock.TURN_SCREENS + shackclock.PANELS if box(k)], [])
     clock = client.get("/clock").get_data(as_text=True)
     check("  and the clock is told",
-          ('"panels": {"beacons": false, "log": false, "parks": false}' in clock,
+          ('"panels": {"beacons": false, "parks": false}' in clock,
            '"screens": {"clouds": false, "moon": false, "quakes": false, "radar": false, "reach": false, "sky": false, "volcanoes": false}' in clock),
           (True, True))
     client.post("/api/settings", json={"clock_fetch": True})
@@ -159,9 +159,9 @@ new Promise(async resolve => {
   const note = id => { const n = document.getElementById(id).closest('.cg-sets').querySelector('.cg-saved');
                        return n ? {text: n.textContent, bad: n.classList.contains('bad')} : null; };
   out.needs_at_first = [...document.querySelectorAll('.cg-needs')].filter(p => !p.hidden).length;
-  document.getElementById('cg-clock_log').click();
-  await until(() => (note('cg-clock_log') || {}).text, 5000);
-  out.log = note('cg-clock_log');
+  document.getElementById('cg-clock_alert_tone').click();
+  await until(() => (note('cg-clock_alert_tone') || {}).text, 5000);
+  out.log = note('cg-clock_alert_tone');
   const partner = document.getElementById('cg-clock_eme_partner');
   partner.value = 'nowhere';
   partner.dispatchEvent(new Event('change'));
@@ -201,24 +201,34 @@ new Promise(async resolve => {
   const where = () => { try { return f.contentWindow.location.pathname + f.contentWindow.location.hash; } catch (e) { return ''; } };
   const ready = () => where() === '/clock' && f.contentWindow.ckFitted && f.contentDocument.querySelector('#ck-sky:not([hidden])');
   const seen = {};
+  // Its waits add up past the browser's sixty seconds, so on a busy run a
+  // slow step showed only as "the browser said nothing". It answers by
+  // itself at fifty-five instead, saying which step it was waiting on.
+  setTimeout(() => resolve(JSON.stringify(Object.assign(seen, {stalled: seen.step || 'the start'}))), 55000);
   f.src = '/api/ping';
   await until(() => where() === '/api/ping', 8000);
+  seen.step = 'the clock opening';
   f.contentWindow.location.href = '/clock';
   await until(ready, 15000);
+  seen.step = 'the sky panel tapped';
   f.contentDocument.querySelector('#ck-sky .body').click();
   await until(() => where().startsWith('/clock/guide'), 8000);
   seen.panel = where();
   // Once the page's own script is in: Back goes back in the history then.
   await until(() => f.contentDocument.readyState === 'complete' && f.contentDocument.getElementById('cg-back'), 8000);
+  seen.step = 'Back on the guide';
   f.contentDocument.getElementById('cg-back').click();
   await until(ready, 15000);
   seen.back = where();
   f.contentWindow.ckHeld = true; f.contentWindow.ckShow('map');
+  seen.step = 'About on the bar';
   f.contentDocument.getElementById('ck-about').click();
   await until(() => where().startsWith('/clock/guide'), 8000);
   seen.about = where();
+  seen.step = 'back from About';
   f.contentWindow.history.back();
   await until(ready, 15000);
+  seen.step = 'Return';
   f.contentDocument.getElementById('ck-return').click();
   await until(() => where() === '/api/ping', 8000);
   seen.returned = where();
@@ -257,11 +267,12 @@ def in_a_browser():
         post({"location": {"lat": 46.6, "lon": -94.3, "short": "Example", "grid": "EN26"}, "clock_band_spots": True})
         got = json.loads(_browser.evaluate(base + "/clock/guide", ON_THE_PAGE, width=1280, height=900, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")
-        check("pictures from outside off: the topics that need them say so", got.get("needs_at_first"), 5)
+        check("pictures from outside off: the topics that need them say so", got.get("needs_at_first"), 6)
         check("a switch changed: saved at once, and said", got.get("log"),
               {"text": "Saved. The clock follows it the next time it opens.", "bad": False})
-        check("  and it is off on the unit",
-              '<input type="checkbox" id="cg-clock_log" data-setting="clock_log">' in page("/clock/guide"), True)
+        check("  and it is on on the unit",
+              '<input type="checkbox" id="cg-clock_alert_tone" data-setting="clock_alert_tone" checked>' in page("/clock/guide"),
+              True)
         check("a sked partner that is not a grid square: refused, and why", got.get("partner"),
               {"text": "the sked partner is a grid square, like FN31 or FN31pr", "bad": True})
         check("pictures from outside on: the notes go", got.get("needs_after"), 0)
@@ -270,7 +281,7 @@ def in_a_browser():
 
         got = json.loads(_browser.evaluate(base + "/clock", ON_THE_CLOCK, width=1280, height=900, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")
-        check("with the log off, the parks and the beacons are there",
+        check("the parks and the beacons are there, and the log has left the clock for the alerts",
               [p in (got.get("fitted") or []) for p in ("ck-spots", "ck-beacons", "ck-log")], [True, True, False])
         check("  the parks marked on the map and counted by the bands",
               (got.get("pins", 0) > 0, got.get("pota", 0) > 0), (True, True))
@@ -281,7 +292,7 @@ def in_a_browser():
               [p in (got.get("fitted") or []) for p in ("ck-spots", "ck-beacons", "ck-log")], [False, False, False])
         check("  no parks on the map, and no parks box by the bands", (got.get("pins"), got.get("pota")), (0, 0))
         check("  and the bar has its About", got.get("about"), True)
-        post({"clock_parks": True, "clock_beacons": True, "clock_log": True})
+        post({"clock_parks": True, "clock_beacons": True})
 
         got = json.loads(_browser.evaluate(base + "/api/ping", ROUND_TRIP, width=1280, height=900, settle=0.5,
                                            cookies={"elmer_user": "1"}) or "{}")
@@ -289,6 +300,7 @@ def in_a_browser():
         check("  the page's Back comes to the clock again", got.get("back"), "/clock")
         check("  About on the map opens the map's topic", got.get("about"), "/clock/guide#topic-map")
         check("  and the clock's Return still goes to where it was opened from", got.get("returned"), "/api/ping")
+        check("  with no step left waiting", got.get("stalled"), None)
     finally:
         server.terminate()
         server.wait(timeout=10)

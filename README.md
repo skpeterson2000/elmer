@@ -269,12 +269,16 @@ outside switched on - to NOAA's map of HF absorption, on a plain map and with a 
 swallowing a band and to NOAA's radar round the QTH when there is rain or
 snow or lightning on it, or a warning out, with the warnings its NOAA
 Weather Radio would sound shaded on it where the NWS issued them and the
-lightning near and the warnings in the sky panel, to the whole world's cloud
+lightning near in the sky panel, to the whole world's cloud
 from NOAA's satellites, and to an earthquake from the USGS - one far off that a
 station could help with, on the reach map of the band that carries the path
 now, or one shaking the QTH, with the USGS's own map of the shaking and the
 bands that reach past it - and to a US volcano at WATCH or ORANGE the same way, with a topic on the Station clock page that teaches
-why it is there; it comes up over an idle kiosk after ten quiet minutes, never
+why it is there; in the corner where the log was, an alerts panel ranks the
+warnings, the quakes and the volcanoes into who may need a radio amateur
+now - red or amber at the top of the column when it is here or urgent - with
+the band that reaches each and the IARU emergency center of activity to
+listen on for its ITU Region, and it advises, never transmitting; it comes up over an idle kiosk after ten quiet minutes, never
 over an exam, a net or CW, and the clocks in the top bar open it on any
 page; opened by the Station clock button it is a page to look at, with a bar
 on the map to step between its screens, hold one, make the map large across

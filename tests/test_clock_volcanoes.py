@@ -21,7 +21,7 @@ What is being proved, and why:
   its age, logs a line and waits five minutes.
 - The route answers only with the pictures from outside and the volcanoes
   both on; the guide page has the topic, its switch and the USGS's words.
-- In a real browser the volcano takes its turn, drawn and named, the sky
+- In a real browser the volcano takes its turn, drawn and named, the alerts
   panel says it, and the page asks nothing of anywhere but the unit.
 
 Nothing here touches the network.
@@ -206,7 +206,8 @@ new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 200));
   const ready = () => ckVolcano() && ckVolcano().band && ckFarReach[ckVolcano().band];
   for (let i = 0; i < 100 && !(window.ckFitted && ready()); i++) { if (i % 8 === 7) await loadVolcanoes(); await nap(); }
-  const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).innerText || ''};
+  await loadAlerts();
+  const out = {screens: ckScreens(), sky: (document.querySelector('#ck-alerts .body') || {}).innerText || ''};
   const said = () => { const got = [], f = CanvasRenderingContext2D.prototype.fillText;
     CanvasRenderingContext2D.prototype.fillText = function (t, ...a) { got.push(String(t)); return f.call(this, t, ...a); };
     try { drawScreen(); } finally { CanvasRenderingContext2D.prototype.fillText = f; }
@@ -253,7 +254,7 @@ def in_a_browser():
         check("  saying where, its levels and since when, and the band",
               ("Great Sitkin" in words, "ORANGE" in words, "since July 23, 2021" in words, "carries the path from here now" in words),
               (True, True, True, True))
-        check("  the sky panel says it", "Great Sitkin volcano, Alaska, WATCH / ORANGE" in sky, True)
+        check("  the alerts panel says it", "Great Sitkin volcano, Alaska, WATCH / ORANGE" in sky, True)
         check("  nothing asked of anywhere but the unit, by the page", got.get("away"), [])
     finally:
         server.terminate()

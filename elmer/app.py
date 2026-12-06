@@ -35,7 +35,7 @@ from . import (
     activations, activationspdf, antenna_advice, antennapdf, autoplay, awardpdf, awards, bandpdf,
     bandplan, bench, bugreport, calibrate, callsign, celestial,
     bandsheet, certpdf, clouds, cohort, conductors, coursemap, cw, db, devreset,
-    diagnostics, difficulty, discovery, exams, explain, fieldkit,
+    alerts, diagnostics, difficulty, discovery, exams, explain, fieldkit,
     fieldreport, forecastlog, game, gating, geo, geocode, golf,
     golfmap, gps, groundwave, hall, host, ionosonde,
     landmarks, ledger, library, lightning, logbook, logs, mail, manuals, monitoring, nanovna,
@@ -1180,7 +1180,7 @@ def clock_page():
     return render_template("clock.html", clock24=bool(settings.get("clock24")),
                            local_first=on["clock_local_first"], night=on["clock_night"],
                            eme=on["clock_eme"], fetch=on["clock_fetch"], drap=on["clock_drap"],
-                           band_spots=on["clock_band_spots"],
+                           band_spots=on["clock_band_spots"], alert_tone=on["clock_alert_tone"],
                            reach_band=shackclock.reach_band(settings),
                            station_antenna=settings.get("station_antenna"),
                            screens={k[6:]: on["clock_" + k[6:]] for k in shackclock.TURN_SCREENS},
@@ -1207,6 +1207,9 @@ def clock_guide_page():
     settings = db.get_profile(connection)["settings"]
     # Part 97's own reason for the earthquakes topic, quoted from the copy ELMER ships.
     rule = explain.part97().get("97.403") or {}
+    # The log's line, which was a panel on the clock until the alerts took
+    # its place (Scott, 2026-12-06).
+    glance = logbook.glance(connection, datetime.now(timezone.utc))
     return render_template("clock_guide.html", on=shackclock.switches(settings),
                            rest=settings.get("rest_minutes", shackclock.REST_MINUTES),
                            rest_choices=shackclock.REST_CHOICES,
@@ -1216,6 +1219,7 @@ def clock_guide_page():
                            quake_far_mag=quakes.FAR_MAG, quake_past_mi=int(round(quakes.PAST_KM / quakes.KM_MI, -1)),
                            quake_unmapped_mi=quakes.UNMAPPED_MI, quake_small_mi=quakes.SMALL_MI,
                            quake_small_hours=quakes.SMALL_HOURS, volcano_near_mi=volcanoes.NEAR_MI,
+                           log_glance=glance, alert_severe=alerts.SEVERE,
                            **profile_block(connection))
 
 
@@ -1245,7 +1249,6 @@ def api_clock():
                     "phase": celestial.moon_phase(now)},
            "meteors": celestial.meteor_outlook(now),
            "beacons": shackclock.beacons_at(now),
-           "log": logbook.glance(connection, now),
            # The band the reach screen draws, so one picked on the Band Plan
            # from another screen reaches the clock within the minute.
            "reach_band": shackclock.reach_band(profile["settings"]),
@@ -1488,14 +1491,19 @@ def api_clock_warnings():
     minutes, and they are matched to the transmitter's counties and the QTH
     here. Once a month the transmitter list itself is read again."""
     connection = conn()
-    profile = db.get_profile(connection)
+    return jsonify(_clock_warnings(connection, db.get_profile(connection)))
+
+
+def _clock_warnings(connection, profile):
+    """The weather warnings for the clock, as /api/clock/warnings gives them
+    (and the alerts panel uses them)."""
     settings = profile["settings"]
     if not settings.get("clock_fetch"):
-        return jsonify({"on": False})
+        return {"on": False}
     here = _clock_place(connection, profile)
     tx = nwr.choose(here[0], here[1], settings.get("clock_nwr") or None) if here else None
     if tx is None:
-        return jsonify({"on": True, "covered": False, "located": here is not None})
+        return {"on": True, "covered": False, "located": here is not None}
     try:
         nwr.refresh()
     except Exception:
@@ -1507,7 +1515,7 @@ def api_clock_warnings():
            "tx": {k: tx[k] for k in ("call", "site", "freq", "mi", "bearing", "status", "chosen")},
            "alerts": [{k: a[k] for k in ("event", "severity", "headline", "onset", "ends", "over", "sender", "polygon", "ugc")}
                       for a in wxalerts.watched(got["alerts"], [c["same"] for c in covers], here[0], here[1])]}
-    return jsonify(out)
+    return out
 
 
 @app.route("/api/clock/quakes")
@@ -1519,19 +1527,27 @@ def api_clock_quakes():
     the path to a far one or past the edge of a near one's shaking, are
     worked out here (quakes.view)."""
     connection = conn()
-    profile = db.get_profile(connection)
+    return jsonify(_clock_quakes(connection, db.get_profile(connection)))
+
+
+def _clock_snap(here):
+    return propagation.snapshot(lat=here[0], lon=here[1]) if here else None
+
+
+def _clock_quakes(connection, profile, here=False, snap=None):
+    """The earthquakes for the clock, as /api/clock/quakes gives them."""
     settings = profile["settings"]
     on = shackclock.switches(settings)
     if not on["clock_fetch"] or not on["clock_quakes"]:
-        return jsonify({"on": False})
-    here = _clock_place(connection, profile)
+        return {"on": False}
+    here = _clock_place(connection, profile) if here is False else here
     got = quakes.current()
     lat, lon = here if here else (None, None)
-    snap = propagation.snapshot(lat=lat, lon=lon) if here else None
+    snap = snap if snap is not None else _clock_snap(here)
     out = quakes.view(got, lat, lon, snap, unit=settings.get("units"))
     out.update(on=True, ok=got["ok"], located=here is not None, error=got["error"],
                failing_since=got["failing_since"], age_minutes=got.get("age_minutes"))
-    return jsonify(out)
+    return out
 
 
 @app.route("/api/clock/volcanoes")
@@ -1542,18 +1558,43 @@ def api_clock_volcanoes():
     the band that carries the path to one at WATCH or ORANGE and up, are
     worked out here (volcanoes.view)."""
     connection = conn()
-    profile = db.get_profile(connection)
+    return jsonify(_clock_volcanoes(connection, db.get_profile(connection)))
+
+
+def _clock_volcanoes(connection, profile, here=False, snap=None):
+    """The volcanoes for the clock, as /api/clock/volcanoes gives them."""
     settings = profile["settings"]
     on = shackclock.switches(settings)
     if not on["clock_fetch"] or not on["clock_volcanoes"]:
-        return jsonify({"on": False})
-    here = _clock_place(connection, profile)
+        return {"on": False}
+    here = _clock_place(connection, profile) if here is False else here
     got = volcanoes.current()
     lat, lon = here if here else (None, None)
-    snap = propagation.snapshot(lat=lat, lon=lon) if here else None
+    snap = snap if snap is not None else _clock_snap(here)
     out = volcanoes.view(got, lat, lon, snap, unit=settings.get("units"))
     out.update(on=True, ok=got["ok"], located=here is not None, error=got["error"],
                failing_since=got["failing_since"], age_minutes=got.get("age_minutes"))
+    return out
+
+
+@app.route("/api/clock/alerts")
+def api_clock_alerts():
+    """The alerts panel: who may need a radio amateur now, ranked in the
+    tiers alerts.py prints, each with the band that reaches it from here now
+    and where to listen. Nothing is asked here that the clock's own sources
+    would not ask: it ranks what the weather warnings, the earthquakes and
+    the volcanoes hold (Scott, 2026-12-06; docs/plans/alerts.md)."""
+    connection = conn()
+    profile = db.get_profile(connection)
+    settings = profile["settings"]
+    if not settings.get("clock_fetch"):
+        return jsonify({"on": False})
+    here = _clock_place(connection, profile)
+    snap = _clock_snap(here)
+    out = alerts.assemble(_clock_warnings(connection, profile),
+                          _clock_quakes(connection, profile, here, snap),
+                          _clock_volcanoes(connection, profile, here, snap), snap, unit=settings.get("units"))
+    out.update(on=True, located=here is not None)
     return jsonify(out)
 
 
@@ -10670,6 +10711,10 @@ def api_settings():
         # The station clock in shades of red only, to keep the eyes' dark
         # adaptation in a shack at night.
         settings["clock_night"] = bool(body["clock_night"])
+    if "clock_alert_tone" in body:
+        # A neutral tone when an alert of the first two tiers first comes
+        # (alerts.py), off unless switched on: sound is the operator's.
+        settings["clock_alert_tone"] = bool(body["clock_alert_tone"])
     if "clock_cycle" in body:
         # The old single switch for the screens in turn, still taken: it
         # sets every one of them (shackclock.switches), and a screen's own
