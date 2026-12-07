@@ -1113,7 +1113,9 @@ function reachAt(d, lat, lon) {
   const fy = (d.lat0 - lat) / d.step, fx = ((((lon - d.lon0) % 360) + 360) % 360) / d.step;
   const y1 = Math.floor(fy), x1 = Math.floor(fx), ty = fy - y1, tx = fx - x1;
   const rows = d.rows, cols = d.cols, c = d.cells;
-  const cell = (r, k) => c[Math.min(rows - 1, Math.max(0, r)) * cols + (((k % cols) + cols) % cols)];
+  // The world's grid runs on round the world; a window's stops at its edge.
+  const col = d.window ? k => Math.min(cols - 1, Math.max(0, k)) : k => ((k % cols) + cols) % cols;
+  const cell = (r, k) => c[Math.min(rows - 1, Math.max(0, r)) * cols + col(k)];
   const row = r => cubic(cell(r, x1 - 1), cell(r, x1), cell(r, x1 + 1), cell(r, x1 + 2), tx);
   return Math.max(0, Math.min(100, cubic(row(y1 - 1), row(y1), row(y1 + 1), row(y1 + 2), ty)));
 }
@@ -1141,6 +1143,92 @@ function reachField(d, rgb) {
   return field;
 }
 
+/* Drawn near, a reach map is asked again for the part in view at a finer
+   step, as the Band Plan's is once its zoom settles (bandplan.js,
+   bpRefine): the same band, for the same antenna, over the view and a fifth
+   more each way. Until it comes, and wherever the view has moved past it,
+   the whole world's five-degree cells are drawn, scaled up. Asked once the
+   map has been still a moment, never while it is being dragged, and only
+   for the screen showing - on demand, as a Pi's work should be. */
+const FINE_FROM = 1.8;              // nearer than this, the view is asked for (the Band Plan's)
+let ckFine = null, ckFineTimer = null, ckFineAsking = '';
+function ckFineCovers(d, v) {
+  const halfLat = 90 / v.zoom, spanLon = 360 / v.zoom, top = d.lat0, bottom = d.lat0 - (d.rows - 1) * d.step;
+  if (top < Math.min(v.lat + halfLat, 89.5) - 0.01 || bottom > Math.max(v.lat - halfLat, -89.5) + 0.01) return false;
+  const dl = ((((v.lon - spanLon / 2) - d.lon0) % 360) + 360) % 360;
+  return dl + spanLon <= (d.cols - 1) * d.step + 0.01;
+}
+// The finer grid for this screen's band and view, or null; asked for when it is not in hand.
+function ckFineFor(screen, band, base) {
+  const v = ckView;
+  if (v.zoom < FINE_FROM || !band || !base || base.spots_only) return null;
+  const f = ckFine;
+  if (f && f.screen === screen && f.band === band && f.base === base && ckFineCovers(f.d, v)) return f;
+  if (!ckDrag) {
+    clearTimeout(ckFineTimer);
+    ckFineTimer = setTimeout(() => ckRefine(screen, band, base), 400);
+  }
+  return null;
+}
+async function ckRefine(screen, band, base) {
+  if (ckScreen !== screen || ckDrag) return;
+  const v = Object.assign({}, ckView);
+  if (v.zoom < FINE_FROM) return;
+  const spanLon = 360 / v.zoom, spanLat = 180 / v.zoom;
+  const ask = Object.assign(ckReachQuestionFor(band), {
+    top: Math.min(89.5, v.lat + spanLat * 0.6).toFixed(2), bottom: Math.max(-89.5, v.lat - spanLat * 0.6).toFixed(2),
+    left: (v.lon - spanLon * 0.6).toFixed(2), span: Math.min(360, spanLon * 1.2).toFixed(2),
+    step: v.zoom >= 6 ? 0.5 : v.zoom >= 3 ? 1 : 2.5});
+  const key = JSON.stringify(ask);
+  if (ckFineAsking === key) return;
+  ckFineAsking = key;
+  try {
+    const d = await (await fetch('/api/bandplan/reach?' + new URLSearchParams(ask), {cache: 'no-store'})).json();
+    // An answer for a map changed while it was on its way is not this map.
+    if (!d.ok || ckScreen !== screen) return;
+    ckFine = {screen, band, base, d, field: null};
+    drawScreen();
+  } catch (e) {
+    console.warn('station clock: the finer reach map did not answer; the whole world\'s stands: ' + e);
+  } finally {
+    if (ckFineAsking === key) ckFineAsking = '';
+  }
+}
+// The finer grid as a picture, three pixels a cell, in the band's color as reachField draws.
+function fineField(d, rgb) {
+  const W = Math.max(2, Math.min(900, (d.cols - 1) * 3)), H = Math.max(2, Math.min(600, (d.rows - 1) * 3));
+  const spanLon = (d.cols - 1) * d.step, spanLat = (d.rows - 1) * d.step;
+  const field = document.createElement('canvas');
+  field.width = W; field.height = H;
+  const fx = field.getContext('2d'), px = fx.createImageData(W, H);
+  for (let i = 0; i < H; i++) {
+    for (let j = 0; j < W; j++) {
+      const v = reachAt(d, d.lat0 - (i + 0.5) / H * spanLat, d.lon0 + (j + 0.5) / W * spanLon), k = 4 * (i * W + j);
+      if (v < 1) continue;
+      const t = v / 100, lift = Math.max(0, t - 0.7) / 0.3 * 0.35;
+      px.data[k] = rgb[0] + (255 - rgb[0]) * lift; px.data[k + 1] = rgb[1] + (255 - rgb[1]) * lift;
+      px.data[k + 2] = rgb[2] + (255 - rgb[2]) * lift; px.data[k + 3] = Math.round(255 * reachAlpha(t));
+    }
+  }
+  fx.putImageData(px, 0, 0);
+  return field;
+}
+/* A band's reach on the map: the finer grid where it is in hand for the
+   view, else the whole world's. The window is drawn where it is in the
+   world's own x, and once more a world to the left, so a window past the
+   date line runs on across it. */
+function ckReachLay(ctx, w, h, screen, band, base, coarse) {
+  const fine = ckFineFor(screen, band, base);
+  ctx.imageSmoothingEnabled = true;
+  if (!fine) { ckWorld(ctx, w, () => ctx.drawImage(coarse(), 0, 0, w, h), h); return false; }
+  const d = fine.d;
+  if (!fine.field) fine.field = fineField(d, hexRGB(BAND_COLOR[band]));
+  const x = (d.lon0 + 180) / 360 * w, y = (90 - d.lat0) / 180 * h;
+  const fw = (d.cols - 1) * d.step / 360 * w, fh = (d.rows - 1) * d.step / 180 * h;
+  ckWorld(ctx, w, () => { ctx.drawImage(fine.field, x, y, fw, fh); ctx.drawImage(fine.field, x - w, y, fw, fh); }, h);
+  return true;
+}
+
 function drawReach() {
   drawMap();
   const {ctx, w, h, canvas} = ckCanvas.last;
@@ -1152,9 +1240,7 @@ function drawReach() {
   const fill = 'rgb(' + rgb.join(',') + ')';
   let count = 0;
   if (!d.spots_only) {
-    if (!ckReachField) ckReachField = reachField(d, rgb);
-    ctx.imageSmoothingEnabled = true;
-    ckWorld(ctx, w, () => ctx.drawImage(ckReachField, 0, 0, w, h), h);
+    ckReachLay(ctx, w, h, 'reach', key, d, () => ckReachField || (ckReachField = reachField(d, rgb)));
   } else if (ckSpots) {
     // Who is on the band: a dot for a station heard here, a tree for a park.
     const s = Math.max(4, w / 160), now = Date.now() / 1000;
@@ -1861,9 +1947,7 @@ async function ckFarReachLoad(band) {
 function ckFarReachDraw(ctx, w, h, band) {
   const r = band && ckFarReach[band];
   if (!r) return false;
-  if (!r.field) r.field = reachField(r.d, hexRGB(BAND_COLOR[band]));
-  ctx.imageSmoothingEnabled = true;
-  ckWorld(ctx, w, () => ctx.drawImage(r.field, 0, 0, w, h), h);
+  ckReachLay(ctx, w, h, ckScreen, band, r.d, () => r.field || (r.field = reachField(r.d, hexRGB(BAND_COLOR[band]))));
   return true;
 }
 

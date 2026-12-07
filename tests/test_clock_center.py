@@ -27,6 +27,9 @@ are watching, without moving):
   the place under the pointer, and kept; two fingers spread draw it
   nearer again; and then a drag down moves it north. A right double-click
   puts it back on the QTH, whole.
+- The reach map drawn near is asked again for the part in view at a finer
+  step than the world's five degrees, for the same band, and drawn in
+  place of the world's cells; whole, nothing more is asked.
 - Laid over a page, as a screen saver: the right-button drag, the two
   fingers and the wheel move the map, and a band tapped shows its reach,
   and none of them goes back to the page; a one-finger tap on the map, or a left
@@ -204,6 +207,17 @@ new Promise(async (resolve0) => {
   await nap(300);
   rightDrag(window, c, 0.5, 0.75);
   await nap(500);
+  // The reach map: whole, nothing more is asked; three times as near, the view at a finer step.
+  await until(() => ckReach && ckReach.ok, 15000);
+  ckShow('reach');
+  await nap(900);
+  seen.reachWhole = ckFine === null;
+  ckCenters.reach = {lon: -94, lat: 40, zoom: 3};
+  drawScreen();
+  await until(() => ckFine && ckFine.screen === 'reach', 15000);
+  const f = ckFine;
+  seen.fine = f ? [f.d.window, f.d.step < 5, f.band === ckReach.band_key, ckFineCovers(f.d, ckViewOf('reach'))] : null;
+  seen.fineDrawn = f ? ckFineFor('reach', ckReach.band_key, ckReach) === f : null;
   resolve(JSON.stringify(seen));
   } catch (e) { resolve(JSON.stringify({error: String(e && e.stack || e)})); }
 })
@@ -315,6 +329,10 @@ def in_a_browser():
         check("  near, dragged a fifth of the height down: 12 degrees north", got.get("north"), [-139, 12, 3])
         check("  a right double-click: back on the QTH, whole", got.get("double"), [True, [-94, 0, 1]])
         check("  kept for the account, to the whole degree", centers(), {"map": {"lon": 176, "lat": 0, "zoom": 1}})
+        check("the reach map whole: nothing more asked", got.get("reachWhole"), True)
+        check("  three times as near: the view asked at a finer step, for the same band, covering it",
+              got.get("fine"), [True, True, True, True])
+        check("  and drawn in place of the world's cells", got.get("fineDrawn"), True)
         post({"clock_centers": None})
         got = json.loads(_browser.evaluate(base + "/clock", OVER, width=1300, height=760, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")

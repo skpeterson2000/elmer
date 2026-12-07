@@ -3913,9 +3913,16 @@ y for a whole-world picture or line, translated and scaled onto the view
 as many times side by side as it takes to cover the map (`ckWorld`, whose
 lines are set divided by its scale so a coast stays a hairline), and a
 mark or a word is placed at its x and y on the view once (`ckX`, `ckY`),
-so marks and words stay their own size when the world is drawn near. The
-reach map is not asked again for a finer grid when drawn near, as the
-Band Plan's is; its cells are scaled up. Over a page, where a press
+so marks and words stay their own size when the world is drawn near. A
+reach map drawn 1.8 times as near or more - the Reach screen's, a far
+quake's, a volcano's - is asked again for the part in view and a fifth
+more each way at a finer step, as the Band Plan's is (`ckRefine`, the
+same route with a window, the same band and antenna; the route's cap of
+4000 cells makes it 2.5 degrees up to 6 times as near and a degree
+past). It is asked once the map has been still 400 ms, never mid-drag,
+for the screen showing only, and drawn in place of the world's cells
+wherever it covers the view; until it comes, or once the view has moved
+past it, the five-degree cells are drawn, scaled up. Over a page, where a press
 goes back to the page, the drag and a band tapped are the exceptions; one
 finger on the map waits 300 ms for a second before it goes back. The
 seam moves to the QTH's antipode - from Minnesota, through India - which
