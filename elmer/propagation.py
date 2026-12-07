@@ -1488,6 +1488,19 @@ def reach_map(mhz, lat, lon, snap, step=REACH_STEP, when=None, watts=100.0, wind
                             hmf2=hmf2, noise_sun_deg=elev_far, when=when,
                             lat=far_lat)["margin_db"]
         return max(0.0, min(1.0, (margin + REACH_SHORT_DB) / (SKY_SOLID_DB + REACH_SHORT_DB)))
+
+    def heard_both(path_km, hops, elev_mid, elev_far, far_lat):
+        """One way, your signal heard over the noise where it lands. The
+        round trip is a contact, so the reply has to be heard too: a
+        station like yours at the far end - the same watts and mode; your
+        antenna's pattern counts on the way back, receiving as it sends -
+        heard over the noise here, which at night on the low bands can be
+        far worse than theirs (Scott, 2026-12-07: "round-trip
+        communications, not just what should work at the volcano")."""
+        out = heard(path_km, hops, elev_mid, elev_far, far_lat)
+        if mode == "round":
+            out = min(out, heard(path_km, hops, elev_mid, elev_here, lat))
+        return out
     # The layer's shape, from the sonde's three numbers: the ceiling for a
     # hop of any length is foF2 times this factor - 1 straight up, the
     # station's own M(3000) at 3000 km - and a near-vertical hop crosses
@@ -1548,7 +1561,7 @@ def reach_map(mhz, lat, lon, snap, step=REACH_STEP, when=None, watts=100.0, wind
                         # one hop: open past the skip's near edge, closing at the
                         # furthest a hop lands - both edges soft
                         gate = (_soft(km, skip) if skip > 0 else 1.0) * _soft(km, far, inside_below=False)
-                        score = rate(km) * gate * (weigh(km, bearing) if weigh else 1.0) * heard(km, 1, elev, elev_far, glat)
+                        score = rate(km) * gate * (weigh(km, bearing) if weigh else 1.0) * heard_both(km, 1, elev, elev_far, glat)
                     if km > far * (1 - REACH_EDGE):
                         # several hops: each leg has to clear the skip and land
                         # inside a hop; each hop past the first is paid for
@@ -1556,7 +1569,7 @@ def reach_map(mhz, lat, lon, snap, step=REACH_STEP, when=None, watts=100.0, wind
                         leg = km / n
                         gate = (_soft(leg, skip) if skip > 0 else 1.0) * _soft(leg, far, inside_below=False)
                         multi = (rate(leg) * gate * (REACH_HOP_COST ** (n - 1))
-                                 * (weigh(leg, bearing) if weigh else 1.0) * heard(km, n, elev, elev_far, glat))
+                                 * (weigh(leg, bearing) if weigh else 1.0) * heard_both(km, n, elev, elev_far, glat))
                         score = max(score, multi)
                 # The long way round. A path does not stop at the edge of
                 # the map or at the antipode: past it the signal carries on
@@ -1580,7 +1593,7 @@ def reach_map(mhz, lat, lon, snap, step=REACH_STEP, when=None, watts=100.0, wind
                         gate = (_soft(leg, skip_l) if skip_l > 0 else 1.0) * _soft(leg, far, inside_below=False)
                         back = (bearing + 180.0) % 360.0
                         the_long = (rate(leg, fof2_l, elev_l) * gate * (REACH_HOP_COST ** (n - 1))
-                                    * (weigh(leg, back) if weigh else 1.0) * heard(long_km, n, elev_l, elev_far, glat))
+                                    * (weigh(leg, back) if weigh else 1.0) * heard_both(long_km, n, elev_l, elev_far, glat))
                         if the_long > score:
                             score = the_long
                             via_long = True

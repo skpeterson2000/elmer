@@ -1642,7 +1642,7 @@ The reach map is a forecast; spots are what is happening. Two kinds go on it, bo
 
 **A tree opens its park.** Pressing one shows the park's card under the map, and it is the POTA / SOTA page's own card: it moved to `parkcard.js`, which both pages load, so the two pages cannot describe one park two ways. On the Band Plan the card names the spots where people set up rather than offering them as buttons, because the buttons set the POTA page's printed sheet and there is no sheet here. A press is a pointer that went down and came up within a few pixels on a tree; the end of a drag is not one, and a press on a tree is not counted toward the map's double-tap zoom. The card links out to POTA's own pages - the park's, and from a spot the activator's profile - as buttons that open beside ELMER rather than in place of it, since on a full-screen unit there may be no way back but the window's own close; a summit gets no POTA link. Spotting to POTA is not offered from this card. It was left unbuilt at first, as ELMER's first write to POTA, which publishes no terms for it; it is built now for the activator's own spot, from the log, on two presses with every field shown first (see *Spotting, and the zone*), and nowhere else. Reading the card asks the program for the park's record, which is what picking a park has always done, so it adds nothing to *What leaves a unit*.
 
-**The map's number at a spot.** Hovering a tree or a dot says what the map holds at that point: `reachAt`, the same cubic read of the grid the drawing uses, from the zoomed window's finer grid where it covers the spot. So it is whatever the map is - one way or the round trip, the panel's watts and emission, the hour shown - and the card says which. It is named as the map's score out of 100 with the guide's words for its bands (80 and over about as good as the model gets, 60 good, 35 fair, 20 poor, under that all but shut), never as a probability: nothing measured it, and ELMER puts a sample size beside anything that is measured. The round trip runs the panel's own power both ways, so a park on 10 W is rated as if it answered on the panel's figure. The spot's mode is not used to recompute it - that would be a fetch per hover - but where it differs from the panel's, the card says so and which mode to set; CW rated as SSB is about 14 dB short (3 dB in 500 Hz against 10 dB in 2.4 kHz). Nothing on 6 m and 2 m, where there is no forecast to read.
+**The map's number at a spot.** Hovering a tree or a dot says what the map holds at that point: `reachAt`, the same cubic read of the grid the drawing uses, from the zoomed window's finer grid where it covers the spot. So it is whatever the map is - one way or the round trip, the panel's watts and emission, the hour shown - and the card says which. It is named as the map's score out of 100 with the guide's words for its bands (80 and over about as good as the model gets, 60 good, 35 fair, 20 poor, under that all but shut), never as a probability: nothing measured it, and ELMER puts a sample size beside anything that is measured. The round trip runs the panel's own power both ways, so a park on 10 W is rated as if it answered on the panel's figure, and hears the reply over the noise at your end as well as your call over theirs. The spot's mode is not used to recompute it - that would be a fetch per hover - but where it differs from the panel's, the card says so and which mode to set; CW rated as SSB is about 14 dB short (3 dB in 500 Hz against 10 dB in 2.4 kHz). Nothing on 6 m and 2 m, where there is no forecast to read.
 
 **POTA** costs nothing new. `spotlog` already samples the activator feed every twenty minutes for the park records; it now keeps the latest batch whole, in memory, with each spot's position (the park's, as the feed gives it), band and expiry. A spot past its expiry is gone, and a batch over ninety minutes old is treated as none - a unit that lost its network an hour ago is not shown an hour-old sky as now. The sampler's failures are logged once and its recovery once, instead of on every twenty-minute try.
 
@@ -3831,6 +3831,29 @@ What a line shows is words, not the number, since the number is the
 model's and not a chance anybody measured. The quake shaking the QTH keeps
 `path_bands` past the shaking: its bands are about getting out of the
 shaken area, not about a far place.
+
+**The round trip, not one way** (Scott, 2026-12-07, over Great Sitkin on
+a December morning: "the calculation should be for round-trip
+communications, not just what should work at the volcano"). One way, the
+map asks whether your signal is heard there: the sky at the path's
+midpoint, the noise where it lands. A station that can help has to hear
+the reply too. So the far places are scored, and their maps drawn, with
+the reach map's round trip, which read the sun at both ends for the D
+layer the path crosses near each, and now also hears the reply: a station
+like yours at the far end - the same watts and mode, your antenna's
+pattern counting on the way back, receiving as it sends - over the noise
+at your QTH, the worse of the two legs ruling (`heard_both`). That morning
+one way listed 60 m, 80 m and 160 m; the round trip, the sun up over
+Minnesota and absorbing the low bands at this end, leaves 60 m alone, and
+20 m opens to the Aleutians after midday, as it does. The Band Plan's
+round trip gains the reply's noise too. Beside it the bands panel can say
+20 m Excellent, rightly: it rates each band from here in its best
+direction - 20 m that morning was open east and south, the map scoring 96
+out to 2,500 km - and the volcano is one path, in the dark. So the far
+screens say which of the bands the panel calls good or better carry no
+contact there now ("Open from here, but not both ways there now: 20 m and
+17 m"), and the two read as two answers, not as the screen disagreeing
+with itself.
 
 **Where to listen** is the IARU's emergency centers of activity, for the
 ITU Region of the place in trouble, on the best band that has one (data/

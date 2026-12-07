@@ -293,8 +293,9 @@ the clock's world maps comes centered on the QTH, and can be dragged -
 the right mouse button, or two fingers - to center it anywhere else, and
 drawn up to eight times nearer by the wheel or a pinch, each screen
 keeping its own for the account. Each alert line lists every band that
-reaches the place from here now, best chance first, scored by the reach
-map itself at the place for the station antenna, in words: good, fair,
+carries a contact with the place from here now, both ways, best chance
+first, scored by the reach map's round trip at the place for the station
+antenna, in words: good, fair,
 worth trying. Against burn-in, the clock drifts a pixel or two a minute
 and is mirrored every other hour, and its night vision can come on by
 itself from sunset to sunrise or between hours chosen.

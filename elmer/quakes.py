@@ -339,14 +339,16 @@ def _bands(km, snap, unit=None):
 
 def _reach_here(mhz, lat, lon, snap, at_lat, at_lon, station=None, when=None):
     """The reach map's score for a band at one place, from a window of a few
-    cells round it - the map the far screen and the reach screen draw, for
-    the station antenna as they draw it, read where the place is."""
+    cells round it - the map the far screen draws, for the station antenna
+    as it draws it, read where the place is. The round trip, not one way:
+    a station there has to be heard here as well as hear you, with the sun
+    at both ends and the noise at both (Scott, 2026-12-07)."""
     from . import antenna_advice, patterns, propagation
     antenna = patterns.station_reach_antenna(station, mhz)
     watts = 100.0 * (10.0 ** (-antenna_advice.DUCK_LOSS_DB / 10.0) if antenna and station["kind"] == "duck" else 1.0)
     top = max(-89.0, min(89.0, at_lat + 1.0))
     made = propagation.reach_map(mhz, lat, lon, snap, step=1.0, window=(top, top - 2.0, at_lon - 1.0, 2.0),
-                                 watts=watts, antenna=antenna, describe=False, when=when)
+                                 watts=watts, antenna=antenna, mode="round", describe=False, when=when)
     cells, cols = made["cells"], made["cols"]
     r = max(0, min(made["rows"] - 1, round((made["lat0"] - at_lat) / made["step"])))
     c = max(0, min(cols - 1, round(((at_lon - made["lon0"]) % 360) / made["step"])))
@@ -368,9 +370,10 @@ def reach_words(score):
 
 
 def far_reach(key, lat, lon, snap, at_lat, at_lon, station=None, when=None):
-    """Every amateur HF band that reaches a far place from here now, best
-    chance first, as [{band, score, words}]: each scored by the reach map
-    itself where the place is, for the station antenna, so that what a line
+    """Every amateur HF band that carries a contact with a far place from
+    here now, both ways, best chance first, as [{band, score, words}]: each
+    scored by the reach map's round trip where the place is, for the
+    station antenna, so that what a line
     says and the map drawn for it cannot disagree (Scott, 2026-12-06: an
     alert named 12 m, nearly closed here, where the reach map showed 40 m
     covering the place - the line had taken the band rated best at the QTH,

@@ -1203,7 +1203,7 @@ async function ckRefine(screen, band, base) {
   const v = Object.assign({}, ckView);
   if (v.zoom < FINE_FROM) return;
   const spanLon = 360 / v.zoom, spanLat = 180 / v.zoom;
-  const ask = Object.assign(ckReachQuestionFor(band), {
+  const ask = Object.assign(ckReachQuestionFor(band, screen === 'quake' || screen === 'volcano'), {
     top: Math.min(89.5, v.lat + spanLat * 0.6).toFixed(2), bottom: Math.max(-89.5, v.lat - spanLat * 0.6).toFixed(2),
     left: (v.lon - spanLon * 0.6).toFixed(2), span: Math.min(360, spanLon * 1.2).toFixed(2),
     step: v.zoom >= 6 ? 0.5 : v.zoom >= 3 ? 1 : 2.5});
@@ -2128,7 +2128,7 @@ async function loadQuakes() {
 // The reach map of a band that carries the path to a far quake or volcano,
 // asked of the unit as for the focal band, and kept ten minutes.
 async function ckFarReachLoad(band) {
-  const ask = ckReachQuestionFor(band), key = JSON.stringify(ask), had = ckFarReach[band];
+  const ask = ckReachQuestionFor(band, true), key = JSON.stringify(ask), had = ckFarReach[band];
   if (had && had.ask === key && Date.now() - had.at < 10 * 60 * 1000) return;
   try {
     const d = await (await fetch('/api/bandplan/reach?' + new URLSearchParams(ask), {cache: 'no-store'})).json();
@@ -2145,10 +2145,30 @@ function ckFarReachDraw(ctx, w, h, band) {
 }
 
 // The reach map is asked for the quake's band as for the focal band.
-function ckReachQuestionFor(band) {
+/* The question for a band's map. A far quake's or volcano's is the round
+   trip - a contact, heard both ways, which is what its words are scored on
+   (quakes.far_reach) - so the map drawn and the bands listed agree. */
+/* The bands the bands panel calls good or better now that carry no contact
+   with a far place: the panel rates each band from here in its best
+   direction, and a far place is one path, which may be in the dark when the
+   band is wide open the other way. Said on the far screens, so a panel
+   saying 20 m Excellent beside a volcano reached only on 60 m reads as two
+   answers to two questions, not as one screen disagreeing with itself
+   (Scott, 2026-12-07). */
+function ckOpenNotThere(reach) {
+  if (!ckOutlook || !ckOutlook.ok) return null;
+  const there = new Set((reach || []).map(r => bandKey(r.band)));
+  const open = (ckOutlook.bands || []).filter(b => b.mhz < 30 && ((b.now && b.now.score) || 0) >= 60
+                                               && !there.has(bandKey(b.band))).map(b => bandWords(bandKey(b.band)));
+  if (!open.length) return null;
+  const list = open.length > 1 ? open.slice(0, -1).join(', ') + ' and ' + open[open.length - 1] : open[0];
+  return 'Open from here, but not both ways there now: ' + list;
+}
+
+function ckReachQuestionFor(band, round) {
   const was = ckReachBand;
   ckReachBand = band;
-  try { return ckReachQuestion(); } finally { ckReachBand = was; }
+  try { return Object.assign(ckReachQuestion(), round ? {mode: 'round'} : {}); } finally { ckReachBand = was; }
 }
 
 // A ShakeMap's contours, whole levels only, in the USGS's own colors, each
@@ -2197,7 +2217,7 @@ function drawQuake() {
 function drawQuakeFar(q) {
   drawMap();
   const {ctx, w, h, canvas} = ckCanvas.last;
-  canvas.setAttribute('aria-label', 'An earthquake far from here, and where the band that reaches it carries from here now');
+  canvas.setAttribute('aria-label', 'An earthquake far from here, and where the band that carries a contact there both ways reaches now');
   const X = ckX(w), Y = ckY(h);
   ckFarReachDraw(ctx, w, h, q.band);
   drawContours(ctx, q.contours, X, Y, w, h, 1.2);
@@ -2213,11 +2233,12 @@ function drawQuakeFar(q) {
     esc0(q.place) + (q.km != null ? ', ' + kmWords(q.km) + ' ' + compass(q.bearing) + ' from here' : '') + ', ' + agoWords(q.hours),
     q.pager && q.pager !== 'green' ? 'USGS PAGER: ' + PAGER_WORDS[q.pager] + (q.tsunami ? '; the tsunami flag is up' : '')
       : q.tsunami ? 'The tsunami flag is up' : null,
-    q.reach && q.reach.length ? 'From here now: ' + reachList(q.reach, short ? 3 : 5) + '. Drawn: ' + bandWords(q.band)
-      : q.km != null ? 'No band reaches it from here just now' : null,
+    q.reach && q.reach.length ? 'Round trip now: ' + reachList(q.reach, short ? 3 : 5) + '. Drawn: ' + bandWords(q.band)
+      : q.km != null ? 'No band carries a contact there just now' : null,
+    ckOpenNotThere(q.reach),
     short ? null : {text: 'Where phones and the internet are down, a station that can be reached is worth having on the air: ' +
       'to listen, to relay, to carry a welfare message. Drawn is where ' + (q.band ? bandWords(q.band) : 'the band') +
-      ' reaches from here, brighter where it is better, and where the quake struck' + (q.contours ? ', with the USGS\'s shaking in rings' : '') + '.', small: true},
+      ' carries a contact both ways from here now, brighter where it is better, and where the quake struck' + (q.contours ? ', with the USGS\'s shaking in rings' : '') + '.', small: true},
     {text: 'USGS, read ' + (ckQuakes.age_minutes ? ageWords(ckQuakes.age_minutes) + ' ago' : 'just now') +
       (short ? '; drawn by ELMER' : '. Drawn by ELMER from the USGS\'s data; not an official product.'), small: true}];
   quakeWordsBox(ctx, w, h, words, [[X(q.lon), Y(q.lat)]].concat(ckClock && ckClock.located ? [[X(ckClock.lon), Y(ckClock.lat)]] : []));
@@ -2354,7 +2375,7 @@ const levelWords = v => [v.alert, v.color].filter(Boolean).join(' / ');
 function drawVolcano(v) {
   drawMap();
   const {ctx, w, h, canvas} = ckCanvas.last;
-  canvas.setAttribute('aria-label', 'A volcano the USGS has raised to ' + levelWords(v) + ', and where the band that reaches it carries from here now');
+  canvas.setAttribute('aria-label', 'A volcano the USGS has raised to ' + levelWords(v) + ', and where the band that carries a contact there both ways reaches now');
   const X = ckX(w), Y = ckY(h);
   ckFarReachDraw(ctx, w, h, v.band);
   (ckVolcanoes.marked || []).forEach(m => m.vnum !== v.vnum &&
@@ -2374,8 +2395,9 @@ function drawVolcano(v) {
   const words = [{text: 'Volcano: ' + esc0(v.name), big: true},
     (v.region ? esc0(v.region) : 'The US') + (v.km != null ? ', ' + kmWords(v.km) + ' ' + compass(v.bearing) + ' from here' : ''),
     'USGS: ' + (v.alert ? v.alert : '') + (v.alert && v.color ? '; aviation color code ' : '') + (v.color || '') + since,
-    v.reach && v.reach.length ? 'From here now: ' + reachList(v.reach, short ? 3 : 5) + '. Drawn: ' + bandWords(v.band)
-      : v.km != null ? 'No band reaches it from here just now' : null,
+    v.reach && v.reach.length ? 'Round trip now: ' + reachList(v.reach, short ? 3 : 5) + '. Drawn: ' + bandWords(v.band)
+      : v.km != null ? 'No band carries a contact there just now' : null,
+    ckOpenNotThere(v.reach),
     short || !meaning ? null : {text: v.alert + ', in the USGS\'s words: "' + meaning + '"', small: true},
     short || !syn ? null : {text: esc0(syn), small: true},
     {text: 'USGS volcano notice' + (v.sent ? ' of ' + when(v.sent) : '') +
@@ -2452,9 +2474,9 @@ function alertLine(i) {
   else if (i.band) {
     const listen = i.listen ? '; listen on ' + khzWords(i.listen) + (i.listen.band !== i.band ? ' (' + bandWords(i.listen.band) + ')' : '') : '';
     // Every band the reach map scores there, best chance first (quakes.far_reach).
-    how = i.reach && i.reach.length ? 'From here now: ' + reachList(i.reach, ckShort() ? 3 : 5) + listen
+    how = i.reach && i.reach.length ? 'Round trip now: ' + reachList(i.reach, ckShort() ? 3 : 5) + listen
       : (i.mmi_here ? 'Past the shaking, ' : '') + bandWords(i.band) + ' reaches it now' + listen;
-  } else if (i.km != null && !i.unmapped && i.kind !== 'weather') how = 'No band reaches it from here just now';
+  } else if (i.km != null && !i.unmapped && i.kind !== 'weather') how = 'No band carries a contact there just now';
   return '<div class="ck-alert-line ' + cls + '"' + (i.screen ? ' data-screen="' + esc(i.screen) + '"' : '') + '>' + what +
     (how ? '<br><span class="ck-alert-how">' + how + '</span>' : '') + '</div>';
 }

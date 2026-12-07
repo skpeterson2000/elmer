@@ -19,6 +19,16 @@ What is being proved, and why:
 - The regression, fixed in time: Jamaica at 03:00 UTC from Minnesota,
   where the old choice was 20 m and the map's best is 40 m, said on a
   storm's line and a GDACS line by alerts.assemble.
+- The round trip, not one way (Scott, 2026-12-07: "the calculation should
+  be for round-trip communications, not just what should work at the
+  volcano"): a band is listed only if a station there would be heard here
+  as well as hear you - the sun read at both ends, and the reply heard
+  over the noise at the QTH. The regression: Great Sitkin from Minnesota
+  at 14:09 UTC, the sun just up here and the Aleutians in the dark, with a
+  screwdriver at 40 ft. One way listed 60 m, 80 m and 160 m; the morning
+  absorption at this end leaves 60 m alone worth trying. No band scores
+  better round trip than one way, and on the afternoon 20 m opening to
+  Alaska it is listed.
 - The station antenna is the one the reach screen draws for: a dipole
   gives other scores than the sky alone, and an answer kept for one is not
   given for the other.
@@ -53,7 +63,7 @@ def check(label, got, want):
         FAILS.append(label)
 
 
-def direct(mhz, at, station=None, when=NIGHT):
+def direct(mhz, at, station=None, when=NIGHT, mode="round"):
     """The reach map read at a place the long way: the whole description
     drawn, the cell nearest the place."""
     from elmer import antenna_advice, patterns, propagation
@@ -61,7 +71,7 @@ def direct(mhz, at, station=None, when=NIGHT):
     watts = 100.0 * (10.0 ** (-antenna_advice.DUCK_LOSS_DB / 10.0) if station and station["kind"] == "duck" else 1.0)
     top = at[0] + 1.0
     made = propagation.reach_map(mhz, *PEQUOT, SNAP, step=1.0, window=(top, top - 2.0, at[1] - 1.0, 2.0),
-                                 watts=watts, antenna=antenna, when=when)
+                                 watts=watts, antenna=antenna, when=when, mode=mode)
     r = round((made["lat0"] - at[0]) / made["step"])
     c = round(((at[1] - made["lon0"]) % 360) / made["step"])
     return round(made["cells"][r * made["cols"] + c])
@@ -136,6 +146,37 @@ def antenna():
            quakes.far_reach("same", *PEQUOT, SNAP, *JAMAICA, station=DIPOLE, when=NIGHT) == wire), (True, True))
 
 
+def round_trip():
+    from elmer import propagation, quakes
+    print("\n-- the round trip: Great Sitkin on a December morning --")
+    duluth, sitkin = (46.58, -92.33), (52.08, -176.13)
+    morning = datetime(2026, 12, 7, 14, 9, tzinfo=timezone.utc)
+    sky = {"ok": True, "sfi": 136, "k_index": 1.67, "a_index": 6, "fetched": "2026-12-07T14:04:00+00:00"}
+    screwdriver = {"kind": "screwdriver", "height_ft": 40.0}
+    hf = [(b, mhz) for b, mhz, _ in propagation.BANDS if mhz <= 30.0 and b not in propagation.PERSONAL]
+
+    def score(mhz, mode, when=morning):
+        antenna = patterns.station_reach_antenna(screwdriver, mhz)
+        made = propagation.reach_map(mhz, *duluth, sky, step=1.0, window=(53.08, 51.08, -177.13, 2.0),
+                                     antenna=antenna, when=when, mode=mode, describe=False)
+        r = round((made["lat0"] - sitkin[0]) / made["step"])
+        c = round(((sitkin[1] - made["lon0"]) % 360) / made["step"])
+        return made["cells"][r * made["cols"] + c]
+    from elmer import patterns
+    one = {b: score(mhz, "oneway") for b, mhz in hf}
+    both = {b: score(mhz, "round") for b, mhz in hf}
+    check("one way, 60 m, 80 m and 160 m reach it",
+          sorted(b for b in one if one[b] >= quakes.REACH_LEAST), ["160m", "60m", "80m"])
+    check("  round trip, only 60 m carries a contact", [r["band"] for r in quakes.far_reach(
+        "sitkin", *duluth, sky, *sitkin, station=screwdriver, when=morning)], ["60m"])
+    check("  no band better round trip than one way", all(both[b] <= one[b] for b in one), True)
+    check("  160 m, through the morning's absorption here, drops out", both["160m"] < quakes.REACH_LEAST, True)
+    afternoon = morning.replace(hour=20, minute=0)
+    check("at 20:00 UTC, the afternoon opening to Alaska, 20 m is listed",
+          "20m" in [r["band"] for r in quakes.far_reach("sitkin", *duluth, sky, *sitkin, station=screwdriver,
+                                                         when=afternoon)], True)
+
+
 def band_plan():
     from elmer import patterns
     print("\n-- the Band Plan's antenna, through the shared helper --")
@@ -157,6 +198,7 @@ words()
 the_map()
 regression()
 antenna()
+round_trip()
 band_plan()
 if FAILS:
     print("\n%d check(s) failed: %s" % (len(FAILS), ", ".join(FAILS)))

@@ -215,6 +215,14 @@ new Promise(async resolve => {
   if (out.screens.includes('volcano')) {
     ckShow('volcano'); ckScreenSince = Date.now(); ckWordsUntil = 0;
     out.words = said(); out.label = document.getElementById('ck-canvas').getAttribute('aria-label');
+    // The bands panel says 20 m and 17 m are open; the volcano is reached on 60 m alone, both ways.
+    const v = ckVolcano();
+    ckOutlook = {ok: true, bands: [{band: '20m', mhz: 14.1, now: {score: 90}}, {band: '17m', mhz: 18.1, now: {score: 82}},
+                                   {band: '60m', mhz: 5.3, now: {score: 70}}, {band: '40m', mhz: 7.1, now: {score: 40}}]};
+    v.reach = [{band: '60m', score: 26, words: 'worth trying'}]; v.band = '60m';
+    out.open_elsewhere = said();
+    ckOutlook.bands = [{band: '60m', mhz: 5.3, now: {score: 70}}];
+    out.none_elsewhere = said();
   }
   out.away = performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin));
   resolve(JSON.stringify(out));
@@ -252,9 +260,14 @@ def in_a_browser():
               ("volcano" in (got.get("screens") or []), (got.get("label") or "").startswith("A volcano the USGS has raised to WATCH")),
               (True, True))
         check("  saying where, its levels and since when, and the band",
-              ("Great Sitkin" in words, "ORANGE" in words, "since July 23, 2021" in words, "From here now:" in words),
+              ("Great Sitkin" in words, "ORANGE" in words, "since July 23, 2021" in words, "Round trip now:" in words),
               (True, True, True, True))
         check("  the alerts panel says it", "Great Sitkin volcano, Alaska, WATCH / ORANGE" in sky, True)
+        other = got.get("open_elsewhere") or ""
+        check("the bands panel's open bands that carry no contact there are named, so the screen agrees with itself",
+              ("Open from here, but not both ways there now: 20 m and 17 m" in other, "60 m worth trying" in other,
+               "40 m" in other.split("Open from here")[-1]), (True, True, False))
+        check("  and with none, nothing is said", "Open from here" in (got.get("none_elsewhere") or ""), False)
         check("  nothing asked of anywhere but the unit, by the page", got.get("away"), [])
     finally:
         server.terminate()
