@@ -180,7 +180,7 @@ SERVE = (
     # but D-RAP is asked of anybody here.
     "_isolate.nothing_outside()\n"
     "drap._fetch = lambda: open(%r).read()\n"
-    "propagation.snapshot = lambda *a, **k: {'ok': True, 'k_index': 2, 'sfi': 150, 'xray': 'M5.0', 'fetched': None}\n"
+    "propagation.snapshot = lambda *a, **k: {'ok': True, 'k_index': 2, 'sfi': 150, 'muf': 21.0, 'fof2': 7.0, 'muf_source': 'modelled', 'elevation_used': -30.0, 'xray': 'M5.0', 'fetched': None}\n"
     "spotlog.live = lambda now=None: {'as_of': None, 'stale': False, 'spots': []}\n"
     "places.refresh_in_background = lambda *a, **k: None\n"
     "appmod._prefetch_regional = lambda place: None\n"
@@ -190,7 +190,11 @@ LOOK = """
 new Promise(async resolve => {
   const nap = ms => new Promise(r => setTimeout(r, ms || 150));
   const until = async (f, ms) => { const t0 = Date.now(); while (!f() && Date.now() - t0 < ms) await nap(); return f(); };
-  await until(() => window.ckFitted && ckClock && typeof ckDrap !== 'undefined' && ckDrap, 15000);
+  // The relief picture too, and the canvas laid out: a slow machine can
+  // have the clock and D-RAP in hand before either, and a pixel read off a
+  // map not yet painted is black on both screens.
+  await until(() => window.ckFitted && ckClock && typeof ckDrap !== 'undefined' && ckDrap && ckRelief
+    && parseFloat(document.getElementById('ck-canvas').style.width) > 0, 30000);
   const out = {screens: ckScreens(), sky: (document.querySelector('#ck-sky .body') || {}).textContent || ''};
   // Deep in the real night - 40 degrees round from the point opposite the
   // sun, which is where a full moon's mark sits, and the other way round if

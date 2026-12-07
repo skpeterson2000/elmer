@@ -123,10 +123,17 @@ new Promise(async resolve => {
     out.most = Math.round(most * 100) / 100; out.step_px = Math.round(step * 10) / 10;
     out.places = places.size; out.inside = inside;
     out.moves_in_an_hour = new Set([...Array(60).keys()].map(k => ckShiftAt(even + k * 60000).join())).size;
-    // Mirrored, on an odd hour.
+    // Mirrored, on an odd hour. The page's own tick moves it every second to
+    // the real hour, so while this looks the page's clock is held on the hour
+    // being looked at: otherwise the real hour's side can come back in the
+    // wait, and the check passes or fails by the time of day.
+    const realNow = Date.now;
+    let pinned = even + 30 * 60000;
+    Date.now = () => pinned;
     ckShift(even); await nap(300);
     const before = {side: box('ck-side').left, map: box('ck-map').left, utc: box('ck-utc').left, loc: box('ck-local').left,
                     canvas: document.getElementById('ck-canvas').width};
+    pinned = odd + 30 * 60000;
     ckShift(odd); await nap(300);
     const after = {side: box('ck-side').left, map: box('ck-map').left, utc: box('ck-utc').left, loc: box('ck-local').left,
                    canvas: document.getElementById('ck-canvas').width};
@@ -143,6 +150,7 @@ new Promise(async resolve => {
     ckTouched = 0;
     ckShift(even + 2 * H);
     out.after_wait = page.classList.contains('mirrored');
+    Date.now = realNow;
     // Night by the hours.
     const at = h => { const d = new Date(); d.setHours(h, 30, 0, 0); return d; };
     CK.night = false;
