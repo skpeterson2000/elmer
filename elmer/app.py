@@ -1181,7 +1181,8 @@ def clock_page():
                            local_first=on["clock_local_first"], night=on["clock_night"],
                            eme=on["clock_eme"], fetch=on["clock_fetch"], drap=on["clock_drap"],
                            band_spots=on["clock_band_spots"], alert_tone=on["clock_alert_tone"],
-                           reach_band=shackclock.reach_band(settings),
+                           movement=on["clock_movement"], shift=on["clock_shift"],
+                           night_hours=shackclock.night_hours(settings), reach_band=shackclock.reach_band(settings),
                            centers=shackclock.centers(settings),
                            station_antenna=settings.get("station_antenna"),
                            screens={k[6:]: on["clock_" + k[6:]] for k in shackclock.TURN_SCREENS},
@@ -1214,6 +1215,7 @@ def clock_guide_page():
     return render_template("clock_guide.html", on=shackclock.switches(settings),
                            rest=settings.get("rest_minutes", shackclock.REST_MINUTES),
                            rest_choices=shackclock.REST_CHOICES,
+                           night_hours=shackclock.night_hours(settings), night_choices=shackclock.NIGHT_HOURS,
                            nwr_mine=settings.get("clock_nwr", ""),
                            partner=settings.get("clock_eme_partner", ""),
                            centered=bool(shackclock.centers(settings)),
@@ -1353,7 +1355,10 @@ def api_clock_radar():
     clock - only when the operator has switched on the clock's pictures from
     outside. The region's whole picture is asked for, never the QTH, at most
     once in ten minutes (radar.current), and the view round the QTH is cut
-    here; the picture itself is /api/clock/radar.png."""
+    here; the picture itself is /api/clock/radar.png. With the movement on
+    and the radar screen too, `frames` are the times held to play, oldest
+    first, each a picture from /api/clock/radar.png?time=, and `filling`
+    while more are on their way."""
     connection = conn()
     profile = db.get_profile(connection)
     if not profile["settings"].get("clock_fetch"):
@@ -1362,8 +1367,12 @@ def api_clock_radar():
     region = radar.region_for(*here) if here else None
     if region is None:
         return jsonify({"on": True, "covered": False, "located": here is not None})
-    out = radar.current(region)
+    on = shackclock.switches(profile["settings"])
+    moving = on["clock_movement"] and on["clock_radar"]
+    out = radar.current(region, movement=moving)
     out.update(on=True, covered=True, region=region["name"])
+    if moving:
+        out["frames"], out["filling"] = radar.frames(region), radar.filling(region)
     if out["ok"]:
         try:
             v = radar.view(region, here[0], here[1], out["time"])
@@ -1407,15 +1416,16 @@ def api_clock_lightning():
 @app.route("/api/clock/radar.png")
 def api_clock_radar_png():
     """The radar round the QTH, cut from the region's picture last asked
-    for. Nothing is asked of nowCOAST here."""
+    for, or with ?time= from a past one held for the movement. Nothing is
+    asked of nowCOAST here."""
     connection = conn()
     profile = db.get_profile(connection)
     here = _clock_place(connection, profile)
     region = radar.region_for(*here) if here else None
     if not profile["settings"].get("clock_fetch") or region is None:
         return ("", 404)
-    when = radar.held(region)
-    if not when:
+    when = request.args.get("time") or radar.held(region)
+    if not when or (request.args.get("time") and when not in radar.frames(region)):
         return ("", 404)
     response = app.response_class(radar.view(region, here[0], here[1], when)["png"], mimetype="image/png")
     response.headers["Cache-Control"] = "no-cache"
@@ -1460,22 +1470,29 @@ def api_clock_clouds():
     on the clock's pictures from outside, and not the cloud screen off. The
     whole world is asked for, at most every twenty minutes and the picture
     only when there is a newer one (clouds.current); the layer the clock
-    lays on its map is /api/clock/clouds.png."""
+    lays on its map is /api/clock/clouds.png. With the movement on, `frames`
+    are the times held to play, oldest first, each a layer from
+    /api/clock/clouds.png?time=, and `filling` while more are on their way."""
     settings = db.get_profile(conn())["settings"]
-    if not settings.get("clock_fetch") or not shackclock.switches(settings)["clock_clouds"]:
+    on = shackclock.switches(settings)
+    if not settings.get("clock_fetch") or not on["clock_clouds"]:
         return jsonify({"on": False})
-    out = clouds.current()
+    out = clouds.current(movement=on["clock_movement"])
     out["on"] = True
+    if on["clock_movement"]:
+        out["frames"], out["filling"] = clouds.frames(), clouds.filling()
     return jsonify(out)
 
 
 @app.route("/api/clock/clouds.png")
 def api_clock_clouds_png():
-    """The held mosaic as a layer of cloud, made on the unit. Nothing is
-    asked of nowCOAST here."""
+    """The held mosaic as a layer of cloud, made on the unit, or with ?time=
+    a past one held for the movement. Nothing is asked of nowCOAST here."""
     profile = db.get_profile(conn())
-    when = clouds.held()
+    when = request.args.get("time") or clouds.held()
     if not profile["settings"].get("clock_fetch") or not when:
+        return ("", 404)
+    if request.args.get("time") and when not in clouds.frames():
         return ("", 404)
     response = app.response_class(clouds.layer(when), mimetype="image/png")
     response.headers["Cache-Control"] = "no-cache"
@@ -10749,6 +10766,14 @@ def api_settings():
         # The station clock with local time large and UTC beside it, for a
         # shack that lives by the kitchen clock. UTC is large when absent.
         settings["clock_local_first"] = bool(body["clock_local_first"])
+    if "clock_night_hours" in body:
+        # Night vision by the hours (shackclock.NIGHT_HOURS): one of its
+        # choices, or "" for not by the hours.
+        hours = body["clock_night_hours"] or ""
+        if hours not in dict(shackclock.NIGHT_HOURS):
+            abort(400, "clock_night_hours is one of the choices offered: " +
+                  ", ".join(k or '""' for k, _ in shackclock.NIGHT_HOURS))
+        settings["clock_night_hours"] = hours
     if "clock_night" in body:
         # The station clock in shades of red only, to keep the eyes' dark
         # adaptation in a shack at night.
@@ -10764,10 +10789,12 @@ def api_settings():
         settings["clock_cycle"] = bool(body["clock_cycle"])
         for key in shackclock.TURN_SCREENS:
             settings[key] = bool(body["clock_cycle"])
-    for key in shackclock.TURN_SCREENS + shackclock.PANELS + shackclock.ALERT_SOURCES:
+    for key in (shackclock.TURN_SCREENS + shackclock.PANELS + shackclock.ALERT_SOURCES + shackclock.MOVEMENT
+                + shackclock.SHIFT):
         # The screens that take the map's place in turn, the panels that may
-        # be left off, and the alerts panel's own sources, one switch each
-        # (shackclock.SWITCHES).
+        # be left off, the alerts panel's own sources, the movement on the
+        # radar and the clouds, and the layout moved against burn-in, one
+        # switch each (shackclock.SWITCHES).
         if key in body:
             settings[key] = bool(body[key])
     if "clock_fetch" in body:

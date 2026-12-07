@@ -167,6 +167,16 @@ function ckWorld(ctx, w, draw, h) {
 ckWorld.k = 1;
 
 function nightLayer(dec, sunLon) {
+  // Kept while the sun has moved less than a tenth of a degree: the movement
+  // draws the cloud screen twice a second, and the night has not changed.
+  const key = dec.toFixed(1) + '|' + sunLon.toFixed(1);
+  if (nightLayer.key === key) return nightLayer.layer;
+  nightLayer.key = key;
+  nightLayer.layer = nightDrawn(dec, sunLon);
+  return nightLayer.layer;
+}
+
+function nightDrawn(dec, sunLon) {
   // Each cell's sun altitude, from the same spherical triangle as everywhere
   // else: daylight clear, the gray line amber - the sun below the ground but
   // still up for the D layer, which is ELMER's gray line on every page - and
@@ -258,7 +268,8 @@ function drawMap() {
   }
   if (clouded) {
     ctx.imageSmoothingEnabled = true;
-    ctx.globalAlpha = 0.92; ckWorld(ctx, w, () => ctx.drawImage(ckCloudImg, 0, 0, w, h), h); ctx.globalAlpha = 1;
+    const shown = ckShown('clouds', ckCloudImg);
+    ctx.globalAlpha = 0.92; ckWorld(ctx, w, () => ctx.drawImage(shown, 0, 0, w, h), h); ctx.globalAlpha = 1;
   }
   // NOAA's aurora forecast, when it is on and current: under the coasts.
   const ovation = !plain && ckAurora && ckAurora.ok && ckAuroraImg;
@@ -459,6 +470,9 @@ let ckLightning = null;
 let ckAurora = null, ckAuroraImg = null, ckAuroraKey = '';
 let ckPins = [], ckPinKey = '';   // the parks the panel shows, marked on the map (fit)
 let ckReach = null, ckReachBand = CK.reach_band || '20m', ckReachField = null, ckSpots = null, ckReachAnt = '';
+// The movement (ckMoving): the past pictures of the radar and the clouds,
+// by screen, each {times, imgs: {key: Image}}, the last of the times the newest.
+const ckMove = {radar: {times: [], imgs: {}}, clouds: {times: [], imgs: {}}};
 
 /* The moon's face from the unit (/api/clock/moon.png): NASA's LRO map on a
    sphere turned to tonight's libration and lit from the sun's side, renewed
@@ -1337,6 +1351,10 @@ async function loadRadar() {
     img.onload = () => { ckRadarImg = img; ckRadarKey = key; if (ckScreen === 'radar') drawScreen(); };
     img.src = '/api/clock/radar.png?at=' + encodeURIComponent(key);
   }
+  if (ckRadar.ok && CK.screens.radar)
+    ckFrames('radar', ckRadar.frames, '|' + ckRadar.west + '|' + ckRadar.north,
+             (t, view) => '/api/clock/radar.png?time=' + encodeURIComponent(t) + '&at=' + encodeURIComponent(view));
+  ckFramesAgain('radar', ckRadar.ok && CK.screens.radar && ckRadar.filling, loadRadar);
   if (ckRadar.wet && CK.screens.radar) ckRegional();
   if (ckClock) { paintSky(ckClock.sky); fit(); }
   if (ckScreen === 'radar') drawScreen();
@@ -1519,7 +1537,7 @@ function drawRadar() {
     ctx.fillStyle = 'rgba(' + hue(a) + ',.16)'; ctx.fill('evenodd');
   });
   ctx.imageSmoothingEnabled = true;
-  ctx.drawImage(ckRadarImg, 0, 0, w, h);
+  ctx.drawImage(ckShown('radar', ckRadarImg), 0, 0, w, h);
   areas.forEach(({a, rings}) => {
     ctx.beginPath();
     rings.forEach(([ring, b]) => { if (inView(b)) { trace(ring); ctx.closePath(); } });
@@ -1577,8 +1595,11 @@ function drawRadar() {
     short ? null : {text: (quiet ? '' : 'Light echoes blue and green, heavy yellow to red.') +
            (lt ? ' Lightning from Vaisala\'s networks, gridded by NOAA\'s Ocean Prediction Center.' : '') +
            (areas.length ? ' Warnings shaded where the National Weather Service issued them, red over the QTH.' : '') +
+           (ckMoving('radar') ? ' Moving: the last three hours, a picture every twenty minutes.' : '') +
            ' Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
+  // Placed by the newest picture whichever is showing, so the words stay put as it moves.
   const box = wordsClear(ctx, w, h, words, ckRadarImg, qx, qy);
+  drawMoving(ctx, w, h, 'radar', box);
   // Each warning named on its area, where the most of it is in view - after
   // the words, so a name is never half under them: one that would be, or
   // would be on another's name, is left off; the words list every kind.
@@ -1645,6 +1666,8 @@ async function loadClouds() {
     img.onload = () => { ckCloudImg = img; ckCloudKey = ckClouds.time; if (ckScreen === 'clouds') drawScreen(); };
     img.src = '/api/clock/clouds.png?at=' + encodeURIComponent(ckClouds.time);
   }
+  if (ckClouds.ok) ckFrames('clouds', ckClouds.frames, '', t => '/api/clock/clouds.png?time=' + encodeURIComponent(t));
+  ckFramesAgain('clouds', ckClouds.ok && ckClouds.filling, loadClouds);
   if (ckScreen === 'clouds') drawScreen();
 }
 
@@ -1660,9 +1683,163 @@ function drawClouds() {
       (d.failing_since ? '; nowCOAST has not answered since ' + when(d.failing_since) : ''),
     short ? {text: 'NOAA data, drawn by ELMER', small: true} : {text: 'Infrared, day and night alike: the colder, the whiter, so high cloud is brightest, low cloud faint, ' +
            'and in winter frozen ground shows too. Two to three hours behind, NOAA says; nothing past 73 degrees ' +
-           'north and south. Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
+           'north and south.' + (ckMoving('clouds') ? ' Moving: every picture NOAA keeps, an hour apart.' : '') +
+           ' Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
   const here = ckClock && ckClock.located;
-  wordsClear(ctx, w, h, words, ckCloudImg, here ? X(ckClock.lon) : null, here ? Y(ckClock.lat) : null);
+  const box = wordsClear(ctx, w, h, words, ckCloudImg, here ? X(ckClock.lon) : null, here ? Y(ckClock.lat) : null);
+  drawMoving(ctx, w, h, 'clouds', box);
+}
+
+/* ---------- against burn-in, and night by the hours ---------- */
+
+/* A screen left on all day keeps the same picture on the same pixels: the
+   panels' boxes and headings, the large figures of the clock. On an OLED or
+   a plasma that wears in for good, and on an LCD it leaves a ghost for a
+   while. So, with the switch on (it is, as it comes), the whole page drifts
+   inside its own margin - a step a minute, a pixel or two, on a slow
+   figure that comes round in about 28 hours - which the eye does not
+   see but which moves every edge; and on the hour, every other hour, the
+   page is mirrored: the panels on the left and the clocks and the map on
+   the right, the two clocks in the other order, which puts the big blocks
+   on other pixels altogether. A mirror waits while somebody has touched
+   the clock in the last two minutes, so it never moves under a hand; the
+   drift is too small to. Both are worked out from the time alone, so every
+   load of the page agrees on them. (Scott, 2026-12-06; the screen-saver
+   plan's section 6.) */
+const SHIFT_STEP_MS = 60 * 1000, SHIFT_VMIN = 1.2, MIRROR_QUIET_MS = 2 * 60 * 1000;
+let ckTouched = 0, ckMirrored = false, ckShiftMove = null;
+
+/* Where the page is drifted to at a time, in vmin, x and y: never more than
+   SHIFT_VMIN, inside the page's 1.6 vmin margin, so nothing leaves the screen.
+   Across in 74 minutes and up and down in 46, so it comes round in 28 hours;
+   a step is at most 0.2 vmin, 1.4 pixels on a 720-line screen. (Stepped, not
+   glided: a glide would have a Pi repaint the whole page for every frame.) */
+function ckShiftAt(t) {
+  const n = Math.floor(t / SHIFT_STEP_MS);
+  return [SHIFT_VMIN * Math.sin(2 * Math.PI * n / 74), SHIFT_VMIN * Math.sin(2 * Math.PI * n / 46)];
+}
+const ckMirrorAt = t => Math.floor(t / 3600000) % 2 === 1;
+
+function ckShift(t) {
+  t = t == null ? Date.now() : t;
+  const page = document.getElementById('ck');
+  const at = CK.shift ? ckShiftAt(t) : [0, 0];
+  const move = CK.shift ? 'translate(' + at[0].toFixed(3) + 'vmin, ' + at[1].toFixed(3) + 'vmin)' : '';
+  if (move !== ckShiftMove) { page.style.transform = move; ckShiftMove = move; }
+  const mirror = !!CK.shift && ckMirrorAt(t);
+  if (mirror !== ckMirrored && Date.now() - ckTouched >= MIRROR_QUIET_MS) {
+    ckMirrored = mirror;
+    page.classList.toggle('mirrored', mirror);
+    layout();
+  }
+}
+['pointerdown', 'keydown', 'wheel'].forEach(ev => document.addEventListener(ev, () => { ckTouched = Date.now(); },
+                                                                         {passive: true, capture: true}));
+
+/* Night vision always (its own switch), or by the hours chosen on the
+   Station clock page: from sunset to sunrise at the QTH, or between two
+   hours of the local time, the second the next morning. Only red then
+   reaches the screen, which is easy on the eyes in a dark shack and leaves
+   an OLED's green and blue resting through the night. */
+function ckNightAt(d, sunAltitude) {
+  if (CK.night) return true;
+  const hours = CK.night_hours;
+  if (!hours) return false;
+  if (hours === 'sun') return sunAltitude != null && sunAltitude < SUN_GROUND;
+  const [from, to] = hours.split('-').map(Number), hr = d.getHours();
+  return from < to ? hr >= from && hr < to : hr >= from || hr < to;
+}
+
+function ckNight(d) {
+  const sun = ckClock && ckClock.located && ckClock.sun ? ckClock.sun.altitude : null;
+  const on = ckNightAt(d || new Date(), sun);
+  if (document.documentElement.classList.contains('night') !== on) document.documentElement.classList.toggle('night', on);
+}
+
+/* ---------- movement ---------- */
+
+/* The radar's last three hours and the cloud's last eight or so, played in
+   a loop while the screen is up (Scott, 2026-12-06): each past picture half
+   a second, the newest two, and round again. The server keeps the past
+   pictures (radar.frames, clouds.frames) and lists them, oldest first; the
+   page loads each once and keeps it while it is listed. A picture not yet
+   loaded is left out of the loop, and with fewer than two there is no
+   movement, only the newest, as before. The Show movement switch. */
+const MOVE_STEP_MS = 500, MOVE_HOLD_MS = 2000;
+let ckMoveAt = 0, ckMoveIndex = 0, ckMoveScreen = '';
+
+/* While the server is still asking for the past pictures - the first time,
+   which takes a minute or so - the page asks for the list again in half a
+   minute rather than at its next ten or twenty, once at a time. */
+function ckFramesAgain(kind, filling, load) {
+  if (!filling || !CK.movement || ckFramesAgain[kind]) return;
+  ckFramesAgain[kind] = setTimeout(() => { ckFramesAgain[kind] = 0; load(); }, 30 * 1000);
+}
+
+function ckFrames(kind, times, view, url) {
+  const m = ckMove[kind];
+  m.times = CK.movement && Array.isArray(times) ? times.map(t => t + view) : [];
+  Object.keys(m.imgs).forEach(k => { if (!m.times.includes(k)) delete m.imgs[k]; });
+  m.times.forEach(k => {
+    if (m.imgs[k]) return;
+    const img = new Image();
+    m.imgs[k] = img;
+    img.onerror = () => console.warn('station clock: a past ' + kind + ' picture did not load: ' + k);
+    img.src = url(k.slice(0, k.length - view.length), view);
+  });
+}
+
+/* The pictures loaded to play on a screen, oldest first, as [time, Image],
+   or null when there is no movement to show there. */
+function ckMoving(kind) {
+  const m = ckMove[kind];
+  if (!CK.movement || !m) return null;
+  const ready = m.times.filter(k => m.imgs[k] && m.imgs[k].complete && m.imgs[k].naturalWidth)
+    .map(k => [k.split('|')[0], m.imgs[k]]);
+  return ready.length > 1 ? ready : null;
+}
+
+/* The picture to draw on a screen now: the loop's, or the newest. */
+function ckShown(kind, newest) {
+  const frames = ckScreen === kind ? ckMoving(kind) : null;
+  return frames ? frames[Math.min(ckMoveIndex, frames.length - 1)][1] : newest;
+}
+
+function ckMoveStep() {
+  const frames = ckMoving(ckScreen);
+  if (!frames) { ckMoveScreen = ''; return; }
+  const now = Date.now();
+  if (ckMoveScreen !== ckScreen) {
+    // A screen come round starts from the oldest picture.
+    ckMoveScreen = ckScreen; ckMoveIndex = 0; ckMoveAt = now; drawScreen(); return;
+  }
+  const last = ckMoveIndex >= frames.length - 1;
+  if (now - ckMoveAt < (last ? MOVE_HOLD_MS : MOVE_STEP_MS)) return;
+  ckMoveIndex = last ? 0 : ckMoveIndex + 1; ckMoveAt = now;
+  drawScreen();
+}
+
+/* The time of the picture showing, at the top of the map, with a dot a
+   picture and the one showing marked: so the newest is never taken for an
+   old one, nor an old one for now. Centered in the room the words leave
+   beside them when they are at the top too. */
+function drawMoving(ctx, w, h, kind, box) {
+  const frames = ckMoving(kind);
+  if (!frames) return;
+  const i = Math.min(ckMoveIndex, frames.length - 1), n = frames.length;
+  const size = Math.max(10, h / 30), gap = size * 0.6, dotsW = n * gap;
+  const text = at(frames[i][0]) + (i === n - 1 ? ', the newest' : '');
+  ctx.font = 'bold ' + size + 'px sans-serif';
+  const bw = Math.max(ctx.measureText(text).width, dotsW) + size * 1.2, bh = size * 2.2, y = h * 0.04;
+  let cx = w / 2;
+  if (box && box[1] < y + bh) cx = box[0] + box[2] / 2 < w / 2 ? (box[0] + box[2] + w) / 2 : box[0] / 2;
+  ctx.fillStyle = 'rgba(3,6,10,.78)'; ctx.fillRect(cx - bw / 2, y, bw, bh);
+  ctx.fillStyle = '#e6ecf2'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  ctx.fillText(text, cx, y + size * 0.3);
+  for (let k = 0; k < n; k++) {
+    ctx.beginPath(); ctx.arc(cx - dotsW / 2 + gap * (k + 0.5), y + size * 1.7, size * 0.18, 0, 2 * Math.PI);
+    ctx.fillStyle = k === i ? '#ffd166' : 'rgba(230,236,242,' + (k < i ? '.6' : '.25') + ')'; ctx.fill();
+  }
 }
 
 const dayWords = iso => {
@@ -2740,8 +2917,11 @@ fetch('/static/maps/land.json').then(r => r.json()).then(l => { ckLand = l; if (
 }
 
 tick();
+ckShift(); ckNight();
 setInterval(tick, 1000);
 setInterval(turnScreens, 1000);
+setInterval(ckMoveStep, 100);
+setInterval(() => { ckShift(); ckNight(); }, 1000);
 loadClock();
 loadBands();
 loadDrap();

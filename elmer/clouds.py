@@ -26,6 +26,16 @@ for the clock to lay on its own map - over the night, since the infrared
 sees cloud at night as well as by day - and night vision reddens it with
 everything else.
 
+Movement (Scott, 2026-12-06): with the clock's Show movement switch on, the
+cloud screen plays every picture nowCOAST keeps - hourly, the last eight
+or so - before it holds on the newest. The capabilities already asked for
+list them; each is the whole world's, asked for exactly as the newest is.
+The first fill is about seven pictures, 1.1 MB; after that one an hour,
+the newest becoming a past frame when it is passed without being asked
+for again. They are asked for one at a time, behind the page, and not
+while the unit is busy with somebody (activity.busy); each one's layer of
+cloud is made once and kept beside it.
+
 One of the clock's pictures from outside: asked for only when the operator
 has switched those on, and only while the clock is showing. A failure
 keeps the last picture, with its age, and leaves a line in the log.
@@ -36,11 +46,13 @@ import io
 import json
 import logging
 import re
+import shutil
+import threading
 import time
 import urllib.request
 from datetime import datetime, timezone
 
-from . import paths
+from . import paths, radar
 
 log = logging.getLogger("elmer")
 
@@ -66,9 +78,15 @@ STORE = paths.STATE / "clouds"
 # Siberia 174 and Greenland 190 (frozen ground, which shows), the tops of
 # tropical storms past 230.
 NO_DATA, CLEAR, WHITE = 20, 150, 225
+# Movement: every picture nowCOAST keeps, up to this many, with a pause
+# between those asked for so the first fill is not a burst.
+MOVE_MOST = 8
+MOVE_PAUSE_S = 2.0
 
-_state = {"time": None, "fetched": 0.0, "tried": 0.0, "error": None, "failing_since": None, "loaded": False}
-_layer = {}       # time -> PNG bytes
+_state = {"time": None, "fetched": 0.0, "tried": 0.0, "error": None, "failing_since": None, "loaded": False,
+          "frames": None}
+_layer = {}       # time -> PNG bytes, the newest's
+_filling = threading.Lock()
 
 
 def latest_time(capabilities):
@@ -98,6 +116,12 @@ def _paths():
     return STORE / "mosaic.jpg", STORE / "mosaic.json"
 
 
+def _frame_path(when, ext=".jpg"):
+    """Where a past picture is kept, a file a time named for its digits and
+    letters; its layer of cloud beside it as .png."""
+    return STORE / "frames" / (re.sub(r"[^0-9A-Za-z]", "", when) + ext)
+
+
 def _load():
     if not _state["loaded"]:
         _state["loaded"] = True
@@ -105,10 +129,90 @@ def _load():
         try:
             kept = json.loads(meta.read_text(encoding="utf-8"))
             if picture.exists():
-                _state.update(time=kept["time"], fetched=kept["fetched"])
+                _state.update(time=kept["time"], fetched=kept["fetched"], frames=kept.get("frames"))
         except (OSError, ValueError, KeyError):
             pass
     return _state
+
+
+def _save(s):
+    STORE.mkdir(parents=True, exist_ok=True)
+    _paths()[1].write_text(json.dumps({"time": s["time"], "fetched": s["fetched"], "frames": s["frames"]}),
+                           encoding="utf-8")
+
+
+def _check(body):
+    """A picture decoded whole before it is kept: opening one reads only its header."""
+    from PIL import Image
+
+    with Image.open(io.BytesIO(body)) as im:
+        if im.size != SIZE:
+            raise ValueError("the picture came back %dx%d" % im.size)
+        im.load()
+
+
+def _start(job, *args):
+    threading.Thread(target=job, args=args, daemon=True, name="cloud-frames").start()
+
+
+def _prune(keep):
+    """Every past picture, and its layer, not among those to play, let go."""
+    folder = STORE / "frames"
+    stems = {_frame_path(t).stem for t in keep}
+    for f in list(folder.iterdir()) if folder.is_dir() else ():
+        if f.stem not in stems:
+            try:
+                f.unlink()
+            except OSError:
+                pass
+
+
+def _fill(wanted):
+    """Ask nowCOAST for the past pictures to play not held yet, one at a
+    time with a pause between, and let go of those no longer wanted. One
+    fill at a time; it stops at the first failure, keeping what it has, and
+    while the unit is busy with somebody, and the next look takes it up."""
+    from . import activity
+
+    if not _filling.acquire(blocking=False):
+        return
+    try:
+        _prune(wanted)
+        for when in wanted:
+            path = _frame_path(when)
+            if when == _load()["time"] or path.exists():
+                continue
+            doing = activity.busy()
+            if doing:
+                log.info("Clouds: the past pictures for the movement wait while the unit is busy (%s)", doing)
+                return
+            try:
+                body = _get(MAP.format(time=when))
+                _check(body)
+            except Exception as exc:
+                log.warning("Clouds: nowCOAST did not answer for the picture at %s (%s); the movement plays "
+                            "the ones held", when, str(exc) or exc.__class__.__name__)
+                return
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(body)
+            time.sleep(MOVE_PAUSE_S)
+    finally:
+        _filling.release()
+
+
+def filling():
+    """Whether pictures to play are still to come: chosen, and not all held."""
+    s = _load()
+    return bool(s["frames"]) and len(frames()) < len(s["frames"])
+
+
+def frames():
+    """The pictures held to play, oldest first, ending with the newest; []
+    when the movement is off or there is no picture."""
+    s = _load()
+    if not s["time"] or not s["frames"]:
+        return []
+    return [t for t in s["frames"] if t == s["time"] or _frame_path(t).exists()]
 
 
 def held():
@@ -116,35 +220,50 @@ def held():
     return _load()["time"]
 
 
-def current(now=None):
+def current(now=None, movement=False):
     """The newest picture held - asking nowCOAST when twenty minutes have
     passed (five after a failure), and asking for the picture only when
-    there is a newer one. {ok, time, age_minutes, error, failing_since}."""
-    from PIL import Image
-
+    there is a newer one. With the movement on, the past pictures listed in
+    the same capabilities are asked for behind the page (_fill); switched
+    on, the capabilities are read at once. {ok, time, age_minutes, error,
+    failing_since}."""
     now = now or time.time()
     s = _load()
     wait = RETRY_S if s["error"] else EVERY_S
-    if now - max(s["fetched"], s["tried"]) >= wait:
+    due = now - max(s["fetched"], s["tried"]) >= wait
+    if movement and s["frames"] is None and now - s["tried"] >= RETRY_S:
+        due = True
+    if not movement and s["frames"] is not None:
+        s["frames"] = None
+        _prune(())
+        if s["time"]:
+            _save(s)
+    if due:
         s["tried"] = now
         try:
-            newest = latest_time(_get(CAPS, gzip_ok=True).decode("utf-8", "replace"))
+            caps = _get(CAPS, gzip_ok=True).decode("utf-8", "replace")
+            newest = latest_time(caps)
             if not newest:
                 raise ValueError("nowCOAST's capabilities gave no time for the cloud mosaic")
             if newest != s["time"]:
                 body = _get(MAP.format(time=newest))
-                # Decoded whole before it is kept: opening a picture reads
-                # only its header.
-                with Image.open(io.BytesIO(body)) as im:
-                    if im.size != SIZE:
-                        raise ValueError("the picture came back %dx%d" % im.size)
-                    im.load()
+                _check(body)
                 STORE.mkdir(parents=True, exist_ok=True)
-                picture, meta = _paths()
+                picture = _paths()[0]
+                if movement and s["time"] and picture.exists():
+                    # The picture passed is a past frame now, kept rather
+                    # than asked for again.
+                    _frame_path(s["time"]).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(picture, _frame_path(s["time"]))
                 picture.write_bytes(body)
-                meta.write_text(json.dumps({"time": newest, "fetched": now}), encoding="utf-8")
                 s["time"] = newest
             s.update(fetched=now, error=None, failing_since=None)
+            if movement:
+                held = [t for t in radar.all_times(caps) if radar._stamp(t) <= radar._stamp(newest)]
+                s["frames"] = sorted(set(held + [newest]), key=radar._stamp)[-MOVE_MOST:]
+            _save(s)
+            if movement:
+                _start(_fill, list(s["frames"]))
         except Exception as exc:
             s["error"] = str(exc) or exc.__class__.__name__
             s["failing_since"] = s["failing_since"] or now
@@ -171,19 +290,27 @@ def cloud(values):
 
 
 def layer(when):
-    """The held picture as a layer of cloud: white, its opacity the cloud's,
-    as a PNG the size of the picture. Made once a picture."""
+    """A picture held as a layer of cloud: white, its opacity the cloud's,
+    as a PNG the size of the picture. Made once a picture: the newest's
+    kept in memory, a past one's on disk beside it."""
     import numpy as np
     from PIL import Image
 
     if when in _layer:
         return _layer[when]
-    with Image.open(_paths()[0]) as im:
+    newest = when == _load()["time"]
+    kept = None if newest else _frame_path(when, ".png")
+    if kept is not None and kept.exists():
+        return kept.read_bytes()
+    with Image.open(_paths()[0] if newest else _frame_path(when)) as im:
         gray = np.asarray(im.convert("L"))
     rgba = np.full(gray.shape + (4,), 255, dtype=np.uint8)
     rgba[:, :, 3] = cloud(gray)
     out = io.BytesIO()
     Image.fromarray(rgba, "RGBA").save(out, "PNG")
+    if kept is not None:
+        kept.write_bytes(out.getvalue())
+        return out.getvalue()
     _layer.clear()
     _layer[when] = out.getvalue()
     return _layer[when]

@@ -294,6 +294,13 @@
     <div class="cg-sets">
       {{ switch('clock_radar', 'The radar in the map\'s place') }}
       <p class="tiny muted">Off, the warnings are still in the alerts, and the lightning in the sky panel.</p>
+      {{ switch('clock_movement', 'Show movement on the radar and the clouds') }}
+      <p class="tiny muted" id="cg-movement">The radar plays its last three hours, a picture every twenty
+        minutes, and the <a href="#topic-clouds">clouds</a> every picture NOAA keeps, an hour apart, before
+        each holds on the newest, round and round while the screen is up; the time of the picture showing
+        is at the top. The first time, about ten radar pictures (2.5 MB for the lower 48) and seven of
+        cloud (1.1 MB) are asked for, one at a time; after that, about three radar pictures an hour and one
+        of cloud. Off, only the newest is asked for and shown.</p>
       <label class="setup-label" for="cg-clock_nwr">The warnings follow this NOAA Weather Radio transmitter</label>
       <select id="cg-clock_nwr" data-setting="clock_nwr" data-mine="{{ nwr_mine }}">
         <option value="">The nearest in service</option>
@@ -424,6 +431,8 @@
       NOAA makes it two or three hours behind, and the screen says how old it is.</p>
     <div class="cg-sets">
       {{ switch('clock_clouds', 'The clouds in the map\'s place') }}
+      <p class="tiny muted">The clouds move, playing the last several hours, with
+        <a href="#cg-movement">Show movement</a> on, under The weather.</p>
       {{ needs_outside() }}
     </div>
   </div>
@@ -539,9 +548,10 @@
 </section>
 
 <section class="panel mt cg-topic" id="topic-night">
-  <div class="cg-pics">{{ pic('clock-night', 'Night vision: the whole clock in shades of red.') }}</div>
+  <div class="cg-pics">{{ pic('clock-night', 'Night vision: the whole clock in shades of red.') }}
+    {{ pic('clock-mirrored', 'In an odd hour, mirrored against burn-in: the panels on the left, the clocks on the right.') }}</div>
   <div>
-    <h2>Night vision, and when the clock comes up</h2>
+    <h2>Night vision, burn-in, and when the clock comes up</h2>
     <p>In a dark shack, white light costs your eyes their dark adaptation, which takes half an hour to
       come back. Red does not. With night vision on, the whole clock is in shades of red, and brightness
       says how good a band is.</p>
@@ -549,6 +559,22 @@
       {{ switch('clock_night', 'Protect night vision') }}
       <p class="tiny muted">No white, green or blue anywhere on the clock; Excellent is the brightest red
         and Closed the darkest.</p>
+      <label class="setup-label" for="cg-clock_night_hours">Or night vision by the hours</label>
+      <select id="cg-clock_night_hours" data-setting="clock_night_hours">
+        {% for key, words in night_choices %}
+        <option value="{{ key }}"{% if night_hours == key %} selected{% endif %}>{{ words }}</option>
+        {% endfor %}
+      </select>
+      <p class="tiny muted">The clock turns red by itself at night and back in the morning: from sunset to
+        sunrise at your QTH, or between the hours chosen, by the clock's local time. With Protect night
+        vision on, it is red all the time whatever this says. Overnight, only the red of the screen is lit,
+        which rests an OLED's green and blue.</p>
+      {{ switch('clock_shift', 'Move the layout against burn-in') }}
+      <p class="tiny muted">A screen left on all day can keep a ghost of what never changes on it - for
+        good, on an OLED or a plasma screen. With this on, the whole clock drifts a pixel or two every minute,
+        too little to see, and on the hour, every other hour, it is mirrored: the panels on the
+        left, the clocks and the map on the right, the two clocks the other way round. It waits while
+        somebody has touched the clock in the last two minutes.</p>
       <label class="setup-label" for="cg-rest_minutes">The clock on this unit's own screen</label>
       <select id="cg-rest_minutes" data-setting="rest_minutes">
         {% for m in rest_choices %}

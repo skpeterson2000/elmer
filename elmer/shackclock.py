@@ -97,9 +97,30 @@ PANELS = ("clock_parks", "clock_beacons")
 # The alerts panel's own sources, with no screen of their own (2026-12-06):
 # on as they come, asked only with the pictures from outside on.
 ALERT_SOURCES = ("clock_tsunamis", "clock_cyclones", "clock_gdacs", "clock_notices")
+# The radar's last three hours and the cloud's last eight, played before
+# the newest (Scott, 2026-12-06): on as it comes, asked only with the
+# pictures from outside on, and only for a screen that is itself on.
+MOVEMENT = ("clock_movement",)
+# Against burn-in (Scott, 2026-12-06): the page drifts a little every two
+# minutes and mirrors on the hour, so nothing sits on the same pixels all
+# day. On as it comes.
+SHIFT = ("clock_shift",)
+# Night vision by the hours rather than always (the screen-saver plan's
+# section 6): from sunset to sunrise at the QTH, or between two hours of
+# the clock's local time, the second the next morning. "" is not by the
+# hours: night vision is then its own switch alone.
+NIGHT_HOURS = (("", "Not by the hours"), ("sun", "From sunset to sunrise here"),
+               ("20-6", "8 PM to 6 AM"), ("21-6", "9 PM to 6 AM"), ("22-6", "10 PM to 6 AM"),
+               ("22-7", "10 PM to 7 AM"), ("23-7", "11 PM to 7 AM"), ("0-6", "Midnight to 6 AM"))
 OFF_AS_IT_COMES = ("clock_local_first", "clock_night", "clock_fetch", "clock_drap", "clock_band_spots",
                    "clock_eme", "clock_alert_tone")
-SWITCHES = OFF_AS_IT_COMES + TURN_SCREENS + PANELS + ALERT_SOURCES
+SWITCHES = OFF_AS_IT_COMES + TURN_SCREENS + PANELS + ALERT_SOURCES + MOVEMENT + SHIFT
+
+
+def night_hours(settings):
+    """The night hours chosen, one of NIGHT_HOURS' keys; "" for none."""
+    kept = settings.get("clock_night_hours") or ""
+    return kept if kept in dict(NIGHT_HOURS) else ""
 
 
 def switches(settings):
@@ -107,7 +128,7 @@ def switches(settings):
     cycle = settings.get("clock_cycle", True) is not False
     out = {k: bool(settings.get(k)) for k in OFF_AS_IT_COMES}
     out.update({k: settings.get(k, cycle) is not False for k in TURN_SCREENS})
-    out.update({k: settings.get(k, True) is not False for k in PANELS + ALERT_SOURCES})
+    out.update({k: settings.get(k, True) is not False for k in PANELS + ALERT_SOURCES + MOVEMENT + SHIFT})
     return out
 
 COVERS = ("/", "/activations", "/bandplan", "/eme", "/lab", "/tools", "/out", "/propagation",
@@ -410,7 +431,8 @@ FETCHED = [
     {"key": "radar", "what": "Weather radar",
      "who": "NOAA nowCOAST, nowcoast.noaa.gov - the whole region's picture (the lower 48, Alaska, Hawaii, "
             "the Caribbean or Guam), about 250 KB, only when there is a newer one, and the QTH's part "
-            "cut out here",
+            "cut out here; with Show movement on, the same picture for each twenty minutes of the last three "
+            "hours, about ten the first time (2.5 MB for the lower 48) and three an hour after that",
      "every": "every ten minutes"},
     {"key": "lightning", "what": "Lightning",
      "who": "NOAA nowCOAST, nowcoast.noaa.gov - the Ocean Prediction Center's strike density from Vaisala's "
@@ -418,7 +440,8 @@ FETCHED = [
      "every": "every five minutes"},
     {"key": "clouds", "what": "Cloud cover",
      "who": "NOAA nowCOAST, nowcoast.noaa.gov - the whole world's infrared picture, about 160 KB, only when "
-            "there is a newer one, which is hourly",
+            "there is a newer one, which is hourly; with Show movement on, the same picture for each hour NOAA "
+            "keeps, about seven the first time (1.1 MB)",
      "every": "every twenty minutes"},
     {"key": "warnings", "what": "Weather warnings",
      "who": "the National Weather Service, api.weather.gov - the state's, matched here to the counties "

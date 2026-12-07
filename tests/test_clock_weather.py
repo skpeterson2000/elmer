@@ -79,6 +79,7 @@ import logging
 import math
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -395,7 +396,7 @@ def forget_radar():
     radar._views.clear()
     radar._image.clear()
     for f in radar.STORE.glob("*"):
-        f.unlink()
+        shutil.rmtree(f) if f.is_dir() else f.unlink()   # the movement's past pictures are a folder
 
 
 def lightning_asking():
@@ -562,7 +563,7 @@ def forget_clouds():
     clouds._state.update(time=None, fetched=0.0, tried=0.0, error=None, failing_since=None, loaded=False)
     clouds._layer.clear()
     for f in clouds.STORE.glob("*"):
-        f.unlink()
+        shutil.rmtree(f) if f.is_dir() else f.unlink()   # the movement's past pictures are a folder
 
 
 def routes():

@@ -415,8 +415,11 @@ def in_a_browser():
                                          headers={"Content-Type": "application/json", "Cookie": "elmer_user=1"})
             urllib.request.urlopen(req, timeout=10).read()
 
+        # The layout as it stands: the order of the clocks is read off the
+        # screen, and in an odd hour the burn-in mirror turns it round
+        # (tests/test_clock_burnin.py proves the mirror).
         post("/api/settings", {"location": {"lat": 46.60, "lon": -94.31, "short": "Pequot Lakes", "grid": "EN36"},
-                               "units": "imperial"})
+                               "units": "imperial", "clock_shift": False})
         post("/api/logbook/qso", {"call": "W1AW", "band": "20m", "mode": "CW"})
         post("/api/settings", {"license_class": "General"})
         want_beacons = [[b["call"] for b in shackclock.beacons_at(datetime(2026, 11, 29, h, m, s, tzinfo=timezone.utc))]

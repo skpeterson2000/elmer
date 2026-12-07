@@ -270,7 +270,8 @@ swallowing a band and to NOAA's radar round the QTH when there is rain or
 snow or lightning on it, or a warning out, with the warnings its NOAA
 Weather Radio would sound shaded on it where the NWS issued them and the
 lightning near in the sky panel, to the whole world's cloud
-from NOAA's satellites, and to an earthquake from the USGS - one far off that a
+from NOAA's satellites - the radar playing its last three hours and the
+cloud its last eight, to show which way the weather is moving - and to an earthquake from the USGS - one far off that a
 station could help with, on the reach map of the band that carries the path
 now, or one shaking the QTH, with the USGS's own map of the shaking and the
 bands that reach past it - and to a US volcano at WATCH or ORANGE the same way, with a topic on the Station clock page that teaches
@@ -294,7 +295,9 @@ drawn up to eight times nearer by the wheel or a pinch, each screen
 keeping its own for the account. Each alert line lists every band that
 reaches the place from here now, best chance first, scored by the reach
 map itself at the place for the station antenna, in words: good, fair,
-worth trying.
+worth trying. Against burn-in, the clock drifts a pixel or two a minute
+and is mirrored every other hour, and its night vision can come on by
+itself from sunset to sunrise or between hours chosen.
 [CHANGELOG.md](CHANGELOG.md) has the day-by-day.
 
 **What does not work yet.**
@@ -325,10 +328,11 @@ worth trying.
   through a table's wifi like any phone.
 - The propagation forecast loses to persistence on the ledger it keeps
   about itself, and it says so on the page.
-- The station clock's burn-in drift, night dimming and the new sources in
+- The station clock cannot dim a display's backlight (its night vision by
+  the hours turns it red, not darker), and the new sources in
   docs/plans/screen-saver.md are still to come, and so are the rest of its
-  fetched screens (cloud cover, satellite passes, NOAA's measured aurora,
-  the sun; docs/plans/clock-screens.md), and volcanoes outside the US. Its
+  fetched screens (satellite passes, NOAA's measured aurora, the sun;
+  docs/plans/clock-screens.md), and volcanoes outside the US. Its
   alerts panel does not yet know TowerWitch's local resources or listen
   with an SDR (docs/plans/alerts.md, phases 4 and 5), and found no feed of
   amateur emergency notices for IARU Regions 2 and 3. It has not yet been

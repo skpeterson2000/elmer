@@ -179,6 +179,11 @@ FIGURES = [
     {"name": "clock-night", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0,
      "seed": "clock-night", "setup": CLOCK_READY,
      "why": "Night vision: the whole clock in shades of red."},
+    # Against burn-in: the clock as it is in an odd hour, mirrored.
+    {"name": "clock-mirrored", "chapter": "clock", "url": "/clock", "where": "#ck", "settle": 6.0,
+     "seed": "clock-mirrored", "setup": CLOCK_READY + "; ckTouched = 0;"
+     " ckShift(Math.floor(Date.now() / 7200000) * 7200000 + 3600000); await new Promise(r => setTimeout(r, 800))",
+     "why": "Against burn-in: in an odd hour the clock is mirrored, the panels on the left and the clocks turned round."},
     # The screens that take the map's place in turn, each forced on and
     # photographed in the map's own place.
     {"name": "clock-moon", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
@@ -437,6 +442,9 @@ conn.commit()
 s = db.get_profile(conn)["settings"]
 s["location"] = {"lat": 46.6, "lon": -94.3, "grid": "EN26", "short": "Example QTH"}
 s["license_class"] = "General"
+# The clock as it stands: not drifted or mirrored against burn-in, which a
+# shot taken in an odd hour would otherwise be. A shot of it asks for it.
+s["clock_shift"] = False
 s.update(%r)
 db.save_settings(conn, s)
 # A morning's contacts in this UTC day, so a figure with the log in it shows
@@ -671,6 +679,7 @@ SEEDS = {
     "clock-eme": lambda state: _unit(state, {"clock_eme": True, "clock_eme_partner": "JO62qm",
                                              "clock_local_first": True}),
     "clock-night": lambda state: _unit(state, {"clock_night": True}),
+    "clock-mirrored": lambda state: _unit(state, {"clock_shift": True}),
     "clock-moon": lambda state: _unit(state, _under_the_moon()),
     "clock-drap": lambda state: (_unit(state, {"clock_fetch": True, "clock_drap": True}), NOTHING_OUTSIDE + DRAP_FLARE)[1],
     "clock-clouds": lambda state: (_unit(state, {"clock_fetch": True}), NOTHING_OUTSIDE + CLOUDS)[1],

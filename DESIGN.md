@@ -132,11 +132,13 @@ D-region absorption map (D-RAP), with its own switch on too, at most every ten m
 aurora forecast, the whole world's, at most every thirty minutes; NOAA nowCOAST's
 radar picture for the whole region the QTH is in (the lower 48, Alaska,
 Hawaii, the Caribbean or Guam), at most every ten minutes and only when
-there is a newer one; its lightning strike density for the same region, at
+there is a newer one, and with Show movement on, the same region's picture
+for each twenty minutes of the last three hours, each asked once; its lightning strike density for the same region, at
 most every five minutes and only when there is a newer one; the National Weather Service's alerts for the state
 or states of the QTH's NOAA Weather Radio transmitter, at most every two
 minutes; NOAA's global infrared cloud mosaic, the whole world's, at most
-every twenty minutes and the picture only when the hourly one has turned;
+every twenty minutes and the picture only when the hourly one has turned,
+and with Show movement on, the same picture for each hour NOAA keeps, each asked once;
 NOAA's list of its weather radio transmitters, once a month; and the US
 Geological Survey's earthquakes of the last day, the whole world's, at most
 every five minutes, with the details and the map of the shaking of every
@@ -3608,7 +3610,48 @@ down by half: under the night, half the world's cloud was dark, and the
 infrared sees it as well as by day. NOAA's own description gives the
 mosaic a latency of two to three hours, and the screen says so with its
 age. It takes its turn whenever there is a picture, because there is
-always cloud. **Lightning** came fourth (`lightning.py`), and waited first on whose it
+always cloud.
+
+**Movement** came after (2026-12-06), at Scott's asking: a single picture of
+radar or cloud says where the weather is, not where it is going, and a
+front's movement is what a station planning the next hours wants. With
+**Show movement** on - on as it comes, his choice - the radar plays its last
+three hours, a picture every twenty minutes, and the clouds every picture
+nowCOAST keeps, eight an hour apart, each past picture half a second and
+the newest two, round and round while the screen is up. Three hours at
+twenty minutes was his choice too: the radar's own four-minute cadence over
+three hours is 45 pictures, 11 MB, for a loop the eye cannot tell from one
+of ten. The same capabilities that say when the newest picture was made
+list every time nowCOAST keeps, so nothing more is asked to find them; each
+past picture is the same request as the newest with another time, so it is
+still the whole region, or the whole world, and the request says no more
+than before. The radar's frames are the times nearest :00, :20 and :40 UTC
+- fixed clock times, not counted back from the newest, because counted
+back every mark moves when a newer picture comes and the whole three hours
+would be asked for again every ten minutes; fixed, a newer picture adds a
+mark at the end and drops one at the start. A mark with no picture within
+ten minutes of it is left out rather than filled with a far one. The
+newest, when it is passed, is copied to the past pictures rather than
+asked for again. The first fill is about ten radar pictures (2.5 MB for
+the lower 48) and seven of cloud (1.1 MB), asked for one at a time with a
+pause between, in a thread, so the page is not kept waiting and nowCOAST
+does not get a burst; then about three radar pictures an hour and one of
+cloud. The fill stops while the unit is busy with somebody
+(`activity.busy`), and at a failure, keeping what it has; the loop plays
+what is held, and a picture missing is left out of it; while a fill is
+under way the route says so, and the page asks for the list again in half
+a minute rather than at its next ten or twenty. Those out of the
+window are deleted, and switched off, all of them, and only the newest is
+asked for again. Each radar picture is cut to the QTH's view when the page
+asks for it, and kept in memory (32 views); each cloud picture's layer is
+made once and kept on disk beside it, since a Pi takes a second or more to
+make one. The page keeps each picture it has loaded while it is listed. The
+words are placed by the newest picture whichever is showing, so they stay
+put; the time of the picture showing is at the top of the map with a dot
+a picture, in the room the words leave, so an old picture is never taken
+for now. The cloud screen redraws its night every half second as it plays,
+so the night layer is kept until the sun has moved a tenth of a degree.
+**Lightning** came fourth (`lightning.py`), and waited first on whose it
 is: nowCOAST's layer is the NWS Ocean Prediction Center's 8 km grid of
 Vaisala's NLDN and GLD360 networks, whose own data is licensed, and OPC's
 product description says the grid "is considered a derived product and is
@@ -4070,11 +4113,49 @@ room for one clock and a tap still turns it to local time for a moment, as
 it always did; a phone or a laptop browsing in never gets the clock by
 itself, since a phone has its own idea of sleep.
 
-Still to come, in the plan's order: the drift against burn-in and the
-dimming at night, a measured hour on a Pi 4 and a Pi 5, the new sources one
-at a time, and - if the clock becomes the screen a licensed operator lives
-on, as Scott expects - starting the kiosk on it and letting the operator
-order its panels.
+**Against burn-in** (2026-12-06; the plan's section 6). A clock left up all
+day keeps the same picture on the same pixels, and on an OLED or a plasma
+screen that wears in for good; an LCD keeps a ghost for a while. The parts
+that move - the map, the seconds - look after themselves; what wears in is
+what never changes: the panels' boxes and headings, the large figures of
+the clock, the call. Scott chose two measures, behind one switch on as it
+comes, **Move the layout against burn-in** (`clock_shift`). The whole page
+drifts inside its own 1.6 vmin margin, at most 1.2 vmin from home: a step a
+minute along a figure that goes across in 74 minutes and up and down in 46,
+so it comes round in 28 hours, and a step is at most 0.2 vmin, a pixel and
+a half on a 720-line screen. Stepped, not glided: a CSS glide would have a
+Pi repaint the whole page, its night filter included, for every frame. The
+drift moves every edge but not a block: a panel's box moved a pixel is
+still nearly all on the same pixels. So on the hour, every other UTC hour,
+the page is mirrored - the panels on the left, the clocks and the map on
+the right, the two clocks the other way round - which puts the blocks on
+other pixels for half the day. It is one class on the page: the grid's two
+columns swapped and the head's row reversed, and the panels are fitted
+again, so nothing is lost and the map keeps its size. On a tall screen,
+with one column, only the clocks turn round. A mirror waits while somebody
+has touched the clock in the last two minutes, so it never moves under a
+hand; the drift is too small to. Both come from the time alone, so every
+copy of the page, and every time it comes up, agrees. The guide's figures
+are taken unmoved, but for the one that shows the mirror.
+
+**Night by the hours** (the plan's section 6, its other half). Protect
+night vision was a switch: on, the clock was red all the time. Now it can
+come on by itself - from sunset to sunrise at the QTH, the sun's altitude
+the clock already has, or between two hours of the clock's local time,
+offered as a short list (8 PM to 6 AM through midnight to 6 AM) rather than
+two free hours, which covers a shack's nights without a form to get wrong
+(`clock_night_hours`; anything else is refused). The red filter is now
+always on the page and the clock puts the class on and takes it off each
+second. Red only is also a rest for an OLED: its green and blue are unlit
+through the night. The page cannot dim a display's backlight; where a Pi's
+display can be dimmed by the system, that is a later step, measured on the
+hardware.
+
+Still to come, in the plan's order: a measured hour on a Pi 4 and a Pi 5,
+the backlight dimmed by the system where the display allows, the new
+sources one at a time, and - if the clock becomes the screen a licensed
+operator lives on, as Scott expects - starting the kiosk on it and letting
+the operator order its panels.
 
 ### Lab
 
