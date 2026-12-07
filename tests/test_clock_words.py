@@ -19,6 +19,12 @@ What is being proved, and why:
   over it and faded out, and the layer put away once it has faded.
 - Opened by the button, a tap on the map - not a swipe - brings the full
   words back, for another eight seconds.
+- Scott, 2026-12-06: on a screen held, the short words still covered the
+  map. So twenty seconds after a screen comes up - a screen's whole turn,
+  so only the map and a held screen see it - the box of words goes
+  altogether, faded out as before, and the map is whole; a tap brings the
+  full words back. A screen with something old or failing to say keeps its
+  box.
 
 Nothing here touches the network.
 """
@@ -108,6 +114,21 @@ new Promise(async resolve => {
   };
   press(0);
   out.tapped = {short: ckDrawnShort, until: Math.round((ckWordsUntil - Date.now()) / 1000)};
+
+  // Twenty seconds up: the box of words goes, by the turn's own look.
+  await until(() => ckReach && ckReach.ok, 10000);
+  ckShow('reach');
+  out.reach_up = said(drawReach).includes('from here, now');
+  ckScreenSince = Date.now() - 19000; ckWordsUntil = 0;
+  out.reach_19 = [ckWordsLevel(), said(drawReach).includes('from here, now')];
+  await until(() => ckDrawnWords === 'gone', 4000);
+  const fading = document.getElementById('ck-fade');
+  out.reach_gone = [ckDrawnWords, !!fading && !fading.hidden, said(drawReach).includes('from here, now')];
+  out.stale_keeps = [ckGone(), ckGone(true)];
+  press(0);
+  out.reach_tapped = [ckDrawnWords, said(drawReach).includes('from here, now')];
+  ckWordsUntil = Date.now() - 12100;
+  out.after_tap = ckWordsLevel();
   resolve(JSON.stringify(out));
 })
 """
@@ -163,6 +184,13 @@ def in_a_browser():
         check("  and the layer put away once it has faded", got.get("put_away"), True)
         check("a tap on the map: the full words, for another eight seconds",
               ((got.get("tapped") or {}).get("short"), (got.get("tapped") or {}).get("until") in (7, 8)), (False, True))
+        check("the Reach screen has its box of words as it comes up", got.get("reach_up"), True)
+        check("  at 19 seconds, still there, short", got.get("reach_19"), ["short", True])
+        check("  at 20 the turn takes it away, faded out, and the map is whole", got.get("reach_gone"),
+              ["gone", True, False])
+        check("  a screen with something old or failing to say keeps it", got.get("stale_keeps"), [True, False])
+        check("  a tap brings it back in full", got.get("reach_tapped"), ["full", True])
+        check("  and it goes again twenty seconds after the tap", got.get("after_tap"), "gone")
     finally:
         server.terminate()
         server.wait(timeout=10)

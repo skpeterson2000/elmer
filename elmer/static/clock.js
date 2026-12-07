@@ -520,7 +520,7 @@ function ckScreens() {
 }
 
 function drawScreen() {
-  ckDrawnShort = ckShort();
+  ckDrawnWords = ckWordsLevel(); ckDrawnShort = ckDrawnWords !== 'full';
   if (ckScreen === 'reach' && ckReach && ckReach.ok) drawReach();
   else if (ckScreen === 'drap' && ckDrap && ckDrap.ok) drawDrap();
   else if (ckScreen === 'radar' && ckRadar && ckRadar.ok && ckRadarImg) drawRadar();
@@ -560,10 +560,23 @@ window.ckShow = ckShow;
    because who is looking at a screen saver changes. Opened by the button,
    a tap on the map brings the full words back for another eight seconds.
    An old picture, or a source that has stopped answering, is said in full
-   either way. */
-const WORDS_FULL_MS = 8000;
-let ckWordsUntil = 0, ckDrawnShort = false;
-function ckShort() { return Date.now() - ckScreenSince >= WORDS_FULL_MS && Date.now() >= ckWordsUntil; }
+   either way.
+   Then, twenty seconds after the screen came up - a screen's whole turn, so
+   only the map and a screen held see it - the box of words over a map goes
+   altogether, faded out as the short words fade in, and the map is whole
+   (Scott, 2026-12-06). A tap brings the full words back, and they go the
+   same way again; an old picture or a source not answering keeps its box.
+   The scales stay: they say what the colors mean. */
+const WORDS_FULL_MS = 8000, WORDS_GONE_MS = 20000;
+let ckWordsUntil = 0, ckDrawnShort = false, ckDrawnWords = 'full';
+function ckWordsLevel() {
+  const now = Date.now(), since = now - Math.max(ckScreenSince, ckWordsUntil - WORDS_FULL_MS);
+  return since < WORDS_FULL_MS || now < ckWordsUntil ? 'full' : since < WORDS_GONE_MS ? 'short' : 'gone';
+}
+function ckShort() { return ckWordsLevel() !== 'full'; }
+/* Whether a screen's box of words is left off now: it has gone, and the
+   screen has nothing old or failing to say. */
+function ckGone(stale) { return !stale && ckWordsLevel() === 'gone'; }
 
 /* From the full words to the short, or back: the screen as it was is laid
    over the map and faded out over a second, over the screen redrawn - one
@@ -596,7 +609,7 @@ function turnScreens() {
   // held is gone.
   if (!list.includes(ckScreen)) { ckHeld = false; ckShow('map'); return; }
   ckBar();
-  if (ckShort() !== ckDrawnShort) ckFadeWords();
+  if (ckWordsLevel() !== ckDrawnWords) ckFadeWords();
   if (ckHeld) return;
   const hold = (ckScreen === 'map' ? MAP_HOLD_S : SCREEN_HOLD_S) * 1000;
   if (list.length < 2 || Date.now() - ckScreenSince < hold) return;
@@ -832,7 +845,7 @@ function ckBarWire() {
     // A tap, not a swipe: the screen's full words, for another eight seconds.
     else if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
       ckWordsUntil = Date.now() + WORDS_FULL_MS;
-      if (ckDrawnShort) ckFadeWords();
+      if (ckDrawnWords !== 'full') ckFadeWords();
     }
   });
   canvas.addEventListener('pointercancel', () => { from = null; });
@@ -992,6 +1005,7 @@ function drawDrap() {
     }));
     return c;
   };
+  if (ckGone(d.age_minutes > 30 || d.failing_since)) return;
   const [bx0, by0] = corners.reduce((a, b) => cost(b) < cost(a) ? b : a);
   ctx.fillStyle = 'rgba(3,6,10,.78)'; ctx.fillRect(bx0, by0, boxW, boxH);
   canvasWords(ctx, bx0 + tsize * 0.6, by0 + tsize * 0.5, tw, lines, tsize);
@@ -1322,6 +1336,7 @@ function drawReach() {
   let bx0 = m;
   if (ckClock && ckClock.located && X(ckClock.lon) < boxW + m + 12 && Y(ckClock.lat) < boxH + h * 0.04 + 12) bx0 = w - boxW - m;
   const by0 = h * 0.04;
+  if (ckGone()) return;
   ctx.fillStyle = 'rgba(3,6,10,.78)'; ctx.fillRect(bx0, by0, boxW, boxH);
   canvasWords(ctx, bx0 + tsize * 0.6, by0 + tsize * 0.5, tw, lines, tsize);
 }
@@ -1598,12 +1613,12 @@ function drawRadar() {
            (ckMoving('radar') ? ' Moving: the last three hours, a picture every twenty minutes.' : '') +
            ' Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
   // Placed by the newest picture whichever is showing, so the words stay put as it moves.
-  const box = wordsClear(ctx, w, h, words, ckRadarImg, qx, qy);
+  const box = ckGone(old || d.failing_since) ? null : wordsClear(ctx, w, h, words, ckRadarImg, qx, qy);
   drawMoving(ctx, w, h, 'radar', box);
   // Each warning named on its area, where the most of it is in view - after
   // the words, so a name is never half under them: one that would be, or
   // would be on another's name, is left off; the words list every kind.
-  const named = [box], lsize = Math.max(10, h / 34);
+  const named = box ? [box] : [], lsize = Math.max(10, h / 34);
   ctx.font = 'bold ' + lsize + 'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   areas.forEach(({a, rings}) => {
     const seen = rings.filter(([, b]) => inView(b)).map(([, b]) =>
@@ -1686,7 +1701,8 @@ function drawClouds() {
            'north and south.' + (ckMoving('clouds') ? ' Moving: every picture NOAA keeps, an hour apart.' : '') +
            ' Drawn by ELMER from NOAA\'s data; not an official product.', small: true}];
   const here = ckClock && ckClock.located;
-  const box = wordsClear(ctx, w, h, words, ckCloudImg, here ? X(ckClock.lon) : null, here ? Y(ckClock.lat) : null);
+  const box = ckGone(d.failing_since) ? null
+    : wordsClear(ctx, w, h, words, ckCloudImg, here ? X(ckClock.lon) : null, here ? Y(ckClock.lat) : null);
   drawMoving(ctx, w, h, 'clouds', box);
 }
 
@@ -2254,6 +2270,7 @@ const esc0 = t => String(t == null ? '' : t);
    the quake, the QTH - in sight, and as far as it can from the first of
    them when none can (the ring round it, when there is one, counted in). */
 function quakeWordsBox(ctx, w, h, words, keep, ring) {
+  if (ckGone()) return;
   const tsize = Math.max(10, h / 30), tw = w * 0.38;
   const th = canvasWords(ctx, 0, 0, tw, words, tsize, true);
   const boxW = tw + tsize * 1.2, boxH = th + tsize, m = w * 0.02;

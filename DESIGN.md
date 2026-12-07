@@ -3463,6 +3463,16 @@ draws the night once, not every frame. The words are whole each time a
 screen comes round: a screen saver's watcher changes, and the eight
 seconds are cheap. A tap on the map, by the button, gives eight seconds
 more; a swipe is still a step. The guide's figures hold the full words.
+Twenty seconds up, the box of words over a map goes altogether (Scott,
+2026-12-06, on a Reach screen held, where the short words still covered
+the map he was holding it to see): `ckWordsLevel()` is full, short or gone,
+and the turn fades from one to the next the same way. Twenty is a screen's
+whole turn, so in the turn only the map, held for a minute, gets there,
+and the map's only words are its aurora line, which stays; it is the held
+screens that lose their box. A box with something old or failing to say
+stays (`ckGone(stale)`), and so do the scales, which say what the colors
+mean, and the moon's and the night sky's words, which are those screens'
+content rather than a box over a map.
 
 **The Station clock page** (`/clock/guide`, `clock_guide.html`; Scott,
 2026-12-02) is where the clock's switches live, a topic at a time. They had
