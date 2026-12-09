@@ -19,8 +19,16 @@ System"):
 The list asked for (ELEVATED) is every US volcano above NORMAL and GREEN,
 a few KB, every thirty minutes at most: the whole list, so it says nothing
 about where the unit is. The clock marks YELLOW (ADVISORY) and up on its
-map; ORANGE or RED (WATCH or WARNING) gets a line in the sky panel and a
-turn, with the band that carries the path from here now (quakes.far_reach).
+map. WARNING or RED gets a line in the alerts panel and a turn, with the
+band that carries the path from here now (quakes.far_reach); so does WATCH
+or ORANGE for FRESH_DAYS after the USGS raised it to that level, and
+within NEAR_MI of the QTH for as long as it stands. A volcano can stand at
+one level for years - Great Sitkin, an uninhabited Aleutian island, has
+been at WATCH / ORANGE since July 2021 - and a line that never changes is
+not news: it teaches the operator that the panel always says something,
+and the day it says something that matters it is not read (Scott,
+2026-12-08). After its days such a volcano is a mark on the map. Only a
+raise starts the days: a level lowered, RED to ORANGE, is good news.
 
 One of the clock's pictures from outside: asked only when the operator has
 switched those on and the volcanoes with them, only while the clock is
@@ -44,6 +52,7 @@ TIMEOUT_S = 20
 EVERY_S = 1800           # the list, at most this often
 RETRY_S = 300            # after a failure
 NEAR_MI = 100            # a volcano this near says so first
+FRESH_DAYS = 3           # WATCH or ORANGE is a line and a turn this long after a raise (Scott, 2026-12-08)
 KM_MI = 1.609344
 
 # The two ratings side by side, one step each (USGS, "Alert Level System").
@@ -75,6 +84,33 @@ def _utc(text):
 def rank(v):
     """The higher of a volcano's two ratings, 0 (normal) to 3 (warning)."""
     return max(ALERT_RANK.get(v.get("alert") or "", 0), COLOR_RANK.get(v.get("color") or "", 0))
+
+
+def raised(v):
+    """Whether the volcano's last change of level was a raise: its ratings
+    now above the ones it had before. A volcano listed for the first time
+    had NORMAL and GREEN, or none, before."""
+    return rank(v) > rank({"alert": v.get("alert_prev"), "color": v.get("color_prev")})
+
+
+def fresh(v, now=None):
+    """Whether the volcano was raised to where it is within FRESH_DAYS. One
+    with no date of change cannot be known to be old, and counts as fresh,
+    as every volcano did before the days were counted."""
+    if not v.get("changed"):
+        return True
+    try:
+        changed = datetime.fromisoformat(v["changed"]).timestamp()
+    except (TypeError, ValueError):
+        return True
+    return raised(v) and (now or time.time()) - changed <= FRESH_DAYS * 86400
+
+
+def listed(v):
+    """Whether a volcano from view() gets a line and a turn: WARNING or RED;
+    WATCH or ORANGE raised within FRESH_DAYS; or WATCH or ORANGE within
+    NEAR_MI of the QTH."""
+    return v["rank"] >= 3 or (v["rank"] >= TURN and bool(v.get("fresh") or v.get("near")))
 
 
 def parse(rows):
@@ -129,12 +165,14 @@ def current(now=None):
     return out
 
 
-def view(got, lat, lon, snap, unit=None, station=None):
+def view(got, lat, lon, snap, unit=None, station=None, now=None):
     """What the clock shows, from current(): `marked`, every volcano at
-    ADVISORY or YELLOW and up, for the map; `turn`, those at WATCH or ORANGE
-    and up, highest first, then nearest, the first with the bands that
-    carry the path from here now and the one its screen draws. Each with
-    its distance and bearing from the QTH, and `near` within NEAR_MI."""
+    ADVISORY or YELLOW and up, for the map; `turn`, those listed() -
+    WARNING or RED, or WATCH or ORANGE raised within FRESH_DAYS or near -
+    highest first, then nearest, the first with the bands that carry the
+    path from here now and the one its screen draws. Each with its
+    distance and bearing from the QTH, `near` within NEAR_MI, and `fresh`
+    raised within FRESH_DAYS."""
     from . import quakes
     located = lat is not None and lon is not None
     marked = []
@@ -142,12 +180,12 @@ def view(got, lat, lon, snap, unit=None, station=None):
         level = rank(v)
         if level < MARKED:
             continue
-        v = dict(v, rank=level)
+        v = dict(v, rank=level, fresh=fresh(v, now))
         if located:
             km, bearing = geo.great_circle(lat, lon, v["lat"], v["lon"])
             v.update(km=round(km), bearing=round(bearing), near=km <= NEAR_MI * KM_MI)
         marked.append(v)
-    turn = sorted((v for v in marked if v["rank"] >= TURN), key=lambda v: (-v["rank"], v.get("km") or 0))
+    turn = sorted((v for v in marked if listed(v)), key=lambda v: (-v["rank"], v.get("km") or 0))
     if turn and located and snap and snap.get("ok"):
         v = turn[0]
         v["reach"] = quakes.far_reach("volcano " + v["vnum"], lat, lon, snap, v["lat"], v["lon"], station=station)

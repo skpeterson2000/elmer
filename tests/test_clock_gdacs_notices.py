@@ -283,12 +283,16 @@ def tiers():
     check("  had GDACS rated it red, the quake's line is someone may need a station",
           [(i["kind"], i["tier"], i.get("gdacs")) for i in got], [("quake", 2, "red")])
     volcano = {"marked": [{"vnum": "311120", "name": "Great Sitkin", "rank": 2, "alert": "WATCH", "color": "ORANGE",
-                           "lat": 52.076, "lon": -176.13, "km": 4000, "bearing": 290, "bands": ["20m"]}]}
+                           "fresh": True, "lat": 52.076, "lon": -176.13, "km": 4000, "bearing": 290, "bands": ["20m"]}]}
     eruption = dict(rc["events"][0], id="VO 1", hazard="VO", name="Great Sitkin", title="Eruption Great Sitkin",
                     level=3, color="red")
     got = alerts.assemble(None, None, volcano, SNAP, gdacs_view={"on": True, "ok": True, "events": [eruption]})["items"]
     check("  an eruption of the same name is the USGS's volcano, at the higher tier",
           [(i["kind"], i["tier"], i.get("gdacs")) for i in got], [("volcano", 2, "red")])
+    standing = {"marked": [dict(volcano["marked"][0], fresh=False)]}
+    got = alerts.assemble(None, None, standing, SNAP, gdacs_view={"on": True, "ok": True, "events": [eruption]})["items"]
+    check("  the USGS's at WATCH for years is no line, so GDACS's red stands on its own",
+          [(i["kind"], i["tier"]) for i in got], [("gdacs", 2)])
 
     iaru = {"title": "Venezuela Earthquake", "url": "https://www.iaru-r1.org/x/", "when": at}
     for hwn, want in (("active", [("notice", 2), ("net", 2)]), ("changed", [("notice", 2), ("net", 3)]),

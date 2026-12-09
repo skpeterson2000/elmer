@@ -12,17 +12,27 @@ What is being proved, and why:
   notice and of the last change of level, which is in UTC; the head of a
   synopsis that repeats the ratings is taken off. A list that is not a
   list is refused rather than read as no volcanoes.
-- ADVISORY or YELLOW and up are marked; WATCH or ORANGE and up take a turn,
-  the highest first, with the band that carries the path from here now
-  chosen from those that do; a volcano within 100 miles says so.
+- ADVISORY or YELLOW and up are marked. WARNING or RED takes a turn;
+  WATCH or ORANGE takes one for three days after the USGS raised it there,
+  and near the QTH for as long as it stands (Scott, 2026-12-08). The real
+  lists show both: on 2026-12-06 Great Sitkin, at WATCH / ORANGE since
+  July 2021, is a mark and no turn; on 2026-12-08 Kilauea, raised an hour
+  before, takes its turn, and three days and a minute later it is a mark
+  too. A level lowered, RED to ORANGE, starts no days; a volcano with no
+  date of change counts as fresh. The highest goes first - Great Sitkin
+  at RED before a fresh Kilauea at ORANGE - with the band that carries the
+  path from here now chosen from those that do; one within 100 miles says
+  so, and keeps its turn past its days.
 - Nothing about where the station is goes with the request: current() is
   not told the QTH, and the one address asked is the whole list. It is
   asked every thirty minutes at most; a failure keeps what is held, with
   its age, logs a line and waits five minutes.
 - The route answers only with the pictures from outside and the volcanoes
   both on; the guide page has the topic, its switch and the USGS's words.
-- In a real browser the volcano takes its turn, drawn and named, the alerts
-  panel says it, and the page asks nothing of anywhere but the unit.
+- In a real browser Kilauea, raised two hours before, takes its turn, drawn
+  and named, the alerts panel says it and how long ago it was raised and
+  leaves Great Sitkin to the map, and the page asks nothing of anywhere but
+  the unit.
 
 Nothing here touches the network.
 """
@@ -43,9 +53,10 @@ sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _isolate  # noqa: E402,F401  - before anything from elmer
 import _browser  # noqa: E402
+import _volcanoes  # noqa: E402
 
 FAILS = []
-LISTED = (DATA / "volcanoes_elevated.json").read_bytes()
+LISTED = _volcanoes.LISTED
 PEQUOT = (46.6, -94.31)
 HILO = (19.72, -155.08)
 SNAP = {"ok": True, "sfi": 150, "k_index": 2, "muf": 22.0, "fof2": 6.5, "hmf2": 290, "elevation_used": 20.0,
@@ -81,6 +92,8 @@ def reading():
           (by["Kilauea"]["synopsis"].startswith("The Halema"), "YELLOW/ADVISORY" in by["Kilauea"]["synopsis"]), (True, False))
     check("  the two ratings ranked side by side", [volcanoes.rank(by[n]) for n in ("Great Sitkin", "Kilauea", "Ahyi Seamount")],
           [2, 1, 1])
+    check("  Great Sitkin was raised, from ADVISORY / YELLOW; Kilauea lowered, from WATCH / ORANGE",
+          (volcanoes.raised(by["Great Sitkin"]), volcanoes.raised(by["Kilauea"])), (True, False))
     check("  one with only a color, or only a level, is ranked by the one it has",
           (volcanoes.rank({"color": "RED"}), volcanoes.rank({"alert": "WATCH", "color": "UNASSIGNED"})), (3, 2))
     try:
@@ -96,24 +109,47 @@ def viewing():
     print("\n-- what the clock shows --")
     got = {"volcanoes": volcanoes.parse(json.loads(LISTED))}
     v = volcanoes.view(got, *PEQUOT, SNAP)
-    check("from Minnesota: all three marked, Great Sitkin's turn", (len(v["marked"]), v["first"]["name"]), (3, "Great Sitkin"))
-    first = v["first"]
-    check("  3,000 to 4,000 miles NW, none near",
-          (3000 <= first["km"] / volcanoes.KM_MI <= 4000, 290 <= first["bearing"] <= 340, any(m["near"] for m in v["marked"])),
-          (True, True, False))
-    check("  a band chosen from those that carry the path", (bool(first["bands"]), first["band"] in first["bands"]), (True, True))
-    v = volcanoes.view(got, *HILO, SNAP)
-    near = [m["name"] for m in v["marked"] if m["near"]]
-    check("from Hilo: Kilauea within 100 miles", near, ["Kilauea"])
-    v = volcanoes.view(got, None, None, None)
+    check("2026-12-06 from Minnesota: all three marked; Great Sitkin, ORANGE since July 2021, takes no turn",
+          (len(v["marked"]), v["turn"], v["first"]), (3, [], None))
+    gs = next(m for m in v["marked"] if m["name"] == "Great Sitkin")
+    check("  3,000 to 4,000 miles NW, none near, not fresh",
+          (3000 <= gs["km"] / volcanoes.KM_MI <= 4000, 290 <= gs["bearing"] <= 340, any(m["near"] for m in v["marked"]),
+           gs["fresh"]), (True, True, False, False))
+
+    raised = {"volcanoes": volcanoes.parse(json.loads(_volcanoes.RAISED))}
+    taken = _volcanoes.KILAUEA_RAISED + 3600
+    v = volcanoes.view(raised, *PEQUOT, SNAP, now=taken)
+    check("2026-12-08, an hour after Kilauea's raise: its turn, and Great Sitkin's still none",
+          ([volcanoes.listed(m) for m in v["marked"]], v["first"]["name"], v["first"]["fresh"]),
+          ([True, False, False], "Kilauea", True))
+    check("  a band chosen from those that carry the path", (bool(v["first"]["bands"]), v["first"]["band"] in v["first"]["bands"]),
+          (True, True))
+    days = volcanoes.FRESH_DAYS * 86400
+    check("  three days less a minute after the raise: still its turn",
+          volcanoes.view(raised, *PEQUOT, SNAP, now=_volcanoes.KILAUEA_RAISED + days - 60)["turn"], ["332010"])
+    late = volcanoes.view(raised, *PEQUOT, SNAP, now=_volcanoes.KILAUEA_RAISED + days + 60)
+    check("  three days and a minute: a mark, and no turn", (len(late["marked"]), late["turn"]), (3, []))
+    lowered = {"volcanoes": [dict(x, alert_prev="WARNING", color_prev="RED") if x["name"] == "Kilauea" else x
+                             for x in raised["volcanoes"]]}
+    check("lowered from WARNING / RED an hour ago: good news, no days and no turn",
+          volcanoes.view(lowered, *PEQUOT, SNAP, now=taken)["turn"], [])
+    undated = {"volcanoes": [dict(x, changed=None) for x in raised["volcanoes"]]}
+    check("with no date of change: fresh, as before the days were counted, so both take a turn",
+          sorted(m["name"] for m in volcanoes.view(undated, *PEQUOT, SNAP, now=taken + days * 10)["marked"]
+                 if volcanoes.listed(m)), ["Great Sitkin", "Kilauea"])
+    v = volcanoes.view(raised, *HILO, SNAP, now=_volcanoes.KILAUEA_RAISED + days * 10)
+    check("from Hilo: Kilauea within 100 miles keeps its turn past its days",
+          ([m["name"] for m in v["marked"] if m["near"]], v["turn"]), (["Kilauea"], ["332010"]))
+    v = volcanoes.view(raised, None, None, None, now=taken)
     check("with no QTH: still marked, the turn with no distance and no band",
-          (len(v["marked"]), "km" in v["first"], v["first"].get("band")), (3, False, None))
-    quiet = {"volcanoes": [dict(x, alert="ADVISORY", color="YELLOW") for x in got["volcanoes"]]}
-    check("all at ADVISORY / YELLOW: marked, and no turn", (len(volcanoes.view(quiet, *PEQUOT, SNAP)["marked"]),
-                                                            volcanoes.view(quiet, *PEQUOT, SNAP)["first"]), (3, None))
-    red = {"volcanoes": [dict(x, alert="WARNING", color="RED") if x["name"] == "Kilauea" else x for x in got["volcanoes"]]}
-    check("Kilauea at WARNING / RED goes before Great Sitkin's ORANGE", volcanoes.view(red, *PEQUOT, SNAP)["first"]["name"],
-          "Kilauea")
+          (len(v["marked"]), v["first"]["name"], "km" in v["first"], v["first"].get("band")), (3, "Kilauea", False, None))
+    quiet = {"volcanoes": [dict(x, alert="ADVISORY", color="YELLOW") for x in raised["volcanoes"]]}
+    check("all at ADVISORY / YELLOW: marked, and no turn", (len(volcanoes.view(quiet, *PEQUOT, SNAP, now=taken)["marked"]),
+                                                            volcanoes.view(quiet, *PEQUOT, SNAP, now=taken)["first"]), (3, None))
+    red = {"volcanoes": [dict(x, alert="WARNING", color="RED") if x["name"] == "Great Sitkin" else x
+                         for x in raised["volcanoes"]]}
+    check("Great Sitkin at WARNING / RED, its change years old: a turn, before Kilauea's fresh ORANGE",
+          volcanoes.view(red, *PEQUOT, SNAP, now=taken)["turn"], ["311120", "332010"])
 
 
 def asking():
@@ -163,7 +199,8 @@ def routes():
     print("\n-- the route, and its switches --")
     forget()
     asked = []
-    volcanoes._get = lambda url: asked.append(url) or LISTED
+    listed = _volcanoes.raised(time.time())
+    volcanoes._get = lambda url: asked.append(url) or listed
     propagation.snapshot = lambda *a, **k: dict(SNAP)
     client = appmod.app.test_client()
     client.set_cookie("elmer_user", "1")
@@ -176,8 +213,9 @@ def routes():
           (client.get("/api/clock/volcanoes").get_json(), asked), ({"on": False}, []))
     client.post("/api/settings", json={"clock_volcanoes": True})
     v = client.get("/api/clock/volcanoes").get_json()
-    check("both on: the list, Great Sitkin's turn", (v["on"], v["ok"], v["located"], v["first"]["name"], bool(v["first"]["band"])),
-          (True, True, True, "Great Sitkin", True))
+    check("both on: the list, Kilauea's turn, raised two hours ago",
+          (v["on"], v["ok"], v["located"], v["first"]["name"], v["first"]["fresh"], bool(v["first"]["band"])),
+          (True, True, True, "Kilauea", True, True))
     page = client.get("/clock/guide").get_data(as_text=True)
     check("the guide has the topic, its switch and the USGS's words for WARNING",
           ('id="topic-volcanoes"' in page, 'data-setting="clock_volcanoes"' in page,
@@ -191,9 +229,9 @@ import sys
 sys.path.insert(0, %(root)r); sys.path.insert(0, %(tests)r)
 import test_clock_volcanoes as T          # it isolates the state first, as it must
 from elmer import app as appmod, places, propagation, spotlog, volcanoes
-import _isolate
+import _isolate, _volcanoes, time
 _isolate.nothing_outside()
-volcanoes._get = lambda url: T.LISTED
+_volcanoes.stub(volcanoes, time.time())
 propagation.snapshot = lambda *a, **k: dict(T.SNAP)
 spotlog.live = lambda now=None: {'as_of': None, 'stale': False, 'spots': []}
 places.refresh_in_background = lambda *a, **k: None
@@ -256,13 +294,14 @@ def in_a_browser():
         got = json.loads(_browser.evaluate(base + "/clock", LOOK, width=1280, height=720, settle=1.0,
                                            cookies={"elmer_user": "1"}) or "{}")
         words, sky = got.get("words") or "", got.get("sky") or ""
-        check("Great Sitkin takes its turn, drawn and named",
+        check("Kilauea, raised two hours ago, takes its turn, drawn and named",
               ("volcano" in (got.get("screens") or []), (got.get("label") or "").startswith("A volcano the USGS has raised to WATCH")),
               (True, True))
-        check("  saying where, its levels and since when, and the band",
-              ("Great Sitkin" in words, "ORANGE" in words, "since July 23, 2021" in words, "Round trip now:" in words),
-              (True, True, True, True))
-        check("  the alerts panel says it", "Great Sitkin volcano, Alaska, WATCH / ORANGE" in sky, True)
+        check("  saying where, its levels, and the band",
+              ("Kilauea" in words, "Hawaii" in words, "ORANGE" in words, "Round trip now:" in words), (True, True, True, True))
+        check("  the alerts panel says it, and how long ago it was raised",
+              ("Kilauea volcano, Hawaii, WATCH / ORANGE" in sky, "raised 2 hours ago" in sky), (True, True))
+        check("  and leaves Great Sitkin, at ORANGE since 2021, to the map", "Great Sitkin" in sky, False)
         other = got.get("open_elsewhere") or ""
         check("the bands panel's open bands that carry no contact there are named, so the screen agrees with itself",
               ("Open from here, but not both ways there now: 20 m and 17 m" in other, "60 m worth trying" in other,

@@ -5,6 +5,10 @@ which in this repository is written as a sentence about what changed for
 the person using it. `git log` has the rest. The build a unit runs is the
 short commit id on its dashboard and in every problem report.
 
+## 2026-12-08
+
+- The station clock gives a volcano at WATCH or ORANGE a line in the alerts panel and a turn for three days after the USGS raises it, rather than for as long as it stands, so Great Sitkin, at ORANGE since 2021, is a triangle on the map and the panel keeps its room for news; WARNING or RED, and one within 100 miles, still show as long as they stand, and a line says how long ago its volcano was raised. Within each tier, the alerts panel puts what is on the screen showing first - the warning in the next county while the radar is up, the volcano a map drawn near is looking at - without ever moving an alert above a higher tier.
+
 ## 2026-12-07
 
 - The station clock's alert lines, and its far quake and volcano screens, list the bands that carry a contact with the place both ways - the sun at both ends, and a station there heard over the noise at your end as well as you over theirs - rather than only where your signal lands; Great Sitkin on a December morning, listed on 60 m, 80 m and 160 m one way, is 60 m alone round trip, the morning sun absorbing the low bands at this end. The far screens name the bands the bands panel calls open that do not reach there ("Open from here, but not both ways there now: 20 m and 17 m"), since the panel rates each band from here in its best direction. The Band Plan's round trip hears the reply over the noise at your end too.

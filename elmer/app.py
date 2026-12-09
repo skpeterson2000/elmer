@@ -1223,6 +1223,7 @@ def clock_guide_page():
                            quake_far_mag=quakes.FAR_MAG, quake_past_mi=int(round(quakes.PAST_KM / quakes.KM_MI, -1)),
                            quake_unmapped_mi=quakes.UNMAPPED_MI, quake_small_mi=quakes.SMALL_MI,
                            quake_small_hours=quakes.SMALL_HOURS, volcano_near_mi=volcanoes.NEAR_MI,
+                           volcano_fresh_days=volcanoes.FRESH_DAYS,
                            log_glance=glance, alert_severe=alerts.SEVERE,
                            **profile_block(connection))
 

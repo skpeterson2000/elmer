@@ -201,8 +201,9 @@
       <li><b>Worth watching</b>, in the panel's usual place: a disaster GDACS rates orange; any other warning
         your weather radio would sound; an earthquake felt here; one PAGER rates yellow, of magnitude {{ quake_far_mag }} or more, or
         with the tsunami flag; one nearby the USGS has not mapped yet, or a small one nearby; a tsunami
-        advisory or watch; any other storm an official center has named; a volcano at WATCH or ORANGE, or one
-        within {{ volcano_near_mi }} miles at ADVISORY or YELLOW; the Hurricane Watch Net's page changed so
+        advisory or watch; any other storm an official center has named; a volcano the USGS raised to WATCH or
+        ORANGE in the last {{ volcano_fresh_days }} days, or one within {{ volcano_near_mi }} miles at ADVISORY
+        or YELLOW; the Hurricane Watch Net's page changed so
         that whether the net is active cannot be read.</li>
     </ol>
     <p><b>Tsunamis</b> are NOAA's two Tsunami Warning Centers', in Palmer, Alaska, and Honolulu. In their
@@ -234,8 +235,12 @@
       only when its page says so, in its own words. If the page changes so that ELMER cannot read it, the line
       says that, and never guesses. ELMER only reads these; what a station does about them is its
       operator's.</p>
-    <p>Within a tier, those a band reaches from here now come first, then the most severe by the source's
-      own measure, then the nearest. A line with a screen of its own - the radar, the quake, the volcano -
+    <p>Within a tier, those on the screen showing beside the panel come first: on the radar, the warnings in
+      its picture; on a world map, what is on it as it is turned and drawn near now. A weather warning is
+      where your QTH is, and a notice, with no place, is on no screen. The moon and the stars leave the order
+      as it is. The tiers themselves never move for the screen: what someone may need a station for now stays
+      above what is worth watching, wherever it is. Then those a band reaches from here now come first, then
+      the most severe by the source's own measure, then the nearest. A line with a screen of its own - the radar, the quake, the volcano -
       shows it when you tap it, on a clock opened by its button. The panel shows as many lines as the
       screen has room for, at least the first, and under them how many more there are.</p>
     <p><b>Where to listen</b> is the IARU's emergency center of activity on the best band that has one, for
@@ -386,7 +391,7 @@
 </section>
 
 <section class="panel mt cg-topic" id="topic-volcanoes">
-  <div class="cg-pics">{{ pic('clock-volcano', 'A volcano at WATCH and ORANGE: Great Sitkin in the Aleutians, with the reach of the band that carries the path from here now.') }}</div>
+  <div class="cg-pics">{{ pic('clock-volcano', 'A volcano just raised to WATCH and ORANGE: Kilauea in Hawaii, with the reach of the band that carries the path from here now.') }}</div>
   <div>
     <h2>Volcanoes</h2>
     <p>For the same two reasons as the earthquakes, more rarely. An eruption can cut a place off, with its
@@ -409,10 +414,17 @@
         atmosphere.</q></li>
     </ul>
     <p>Every volcano at ADVISORY or YELLOW and up is marked on the map as a triangle in its color. One at
-      WATCH or ORANGE and up is a line in the <a href="#topic-alerts">alerts</a> and takes the map's place in turn: the reach map of
+      WARNING or RED, or raised to WATCH or ORANGE in the last {{ volcano_fresh_days }} days, is a line in the
+      <a href="#topic-alerts">alerts</a> and takes the map's place in turn: the reach map of
       the band that reaches it best from here now, with the others that reach it, the volcano marked on it, what the level means and the
       USGS's latest word on it. One within {{ volcano_near_mi }} miles of your QTH says so first, at any
-      level. A volcano can stay at a level for years, so the screen says since when.</p>
+      level, for as long as it stands.</p>
+    <p>A volcano can stay at a level for years: Great Sitkin, an island in the Aleutians where nobody lives,
+      has been at WATCH and ORANGE since July 2021. A line that never changes is not news, and it teaches you
+      that the panel always says something, so after {{ volcano_fresh_days }} days a volcano at WATCH or ORANGE
+      is its triangle on the map, and no longer a line or a turn. Only a raise starts the days: a level
+      lowered, from RED to ORANGE, is good news. If it is raised again, its days start again. The line says
+      how long ago it was raised, and the screen since when.</p>
     <p class="tiny muted">The list is the USGS's, public domain, asked for whole every thirty minutes at
       most, so it says nothing about where you are. Volcanoes outside the US are not on it.</p>
     <div class="cg-sets">

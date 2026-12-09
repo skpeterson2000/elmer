@@ -549,6 +549,7 @@ function ckShow(name) {
   if (name === 'sky' && Date.now() - ckSkyAt > 60 * 1000) loadSky();
   drawScreen();
   ckBar();
+  alertsFollow();
 }
 window.ckShow = ckShow;
 
@@ -792,6 +793,7 @@ function ckDragWire() {
 }
 
 function ckKeepCenter(screen, view) {
+  alertsFollow();
   const body = {clock_centers: {}};
   body.clock_centers[screen] = view ? {lon: view.lon, lat: view.lat, zoom: view.zoom} : null;
   fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)})
@@ -2247,13 +2249,20 @@ function drawQuakeFar(q) {
 /* Near: the region round the QTH, the USGS's shaking in rings, the quake,
    the QTH, and a dashed ring as far as the nearest place the shaking falls
    below "felt" - where help is likely to come from. */
+// The ground round the QTH that the screen of a quake shaking it shows:
+// the edge of the shaking, or the quake, with room round it.
+function quakeNearBox(q) {
+  const lat = ckClock.lat, lon = ckClock.lon;
+  const half = Math.min(8, Math.max(2.5, (Math.max(q.edge_km || 0, q.km || 0) / 111) * 1.3));
+  const halfLon = half * 2 / Math.max(0.2, Math.cos(lat * Math.PI / 180));
+  return {west: lon - halfLon, east: lon + halfLon, south: lat - half, north: lat + half};
+}
+
 function drawQuakeNear(q) {
   const {ctx, w, h, canvas} = ckCanvas();
   canvas.setAttribute('aria-label', 'An earthquake shaking here, from the USGS ShakeMap');
   const lat = ckClock.lat, lon = ckClock.lon;
-  const half = Math.min(8, Math.max(2.5, (Math.max(q.edge_km || 0, q.km || 0) / 111) * 1.3));
-  const halfLon = half * 2 / Math.max(0.2, Math.cos(lat * Math.PI / 180));
-  const d = {west: lon - halfLon, east: lon + halfLon, south: lat - half, north: lat + half};
+  const d = quakeNearBox(q);
   const {X, Y} = regionalBase(ctx, w, h, d, ckRegional());
   drawContours(ctx, q.contours, X, Y, w, h, 2);
   const qx = X(lon), qy = Y(lat), perKm = h / ((d.north - d.south) * 111.2);
@@ -2441,6 +2450,45 @@ const gdacsWhen = i => (Date.now() - new Date(i.when)) / 3600e3 < 48 ? agoAt(i.w
   : (['EQ', 'VO'].includes(i.hazard) ? 'on ' : 'since ') + dayOf(i.when);
 const gdacsWords = i => i.gdacs ? ', GDACS ' + esc(i.gdacs) : '';
 const khzWords = l => l.khz.map(k => String(k)).join(' or ') + ' kHz';
+const dayYear = iso => new Date(iso).toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric'});
+
+/* What the screen showing shows (Scott, 2026-12-08): within each tier,
+   the alerts on it come first, so the panel speaks of the map beside it -
+   the warning in the next county while the radar is up, the volcano on
+   its own screen - and what is off it waits its turn in the same tier.
+   The tiers themselves never move: "someone may need a station now" stays
+   above "worth watching" whatever is on the screen. A world map counts as
+   it is drawn now, turned and drawn near; the radar and the shaking round
+   the QTH as their own ground. A weather warning is the QTH's own, so it
+   is where the QTH is; a notice has no place and is on no screen. The moon
+   and the stars are not maps, and leave the order as it came. */
+const boxHas = d => (lat, lon) => lat >= d.south && lat <= d.north &&
+  [lon, lon - 360, lon + 360].some(x => x >= d.west && x <= d.east);
+function ckOnScreen() {
+  if (ckScreen === 'radar') return ckRadar && ckRadar.ok ? boxHas(ckRadar) : null;
+  if (ckScreen === 'quake') {
+    const q = ckQuake();
+    if (q && q.kind === 'near') return ckClock && ckClock.located ? boxHas(quakeNearBox(q.q)) : null;
+  }
+  if (!ckWorldScreen(ckScreen)) return null;
+  const v = ckViewOf(ckScreen);
+  return (lat, lon) => Math.abs(wrap180(lon - v.lon)) <= 180 / v.zoom && Math.abs(lat - v.lat) <= 90 / v.zoom;
+}
+function alertsInOrder() {
+  const items = (ckAlerts && ckAlerts.items) || [], has = ckOnScreen();
+  if (!has) return items;
+  const qth = ckClock && ckClock.located ? [ckClock.lat, ckClock.lon] : null;
+  const on = i => { const p = i.lat != null ? [i.lat, i.lon] : i.kind === 'weather' ? qth : null; return !!p && has(p[0], p[1]); };
+  return items.map((i, n) => [i.tier, on(i) ? 0 : 1, n, i])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).map(x => x[3]);
+}
+const alertsKey = items => items.map(i => i.id).join('|');
+// The screen changed, or a map was moved: the panel again, if its order has.
+function alertsFollow() {
+  if (!ckAlerts || !ckAlerts.on || alertsKey(alertsInOrder()) === paintAlerts.key) return;
+  paintAlerts(true);
+  fit();
+}
 
 function alertLine(i) {
   const cls = i.tier === 1 ? 'ck-here' : i.tier === 2 ? 'ck-warn' : 'tiny';
@@ -2467,8 +2515,11 @@ function alertLine(i) {
   else if (i.kind === 'net') what += i.state === 'active'
     ? ': \u201c' + esc(i.words) + '\u201d' + (i.level ? '; ' + esc(i.level.split(' - ').slice(0, 2).join(' - ')) : '')
     : ': its page has changed, and whether the net is active cannot be read here; see hwn.org';
+  // Raised within the last three days, how long ago; one standing longer
+  // (near, or at WARNING or RED), since when (volcanoes.FRESH_DAYS).
   else what += (i.region ? ', ' + esc(i.region) : '') + ', ' + esc(levelWords(i)) + gdacsWords(i) + where +
-    (i.near ? ', within ' + distWords(100) : '');
+    (i.near ? ', within ' + distWords(100) : '') +
+    (i.since ? (i.fresh ? ', raised ' + agoAt(i.since) : ', since ' + dayYear(i.since)) : '');
   let how = '';
   if (i.kind === 'weather' && i.nwr) how = 'NWR ' + esc(i.nwr.call) + ' ' + esc(i.nwr.site) + ', ' + esc(i.nwr.freq) + ' MHz';
   else if (i.band) {
@@ -2489,12 +2540,13 @@ function quietLine(watching) {
   return '<div class="tiny">Nothing out' + (each.length ? '. Read: ' + each.join(', ') : '') + '</div>';
 }
 
-function paintAlerts() {
+function paintAlerts(reordered) {
   const el = document.getElementById('ck-alerts');
   if (!el) return;
   const a = ckAlerts;
   if (!a || !a.on) { show('ck-alerts', false); return; }
-  const items = a.items || [];
+  const items = alertsInOrder();
+  paintAlerts.key = alertsKey(items);
   const top = items.length ? items[0].tier : null;
   el.classList.toggle('ck-alert-1', top === 1);
   el.classList.toggle('ck-alert-2', top === 2);
@@ -2510,7 +2562,7 @@ function paintAlerts() {
     ? items.slice(0, SHOWN_ALERTS).map(alertLine).join('') + '<div class="tiny" id="ck-alerts-foot"></div>'
     : quietLine(a.watching);
   show('ck-alerts', true);
-  alertTone(items);
+  if (!reordered) alertTone(items);
 }
 
 /* A neutral tone, two short notes, when an alert of the first two tiers

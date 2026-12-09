@@ -238,7 +238,7 @@ FIGURES = [
      " for (let i = 0; i < 80 && !(ckVolcano() && ckVolcano().band && ckFarReach[ckVolcano().band]); i++)"
      " { if (i % 8 === 7) await loadVolcanoes(); await new Promise(r => setTimeout(r, 250)); }"
      " ckShow('volcano'); await new Promise(r => setTimeout(r, 800))",
-     "why": "A volcano the USGS has raised to WATCH and ORANGE: where it is, and the reach of the band that carries the path from here now."},
+     "why": "A volcano the USGS raised to WATCH and ORANGE two hours ago: where it is, and the reach of the band that carries the path from here now."},
     {"name": "clock-clouds", "chapter": "clock", "url": "/clock", "where": "#ck-map", "settle": 6.0,
      "seed": "clock-clouds", "setup": CLOCK_READY + ";"
      " for (let i = 0; i < 60 && !(ckCloudImg && ckAurora && (!ckAurora.ok || ckAuroraImg)); i++)"
@@ -635,13 +635,19 @@ from elmer import quakes
 _quakes.stub(quakes, time.time())
 """ % str(ROOT / "tests")
 
-# The USGS's list of US volcanoes above normal, as it was on 2026-12-06
-# (tests/data/volcanoes_elevated.json): Great Sitkin at WATCH / ORANGE,
-# Kilauea and Ahyi Seamount at ADVISORY / YELLOW. Nothing is asked of the USGS.
+# The USGS's list of US volcanoes above normal, as it was on 2026-12-08
+# (tests/_volcanoes.py), with Kilauea's raise to WATCH / ORANGE for episode
+# 58 as though it had come two hours before the figure: Great Sitkin, at
+# WATCH / ORANGE since July 2021, is a mark on the map and no line, as the
+# clock leaves a level that has stood past its three days. Nothing is
+# asked of the USGS.
 VOLCANOES_LISTED = """
+import sys, time
+sys.path.insert(0, %r)
+import _volcanoes
 from elmer import volcanoes
-volcanoes._get = lambda url: open(%r, 'rb').read()
-""" % str(ROOT / "tests" / "data" / "volcanoes_elevated.json")
+_volcanoes.stub(volcanoes, time.time())
+""" % str(ROOT / "tests")
 
 # The tsunami centers and the cyclone centers, replayed (tests/_tsunamis.py):
 # the night of the Rat Islands M7.5, 2026-11-30, as though NTWC's warning

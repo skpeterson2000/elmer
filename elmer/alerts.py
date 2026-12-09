@@ -38,7 +38,7 @@ that is not printed there:
    - one near with no ShakeMap yet, and a small one near;
    - a tsunami advisory or watch;
    - any other storm an official center has named;
-   - a volcano at WATCH or ORANGE;
+   - a volcano raised to WATCH or ORANGE within volcanoes.FRESH_DAYS;
    - one within NEAR_MI at ADVISORY or YELLOW;
    - the Hurricane Watch Net's page changed so that whether the net is
      active cannot be read.
@@ -50,7 +50,9 @@ time), for a storm of the same name, and for a volcano of the same name;
 the line takes the higher of the two tiers.
 
 Within a tier: those a band reaches from here now first, then the
-source's own severity, then the nearest.
+source's own severity, then the nearest. The clock then puts, within each
+tier, the lines on the screen it is showing first (clock.js, Scott,
+2026-12-08): so each line keeps its place, as `lat` and `lon`.
 """
 import json
 import logging
@@ -146,20 +148,25 @@ def earthquakes(view, snap, unit):
 
 
 def volcanoes_(view, snap, unit):
-    """The volcanoes at WATCH or ORANGE and up, and any within NEAR_MI."""
+    """The volcanoes the clock gives a turn (volcanoes.listed: WARNING or
+    RED, WATCH or ORANGE raised within FRESH_DAYS or near), and any within
+    NEAR_MI. One that has stood at WATCH or ORANGE longer is a mark on the
+    map, not a line."""
+    from . import volcanoes
     out = []
     if not view:
         return out
     first = (view.get("first") or {}).get("vnum")
     for v in view.get("marked") or []:
         near = bool(v.get("near"))
-        if v["rank"] < 2 and not near:
+        if not near and not volcanoes.listed(v):
             continue
         tier = 1 if near and v["rank"] >= 2 else 2 if v["rank"] >= 3 else 3
         out.append(dict(_where(v), id="volcano " + v["vnum"], kind="volcano",
                         screen="volcano" if v["vnum"] == first else None, tier=tier, severity=v["rank"],
                         title=v["name"] + " volcano", name=v["name"], region=v.get("region"), alert=v.get("alert"),
-                        color=v.get("color"), near=near, since=v.get("changed"), bands=v.get("bands"), band=v.get("band"),
+                        color=v.get("color"), near=near, since=v.get("changed"), fresh=v.get("fresh"),
+                        bands=v.get("bands"), band=v.get("band"),
                         reach=v.get("reach"),
                         at=(v["lat"], v["lon"]), source="USGS"))
     return out
@@ -310,7 +317,9 @@ def assemble(warn, quake_view, volcano_view, snap, unit=None, tsunami_view=None,
             i["band"] = i.get("band") or i["bands"][0]
             order = [i["band"]] + [b for b in i["bands"] if b != i["band"]]
             i["listen"] = listen(i["at"][0], i["at"][1], order)
-        i.pop("at", None)
+        at = i.pop("at", None)
+        if at:
+            i["lat"], i["lon"] = at
         i["tier_words"] = TIER_WORDS[i["tier"]]
     watching = []
     sources = [("NWS", warn if warn and warn.get("covered") else None), ("USGS quakes", quake_view),

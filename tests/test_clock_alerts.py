@@ -20,19 +20,30 @@ What is being proved, and why:
 - The tiers are as printed: a Severe warning over the QTH is "here" and an
   advisory over it is worth watching; a quake shaking the QTH at VI is
   here, at IV worth watching; PAGER orange is "someone may need a station
-  now", yellow worth watching; a volcano at WARNING is tier 2, at WATCH
-  tier 3, and at WATCH within 100 miles tier 1. Within a tier those a band
+  now", yellow worth watching; a volcano at WARNING is tier 2 however long
+  it has stood there, one raised to WATCH within three days tier 3, and at
+  WATCH within 100 miles tier 1; one that has stood at WATCH longer, far
+  off, is not listed (Scott, 2026-12-08). Within a tier those a band
   reaches come first, then the more severe.
 - The route answers only with the pictures from outside on, and asks
   nobody anything its sources would not: from Ridgecrest the 2019 quake
   (replayed, tests/_quakes.py) is first, here, with the bands past the
   shaking and 80 m's Region 2 centers to listen on; from Minnesota it is
-  worth watching beside Great Sitkin, each with a band and a frequency;
-  with nothing out the panel says which sources it read.
+  worth watching beside Kilauea, raised two hours before (replayed,
+  tests/_volcanoes.py), each with a band and a frequency, and with its
+  place for the clock to order by; Great Sitkin, at WATCH since 2021, is
+  not listed; with nothing out the panel says which sources it read.
 - In a real browser, from Ridgecrest, the panel is at the top of the column
   beside the map, red, called "Alerts: here", and a tap on the quake's line
   shows the quake's screen; from Minnesota it stays under the map; and the
   page asks nothing of anywhere but the unit.
+- The panel follows the screen showing (Scott, 2026-12-08): within each
+  tier, what is on it comes first. The map drawn near over Hawaii puts
+  Kilauea first, over California the Ridgecrest quake, and drawn whole
+  the server's order is back. On the radar a weather warning, the QTH's
+  own, goes above a volcano off the picture in the same tier, but never
+  above a tier 2 line off it; a notice, with no place, keeps its place in
+  its tier; and the moon, not a map, leaves the order as it came.
 
 Nothing here touches the network.
 """
@@ -51,9 +62,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _isolate  # noqa: E402,F401  - before anything from elmer
 import _browser  # noqa: E402
 import _quakes  # noqa: E402
+import _volcanoes  # noqa: E402
 
 FAILS = []
-LISTED = (Path(__file__).resolve().parent / "data" / "volcanoes_elevated.json").read_bytes()
 RIDGECREST_TOWN = (35.62, -117.67)
 PEQUOT = (46.6, -94.31)
 SNAP = {"ok": True, "sfi": 150, "k_index": 2, "muf": 22.0, "fof2": 6.5, "hmf2": 290, "elevation_used": 20.0,
@@ -123,11 +134,13 @@ def tiers():
                              SNAP, None)
     check("PAGER orange: someone may need a station now; yellow: worth watching", [i["tier"] for i in far], [2, 3])
     v = lambda **kw: dict({"vnum": "1", "name": "V", "lat": 50.0, "lon": -170.0, "km": 4000, "bearing": 300,  # noqa: E731
-                           "near": False, "bands": ["20m"]}, **kw)
-    got = alerts.volcanoes_({"marked": [v(vnum="w", rank=3, alert="WARNING"), v(vnum="o", rank=2, alert="WATCH"),
-                                        v(vnum="n", rank=2, alert="WATCH", near=True, km=80),
+                           "near": False, "fresh": True, "bands": ["20m"]}, **kw)
+    got = alerts.volcanoes_({"marked": [v(vnum="w", rank=3, alert="WARNING", fresh=False), v(vnum="o", rank=2, alert="WATCH"),
+                                        v(vnum="s", rank=2, alert="WATCH", fresh=False),
+                                        v(vnum="n", rank=2, alert="WATCH", near=True, km=80, fresh=False),
                                         v(vnum="y", rank=1, alert="ADVISORY")]}, SNAP, None)
-    check("a volcano at WARNING tier 2, WATCH tier 3, WATCH within 100 miles tier 1, ADVISORY far not listed",
+    check("a volcano at WARNING tier 2 however old, raised to WATCH tier 3, WATCH within 100 miles tier 1; "
+          "WATCH standing longer, far off, and ADVISORY far, not listed",
           {i["id"]: i["tier"] for i in got}, {"volcano w": 2, "volcano o": 3, "volcano n": 1})
     ranked = alerts.rank([{"tier": 3, "kind": "quake", "bands": [], "severity": 3, "km": 10, "id": "none reaches"},
                           {"tier": 3, "kind": "quake", "bands": ["20m"], "severity": 1, "km": 900, "id": "reached"},
@@ -141,7 +154,7 @@ def stub_sources():
     from elmer import propagation, quakes, volcanoes
     _isolate.nothing_outside()
     _quakes.stub(quakes, time.time())
-    volcanoes._get = lambda url: LISTED
+    _volcanoes.stub(volcanoes, time.time())
     propagation.snapshot = lambda *a, **k: dict(SNAP)
 
 
@@ -168,9 +181,11 @@ def routes():
           (first["band"] in first["bands"], first.get("listen")), (True, {"region": 2, "band": "80m", "khz": [3750, 3985]}))
     where(*PEQUOT, "EN26")
     a = client.get("/api/clock/alerts").get_json()
-    check("from Minnesota: nothing here, the quake and Great Sitkin worth watching",
-          sorted((i["title"], i["tier"]) for i in a["items"]), [("Great Sitkin volcano", 3), ("M7.1 earthquake", 3)])
+    check("from Minnesota: nothing here, the quake and Kilauea, raised two hours ago, worth watching",
+          sorted((i["title"], i["tier"]) for i in a["items"]), [("Kilauea volcano", 3), ("M7.1 earthquake", 3)])
     check("  each with a band and a frequency on it", all(i.get("band") and i.get("listen") for i in a["items"]), True)
+    check("  and its place, for the clock to put what is on its screen first",
+          all(isinstance(i.get("lat"), float) and isinstance(i.get("lon"), float) and "at" not in i for i in a["items"]), True)
     check("  and the sources it read, with their age", [w["source"] for w in a["watching"]],
           ["NWS", "USGS quakes", "USGS volcanoes"])
     client.post("/api/settings", json={"clock_quakes": False, "clock_volcanoes": False})
@@ -207,7 +222,23 @@ new Promise(async resolve => {
   const out = {fitted: window.ckFitted, red: el.classList.contains('ck-alert-1'), title: el.querySelector('h2').textContent,
                text: el.querySelector('.body').innerText, side: el.parentNode.id};
   const line = el.querySelector('.ck-alert-line[data-screen]');
-  if (line) { line.click(); await nap(300); out.tapped = ckScreen; }
+  if (line && out.red) { line.click(); await nap(300); out.tapped = ckScreen; }
+  // The order following the screen showing (Scott, 2026-12-08).
+  const firstLine = () => (el.querySelector('.ck-alert-line b') || {}).textContent || '';
+  const look = (view) => { ckHeld = true; if (view) ckCenters.map = view; else delete ckCenters.map; ckShow('map'); return firstLine(); };
+  out.order = {served: ckAlerts.items.map(i => i.title), hawaii: look({lon: -155, lat: 20, zoom: 8}),
+               california: look({lon: -117, lat: 36, zoom: 8}), whole: look(null)};
+  // A made-up panel, to prove the rules: a tier 2 flood in Pakistan and a
+  // notice with no place, a tier 3 volcano in Hawaii and the QTH's own warning.
+  const held = ckAlerts, radar = ckRadar, screen = ckScreen;
+  ckAlerts = {on: true, items: [{id: 'flood', tier: 2, kind: 'gdacs', lat: 30, lon: 70}, {id: 'iaru', tier: 2, kind: 'notice'},
+                                {id: 'kilauea', tier: 3, kind: 'volcano', lat: 19.4, lon: -155.3}, {id: 'wx', tier: 3, kind: 'weather'}]};
+  ckRadar = {ok: true, west: ckClock.lon - 6, east: ckClock.lon + 6, south: ckClock.lat - 3, north: ckClock.lat + 3};
+  const ids = () => alertsInOrder().map(i => i.id);
+  ckScreen = 'radar'; out.radar = ids();
+  ckCenters.map = {lon: -155, lat: 20, zoom: 8}; ckScreen = 'map'; out.hawaii_made_up = ids();
+  ckScreen = 'moon'; out.moon = ids();
+  ckAlerts = held; ckRadar = radar; ckScreen = screen; delete ckCenters.map;
   out.away = performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin));
   resolve(JSON.stringify(out));
 })
@@ -254,8 +285,18 @@ def in_a_browser():
             else:
                 check("from Minnesota: worth watching, under the map, not red",
                       (got.get("side"), got.get("red"), got.get("title")), ("ck-under", False, "Alerts"))
-                check("  Great Sitkin and the quake, each with the bands reaching it",
-                      ("Great Sitkin volcano" in text, "M7.1 earthquake" in text, text.count("Round trip now:")), (True, True, 2))
+                check("  Kilauea and the quake, each with the bands reaching it, and not Great Sitkin",
+                      ("Kilauea volcano" in text, "M7.1 earthquake" in text, text.count("Round trip now:"), "Great Sitkin" in text),
+                      (True, True, 2, False))
+                order = got.get("order") or {}
+                check("  the map drawn near over Hawaii: Kilauea first; over California: the quake first",
+                      (order.get("hawaii"), order.get("california")), ("Kilauea volcano", "M7.1 earthquake"))
+                check("  drawn whole: the server's order back", order.get("whole"), (order.get("served") or [None])[0])
+                check("  on the radar: the QTH's warning above the volcano off it, never above tier 2",
+                      got.get("radar"), ["flood", "iaru", "wx", "kilauea"])
+                check("  over Hawaii: the volcano above the warning; the notice keeps its place in its tier",
+                      got.get("hawaii_made_up"), ["flood", "iaru", "kilauea", "wx"])
+                check("  on the moon, not a map: the order as it came", got.get("moon"), ["flood", "iaru", "kilauea", "wx"])
             check("  nothing asked of anywhere but the unit, by the page", got.get("away"), [])
         finally:
             server.terminate()

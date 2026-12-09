@@ -274,13 +274,13 @@ from NOAA's satellites - the radar playing its last three hours and the
 cloud its last eight, to show which way the weather is moving - and to an earthquake from the USGS - one far off that a
 station could help with, on the reach map of the band that carries the path
 now, or one shaking the QTH, with the USGS's own map of the shaking and the
-bands that reach past it - and to a US volcano at WATCH or ORANGE the same way, with a topic on the Station clock page that teaches
+bands that reach past it - and to a US volcano at WARNING or RED, or raised to WATCH or ORANGE in the last three days, the same way, with a topic on the Station clock page that teaches
 why it is there; in the corner where the log was, an alerts panel ranks the
 warnings, the quakes, the volcanoes, the tsunami centers' messages, the
 tropical cyclones, GDACS's orange and red disasters worldwide, IARU Region
 1's emergency notices and the Hurricane Watch Net's status into who may
 need a radio amateur
-now - red or amber at the top of the column when it is here or urgent - with
+now - red or amber at the top of the column when it is here or urgent, and within each tier what is on the screen showing first - with
 the band that reaches each and the IARU emergency center of activity to
 listen on for its ITU Region, and it advises, never transmitting; it comes up over an idle kiosk after ten quiet minutes, never
 over an exam, a net or CW, and the clocks in the top bar open it on any

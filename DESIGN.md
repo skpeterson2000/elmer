@@ -3780,14 +3780,38 @@ color code (GREEN, YELLOW, ORANGE, RED), and they are ranked side by side,
 the higher counting, since a volcano can carry one without the other (Ahyi
 Seamount came from UNASSIGNED). ADVISORY or YELLOW and up are triangles on
 the map in their color, drawn at both edges when they sit on the date
-line, as Great Sitkin does. WATCH or ORANGE and up are a line in the alerts
-panel and a turn, drawn as a far quake's - the reach map of the band
+line, as Great Sitkin does. WARNING or RED is a line in the alerts panel
+and a turn, drawn as a far quake's - the reach map of the band
 `quakes.far_band` chooses, which the two now share - with the level's
 meaning in the USGS's words, the latest synopsis, and since when, with the
-year, because Great Sitkin has been ORANGE since July 2021. One within 100
-miles says so first at any level. Worldwide volcanoes wait for a source as
-simple. The test and the guide's figure use the list as taken on
-2026-12-06.
+year. One within 100 miles says so first at any level.
+
+WATCH or ORANGE was a line and a turn too, for as long as it stood, until
+Scott saw on 2026-12-08 that the clock's only alert, day after day, was
+Great Sitkin: an uninhabited Aleutian island at WATCH and ORANGE since July
+2021, a slow lava flow whose rating matters to the aircraft overhead and to
+nobody who might need a station. A line that never changes is not news, and
+it costs more than its room: it teaches the operator that the panel always
+says something, so the day it says something that matters it is not read.
+So WATCH or ORANGE is a line and a turn for `FRESH_DAYS`, three, after the
+USGS raised it there (`codeChangeDate`), and then the volcano is its
+triangle on the map (`volcanoes.fresh`, `listed`). Three is Scott's: the
+first hours and days of a raise are when the ash goes up and the flights
+are moved, it is the IARU notices' window, and a weekend away still finds
+Friday's raise on Monday. Only a raise starts the days - its ratings now
+above its previous ones (`alertLevelPrev`, `colorCodePrev`) - because a
+level lowered, RED to ORANGE, is good news; Kilauea, which goes from
+YELLOW to ORANGE and back with each fountaining episode, gets three days
+for each. A volcano that worsens is raised again and starts again,
+WARNING or RED always shows, and one within 100 miles shows as long as it
+stands. One with no date of change cannot be known to be old and counts as
+fresh. With the USGS's line gone, GDACS's own orange or red for the same
+eruption is no longer folded into it and stands on its own: GDACS rates by
+the people exposed, which is the second opinion the panel wants.
+Worldwide volcanoes wait for a source as simple. The tests use the list as
+taken on 2026-12-06 (Great Sitkin's years) and on 2026-12-08, an hour after
+Kilauea's raise for episode 58, replayed as though two hours ago
+(`tests/_volcanoes.py`); the guide's figures use the second.
 
 **The alerts** (`alerts.py`, `/api/clock/alerts`) took the log's corner
 at Scott's word on 2026-12-06: something to tell a station from across the
@@ -3803,9 +3827,24 @@ is not printed there. **Here**: a warning over the QTH the NWS rates Severe
 or Extreme (its own word), a quake shaking the QTH at VI, a volcano within
 100 miles at WATCH or ORANGE - the station's own people first, where every
 emergency plan starts. **Someone may need a station now**: PAGER orange or
-red, a volcano at WARNING or RED. **Worth watching**: the rest. Within a
-tier, those a band reaches now come first, then the source's own severity,
-then the nearest. The first two tiers color the panel red or amber and move
+red, a volcano at WARNING or RED. **Worth watching**: the rest, a volcano
+at WATCH or ORANGE only for three days after its raise. Within a tier,
+those a band reaches now come first, then the source's own severity, then
+the nearest.
+
+The clock then puts, within each tier, what is on the screen showing first
+(`alertsInOrder` in clock.js, Scott, 2026-12-08): the panel sits beside the
+map, and while the radar shows a warning in the next county, a line about
+a volcano off the picture should not stand above it. A world screen counts
+as drawn now, turned and drawn near (`ckViewOf`); the radar and the shaking
+round the QTH by their own ground. A weather warning is the QTH's own and
+is placed there; a notice has no place; the moon and the stars are not maps
+and leave the order alone. The tiers themselves never move for the screen,
+by Scott's choice: a red flood in Pakistan stays above the warning next
+door, because "someone may need a station now" is why the panel exists.
+The server gives each line its `lat` and `lon` for this, and the panel is
+painted again only when a screen change or a moved map changes the
+order. The first two tiers color the panel red or amber and move
 it to the top of the column beside the map, so it is seen from across the
 room; the third keeps the log's place. With nothing out, one line names
 what was read and how long ago, so a quiet panel is not mistaken for a dead
