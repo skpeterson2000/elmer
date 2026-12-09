@@ -1600,12 +1600,14 @@ function drawRadar() {
     quiet ? 'No rain or snow in view' : null,
     over ? 'Rain or snow over the QTH now' : n ? 'Nearest rain or snow: ' + distWords(n.mi) + ' ' + compass(n.bearing) : null,
     lt ? 'Lightning, the last 15 minutes: ' + distWords(lt.mi) + ' ' + compass(lt.bearing) + ' (+)' : null,
-    // A line a kind of warning, with how many when there are several.
-    ...Object.entries(((ckWarn && ckWarn.alerts) || []).reduce((kinds, a) => {
-      const k = kinds[a.event] || (kinds[a.event] = {n: 0, over: false});
+    // A line a kind of warning, with how many when there are several, and
+    // under it, in full words, the NWS's line on what the first is about.
+    ...[].concat(...Object.entries(((ckWarn && ckWarn.alerts) || []).reduce((kinds, a) => {
+      const k = kinds[a.event] || (kinds[a.event] = {n: 0, over: false, what: a.what});
       k.n += 1; k.over = k.over || a.over === true;
       return kinds;
-    }, {})).slice(0, 2).map(([event, k]) => event + (k.n > 1 ? ' (' + k.n + ')' : '') + (k.over ? ', over the QTH' : '')),
+    }, {})).slice(0, 2).map(([event, k]) => [event + (k.n > 1 ? ' (' + k.n + ')' : '') + (k.over ? ', over the QTH' : ''),
+      short || !k.what ? null : {text: esc0(k.what), small: true}])),
     {text: 'NOAA nowCOAST, ' + at(d.time) + (old ? ' (' + ageWords(d.age_minutes) + ' old' +
            (d.failing_since ? '; nowCOAST has not answered since ' + when(d.failing_since) : '') + ')' : '') +
            (short ? '; NOAA data, drawn by ELMER' : ''), small: true},
@@ -2494,7 +2496,10 @@ function alertLine(i) {
   const cls = i.tier === 1 ? 'ck-here' : i.tier === 2 ? 'ck-warn' : 'tiny';
   const where = i.km != null ? ', ' + kmWords(i.km) + ' ' + compass(i.bearing) : '';
   let what = '<b>' + esc(i.title) + '</b>';
-  if (i.kind === 'weather') what += (i.ends ? ' until ' + at(i.ends) : '') + (i.over ? ', over the QTH' : '');
+  // The NWS's own line on what it is about (wxalerts.gist): a Special
+  // Weather Statement is otherwise only its name.
+  if (i.kind === 'weather') what += (i.ends ? ' until ' + at(i.ends) : '') + (i.over ? ', over the QTH' : '') +
+    (i.what ? ': ' + esc(i.what) : '');
   else if (i.kind === 'quake') {
     // A tsunami from this quake, from the warning centers, is said here
     // rather than on a line of its own (alerts._with_quakes).

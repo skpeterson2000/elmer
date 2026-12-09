@@ -23,6 +23,22 @@ shade where it is.
 Nothing about where the station is goes with the request: the state, or
 the two or three states a transmitter's counties span, is all it says.
 
+Each alert carries a line of the NWS's own words on what it is about
+(gist): a Special Weather Statement is otherwise only its name, and could be
+about black ice or a squall line (Scott, 2026-12-08). The feed's `headline`
+is the NWS's boilerplate ("Special Weather Statement issued December 8 at
+3:31PM CST by NWS Grand Forks ND") and is not it. The line is, in order:
+the forecaster's own headline (`NWSheadline`), unless it only repeats the
+event and its times ("WIND ADVISORY REMAINS IN EFFECT UNTIL 4 PM PST
+WEDNESDAY"); else the description's "* WHAT..." bullet, which warnings and
+advisories open with; else a storm warning's "HAZARD..." line ("60 mph wind
+gusts."); else the description's first sentence. The NWS
+writes its headlines in capitals, hard to read from across a room, so they
+are put in sentence case, with the days, the months, the zones of time and
+the proper names the NWS writes in its own words, across the alerts in hand,
+given their capitals back. Nothing more
+is asked for it: it is in the alert already fetched.
+
 One of the clock's pictures from outside: asked for only when the operator
 has switched those on, only while the clock is showing, and no more often
 than every two minutes. The NWS's own guidance for short-fused warnings is
@@ -32,6 +48,7 @@ once a minute, as the same page asks. Public domain.
 """
 import json
 import logging
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -57,13 +74,132 @@ _areas = None     # {"z": {code: rings}, "c": {code: rings}}, read the first tim
 _rings = {}       # code -> rings of [lon, lat], decoded the first time it is wanted
 
 
+GIST_CHARS = 160         # the most of the NWS's words a line carries (chosen)
+DAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+          "November", "December")
+# Kept in capitals: the hours, and the zones of time the NWS writes them in.
+UPPER = {"AM", "PM", "NWS", "UTC", "EST", "EDT", "CST", "CDT", "MST", "MDT", "PST", "PDT", "AKST", "AKDT",
+         "HST", "SST", "CHST"}
+
+
+# Words that are in names - "the National Weather Service", "Estrella
+# Mountain Park" - but are ordinary words in a headline: never given a capital.
+GENERIC = {"national", "weather", "service", "county", "counties", "parish", "borough", "area", "areas", "valley",
+           "mountain", "mountains", "river", "lake", "lakes", "park", "desert", "monument", "field", "station", "dam",
+           "district", "village", "highway", "road", "route", "bay", "coast", "island", "islands", "north", "south",
+           "east", "west", "northern", "southern", "eastern", "western", "central", "upper", "lower", "the", "and"}
+
+
+def _proper(props_list):
+    """The names the NWS writes with a capital in the middle of a sentence -
+    "the Lewiston Area", "into northwest Minnesota", "Warning for... Maricopa
+    County" - across the alerts given, by their lower case: what a headline
+    in capitals put in sentence case should give its capitals back to. A
+    word after a full stop, or first, is a sentence's, not a name, and the
+    NWS's "..." leads into a list and is not a full stop. A word also
+    written in lower case anywhere, or a GENERIC one, is not a name. The
+    counties, parishes and boroughs an alert is for (`areaDesc`) are."""
+    caps, lower, out = {}, set(), {}
+    for props in props_list:
+        start = True
+        for token in (props.get("description") or "").split():
+            core = token.strip("*.,;:!?()\"'")
+            if re.fullmatch(r"[a-z]+", core):
+                lower.add(core)
+            elif not start and re.fullmatch(r"[A-Z][a-z]+", core):
+                caps[core.lower()] = core
+            # A bullet's first word starts a sentence too ("* Until 1100 PM MST.").
+            start = token == "*" or bool(re.search(r"(?<!\.\.)[.!?][\"')]*$", token))
+        for name in re.findall(r"([A-Z][a-z]+)\s+(?:County|Parish|Borough)\b", props.get("areaDesc") or ""):
+            out[name.lower()] = name
+    out.update({k: v for k, v in caps.items() if k not in lower and k not in GENERIC})
+    return out
+
+
+def sentence_case(text, proper=None):
+    """Capitals as a sentence: the first word and each after a full stop
+    capitalized, the rest in lower case, except the days, the months, the
+    hours and zones of time (UPPER), a road's number ("I-94") and the names
+    in `proper` (lower case -> as written)."""
+    # "May" is a month only before a date: "MAY IMPACT" is the verb.
+    names = {w.lower(): w for w in DAYS + MONTHS if w != "May"}
+    names.update(proper or {})
+    out, start = [], True
+    for part in re.split(r"(\s+)", text.strip()):
+        if not part or part.isspace():
+            out.append(part)
+            continue
+        lead, core, tail = re.match(r"^(\W*)(.*?)(\W*)$", part).groups()
+        low = core.lower()
+        if core.upper() in UPPER or re.fullmatch(r"[A-Za-z]{1,3}-\d+[A-Za-z]?", core):
+            word = core.upper()
+        elif low in names:
+            word = names[low]
+        else:
+            word = low
+        if start and word:
+            word = word[0].upper() + word[1:]
+        out.append(lead + word + tail)
+        if core:
+            start = bool(re.search(r"[.!?]$", tail))
+    return re.sub(r"\bmay(?=\s+\d)", "May", "".join(out))
+
+
+def _cut(text):
+    """At most GIST_CHARS, ending at a whole word."""
+    text = " ".join(text.split())
+    if len(text) <= GIST_CHARS:
+        return text
+    return text[:GIST_CHARS].rsplit(" ", 1)[0].rstrip(" ,;:.-") + "\u2026"
+
+
+def _plain(text, proper):
+    """The NWS's words, in sentence case if they came in capitals alone."""
+    return sentence_case(text, proper) if not re.search(r"[a-z]", text) else text
+
+
+def gist(props, names=None):
+    """A line of the NWS's own words on what an alert is about: its
+    headline unless that only repeats the event, else the "* WHAT..."
+    bullet, else a storm warning's "HAZARD..." line, else the description's
+    first sentence; "" when it has none. `names` are the proper names of
+    the whole feed (_proper), the alert's own when not given."""
+    event = (props.get("event") or "").upper()
+    description = props.get("description") or ""
+    proper = names if names is not None else _proper([props])
+    for head in (props.get("parameters") or {}).get("NWSheadline") or []:
+        head = (head or "").strip(" .")
+        if head and event not in head.upper():
+            return _cut(_plain(head, proper))
+    what = re.search(r"\*\s*WHAT\.\.\.(.+?)(?:\n\s*\n|\n\s*\*|$)", description, re.S)
+    if what:
+        return _cut(_plain(" ".join(what.group(1).split()), proper))
+    hazard = re.search(r"^HAZARD\.\.\.(.+?)(?:\n\s*\n|$)", description, re.S | re.M)
+    if hazard:
+        return _cut(_plain(" ".join(hazard.group(1).split()), proper))
+    for para in re.split(r"\n\s*\n", description):
+        text = " ".join(para.split())
+        # "...HEAVY SNOW WEDNESDAY..." repeats a headline; ".A low pressure..." opens a synopsis;
+        # "SVRPSR" is the product's code, and "...has issued a" leads into a bullet: no sentence.
+        if not text or (text.startswith("...") and text.endswith("...")) or not re.search(r"[.!?]", text.strip(".")):
+            continue
+        text = _plain(text.lstrip(".* "), proper)
+        first = re.match(r"(.+?[.!?])(?=\s+[A-Z]|$)", text)
+        return _cut(first.group(1) if first else text)
+    return ""
+
+
 def parse(geojson):
-    """The feed's alerts as [{id, event, severity, headline, onset, ends,
-    same, polygon, sender}]: `ends` is when it stops (its end, or failing
+    """The feed's alerts as [{id, event, severity, headline, what, onset,
+    ends, same, polygon, sender}]: `what` the NWS's line on what it is
+    about (gist), `ends` is when it stops (its end, or failing
     that its expiry), `polygon` the outer ring as [[lon, lat], ...] when the
     alert has an area of its own, else None."""
     out = []
-    for feature in (geojson or {}).get("features") or []:
+    features = (geojson or {}).get("features") or []
+    names = _proper([f.get("properties") or {} for f in features])
+    for feature in features:
         p = feature.get("properties") or {}
         if not p.get("event"):
             continue
@@ -75,6 +211,7 @@ def parse(geojson):
             rings = [poly[0] for poly in geometry["coordinates"]]
         out.append({"id": p.get("id") or feature.get("id"), "event": p["event"],
                     "severity": p.get("severity") or "Unknown", "headline": p.get("headline") or "",
+                    "what": gist(p, names),
                     "onset": p.get("onset") or p.get("effective"), "ends": p.get("ends") or p.get("expires"),
                     "same": list((p.get("geocode") or {}).get("SAME") or []),
                     "ugc": list((p.get("geocode") or {}).get("UGC") or []),

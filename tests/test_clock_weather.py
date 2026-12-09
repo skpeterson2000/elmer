@@ -27,6 +27,22 @@ What is being proved, and why:
   NWS zones it names, as the NWS draws them and the program ships them:
   the High Surf Advisory for Ventura County Beaches is not over Hollywood,
   and it is over the beach at Ventura.
+- Each warning carries a line of the NWS's own words on what it is about
+  (tests/data/nws_alerts_text_2026-12-08.json, real alerts with their text,
+  taken 2026-12-08; Scott, 2026-12-08): the forecaster's headline, in
+  sentence case with the days and the description's place names given their
+  capitals back ("Light wintry mix may impact Wednesday morning commute":
+  "may" the verb, not the month); where the headline only repeats the event,
+  "WIND ADVISORY REMAINS IN EFFECT...", the "* WHAT..." bullet; for a
+  storm warning, its "HAZARD..." line, even one opening with its product's
+  code (Phoenix's storm, tests/data/radar_arizona.json); with none of
+  those, the description's first sentence; never the feed's boilerplate
+  "issued ... by NWS". The names come from the whole feed and the alert's
+  counties - Maricopa from another warning, Pinal from its own areas - and
+  a word in a name, "Weather" in "the National Weather Service", or one
+  that opens a bullet, is no name. A long one ends at a whole word. In a real browser,
+  from Moorhead under Grand Forks's Special Weather Statement, the alerts
+  panel and the radar's words say what it is about.
 - Nothing about where the station is goes with a request: the warnings are
   asked by state, the radar by region, and every address asked is checked
   for the QTH's coordinates. Each keeps its floor - warnings every two
@@ -98,6 +114,8 @@ import _browser  # noqa: E402
 FAILS = []
 SAMPLE_JS = (DATA / "nwr_ccl_sample.js").read_text(encoding="utf-8")
 ALERTS = json.loads((DATA / "nws_alerts_sample.json").read_text(encoding="utf-8"))
+TEXT = json.loads((DATA / "nws_alerts_text_2026-12-08.json").read_text(encoding="utf-8"))
+MOORHEAD = (46.87, -96.77)
 # Inside the Los Angeles flood advisory's own area, 12 miles from KWO37.
 LA = (34.11, -118.33)
 PEQUOT = (46.6, -94.31)
@@ -310,6 +328,52 @@ def warnings():
     wxalerts.current({"CA"}, now + 191)
     check("  but does after it", asked.count("CA"), 2)
     wxalerts._state.clear()
+
+
+def statements():
+    from elmer import wxalerts
+    print("\n-- the NWS's words on what each is about --")
+    by = {}
+    for f in TEXT["features"]:
+        by.setdefault((f["properties"]["senderName"], f["properties"]["event"]), f["properties"])
+    gist = lambda sender, event: wxalerts.gist(by[(sender, event)])  # noqa: E731
+    check("Grand Forks's statement: its headline, in sentence case, 'may' the verb and Wednesday a day",
+          gist("NWS Grand Forks ND", "Special Weather Statement"), "Light wintry mix may impact Wednesday morning commute")
+    check("Spokane's, with no headline: the description's first sentence, its place names as written",
+          gist("NWS Spokane WA", "Special Weather Statement"),
+          "Strong winds with gusts of up to 50 to 60 mph will occur in the Lewiston Area and on the Camas Prairie "
+          "through 800 PM this evening.")
+    wind = next(p for k, p in by.items() if k[1] == "Wind Advisory")
+    check("a wind advisory whose headline only repeats it: the WHAT bullet instead",
+          (wind["parameters"]["NWSheadline"][0].startswith("WIND ADVISORY"), wxalerts.gist(wind)),
+          (True, "Northeast winds 15 to 25 mph with gusts up to 40 mph expected."))
+    every = [wxalerts.gist(f["properties"]) for f in TEXT["features"]]
+    check("every one has a line, none the boilerplate, none longer than its limit",
+          (all(every), any("issued" in g.lower() and "by NWS" in g for g in every), max(len(g) for g in every) <= wxalerts.GIST_CHARS + 1),
+          (True, False, True))
+    long = [g for g in every if g.endswith("\u2026")]
+    check("  a long one ends at a whole word", bool(long) and all(not g[-2].isspace() for g in long), True)
+    check("parse() carries it as `what`", [a["what"] for a in wxalerts.parse(TEXT)] == every, True)
+    check("a headline in capitals: hours, zones, roads and days kept",
+          wxalerts.sentence_case("BLACK ICE POSSIBLE ON I-94 AFTER 9 PM CST TUESDAY. USE CAUTION"),
+          "Black ice possible on I-94 after 9 PM CST Tuesday. Use caution")
+    check("  May the month only before a date", wxalerts.sentence_case("RIVER FLOODING THROUGH MAY 3"),
+          "River flooding through May 3")
+    phoenix = json.loads((DATA / "radar_arizona.json").read_text(encoding="utf-8"))["alerts"]
+    got = {(a["event"], a["what"]) for a in wxalerts.parse(phoenix)}
+    check("Phoenix's storm (tests/data/radar_arizona.json): a severe thunderstorm warning opening with its code, "
+          "SVRPSR, says its HAZARD line",
+          ("Severe Thunderstorm Warning", "60 mph wind gusts.") in got and not any("Svrpsr" in w for _, w in got), True)
+    check("  its statement's headline gives Maricopa, from another warning in the feed, and Pinal, from its own areas, "
+          "their capitals; 'until' after a bullet is no name",
+          ("Special Weather Statement", "A line of strong thunderstorms will impact Maricopa and Pinal counties until 1045 PM MST")
+          in got, True)
+    check("  and 'Weather', a name's word in 'the National Weather Service', is no name in a headline",
+          wxalerts.sentence_case("WINTRY WEATHER LIKELY", wxalerts._proper(phoenix["features"][i]["properties"]
+                                                                          for i in range(len(phoenix["features"])))),
+          "Wintry weather likely")
+    check("an alert with no words of its own: an empty line, not an error",
+          wxalerts.gist({"event": "Test Message", "description": None, "parameters": {}}), "")
 
 
 def radar_asking():
@@ -655,7 +719,8 @@ appmod._prefetch_regional = lambda place: None
 _png = T.radar_png(rain=%(wet)r)
 radar._get = lambda url, gzip_ok=False: (T.CAPS %% datetime.now(timezone.utc).strftime('%%Y-%%m-%%dT%%H:%%M:00Z')).encode() \\
     if 'GetCapabilities' in url else _png
-_alerts = {'features': [f for f in T.ALERTS['features'] if f['properties']['event'] in %(alerts)r]}
+_alerts = {'features': [f for f in (T.TEXT if %(text)r else T.ALERTS)['features']
+                         if f['properties']['event'] in %(alerts)r and %(sender)r in f['properties']['senderName']]}
 wxalerts._fetch = lambda area: T.shifted(_alerts, datetime.now(timezone.utc))
 nwr._fetch = lambda: (_ for _ in ()).throw(OSError('not in a test'))
 _bolts = T.lightning_png(strikes=%(wet)r)
@@ -703,13 +768,15 @@ def in_a_browser():
         return
     every = [f["properties"]["event"] for f in ALERTS["features"]]
     for case, alerts in (("wet", every), ("warned", ["High Surf Advisory", "Small Craft Advisory"]),
-                         ("clear", ["Small Craft Advisory"])):
+                         ("clear", ["Small Craft Advisory"]), ("statement", ["Special Weather Statement"])):
         wet = case == "wet"
         port = _browser._free_port()
         state = Path(tempfile.mkdtemp(dir=os.environ.get("ELMER_STATE")))
         server = subprocess.Popen([sys.executable, "-c", SERVE % {
             "root": str(ROOT), "tests": str(Path(__file__).parent), "quiet": str(DATA / "drap_quiet.txt"),
-            "wet": wet, "alerts": alerts, "port": port, "mosaic": str(DATA / "clouds_mosaic.jpg")}], env=dict(os.environ, ELMER_STATE=str(state)),
+            "wet": wet, "alerts": alerts, "port": port, "mosaic": str(DATA / "clouds_mosaic.jpg"),
+            "text": case == "statement", "sender": "Grand Forks" if case == "statement" else ""}],
+            env=dict(os.environ, ELMER_STATE=str(state)),
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             base = f"http://127.0.0.1:{port}"
@@ -720,7 +787,9 @@ def in_a_browser():
                 except OSError:
                     time.sleep(0.2)
             req = urllib.request.Request(base + "/api/settings", data=json.dumps(
-                {"clock_fetch": True, "location": {"lat": LA[0], "lon": LA[1], "short": "Los Angeles", "grid": "DM04"}}).encode(),
+                {"clock_fetch": True, "location": {"lat": MOORHEAD[0], "lon": MOORHEAD[1], "short": "Moorhead", "grid": "EN16"}
+                 if case == "statement" else
+                 {"lat": LA[0], "lon": LA[1], "short": "Los Angeles", "grid": "DM04"}}).encode(),
                 headers={"Content-Type": "application/json", "Cookie": "elmer_user=1"})
             urllib.request.urlopen(req, timeout=10).read()
             got = json.loads(_browser.evaluate(base + "/clock", LOOK, width=1280, height=720, settle=1.0,
@@ -760,6 +829,15 @@ def in_a_browser():
                 check("  called what it is, saying there is no rain, and naming the advisory on its shaded zone",
                       ("Weather warnings" in r["full"], "No rain or snow in view" in r["full"],
                        r["full"].count("High Surf Advisory") >= 2), (True, True, True))
+            elif case == "statement":
+                alerts = got.get("alerts") or ""
+                check("from Moorhead, under Grand Forks's statement: the alerts say what it is about, and the transmitter",
+                      ("Special Weather Statement" in alerts, "Light wintry mix may impact Wednesday morning commute" in alerts,
+                       "NWR WXK42 Fargo" in alerts), (True, True, True))
+                r = got.get("radar_words") or {"full": "", "short": ""}
+                check("  the map of it says so in full, and leaves it off the short words",
+                      ("radar" in (got.get("screens") or []), "Light wintry mix may impact" in r["full"],
+                       "Light wintry mix" in r["short"]), (True, True, False))
             else:
                 check("a clear sky: no radar screen", "radar" in (got.get("screens") or ["radar"]), False)
                 check("  one line in the sky panel says so",
@@ -776,6 +854,7 @@ def main():
     transmitters()
     refreshing()
     warnings()
+    statements()
     radar_asking()
     lightning_asking()
     aurora_asking()

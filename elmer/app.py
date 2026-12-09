@@ -1533,7 +1533,8 @@ def _clock_warnings(connection, profile):
     out = {"on": True, "covered": True, "ok": got["ok"], "error": got["error"],
            "failing_since": got["failing_since"], "age_minutes": got.get("age_minutes"),
            "tx": {k: tx[k] for k in ("call", "site", "freq", "mi", "bearing", "status", "chosen")},
-           "alerts": [{k: a[k] for k in ("event", "severity", "headline", "onset", "ends", "over", "sender", "polygon", "ugc")}
+           "alerts": [{k: a[k] for k in ("event", "severity", "headline", "what", "onset", "ends", "over", "sender", "polygon",
+                                                 "ugc")}
                       for a in wxalerts.watched(got["alerts"], [c["same"] for c in covers], here[0], here[1])]}
     return out
 

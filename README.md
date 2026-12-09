@@ -268,7 +268,7 @@ planets and, once the stars are out, three placed for a fix, and - with its pict
 outside switched on - to NOAA's map of HF absorption, on a plain map and with a switch of its own, when the sun is
 swallowing a band and to NOAA's radar round the QTH when there is rain or
 snow or lightning on it, or a warning out, with the warnings its NOAA
-Weather Radio would sound shaded on it where the NWS issued them and the
+Weather Radio would sound shaded on it where the NWS issued them, each saying what it is about in the NWS's own words, and the
 lightning near in the sky panel, to the whole world's cloud
 from NOAA's satellites - the radar playing its last three hours and the
 cloud its last eight, to show which way the weather is moving - and to an earthquake from the USGS - one far off that a

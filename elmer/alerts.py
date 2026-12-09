@@ -113,7 +113,8 @@ def weather(warn):
         severe = a.get("severity") in SEVERE
         out.append({"id": "wx " + a["event"] + " " + (a.get("onset") or ""), "kind": "weather", "screen": "radar",
                     "tier": 1 if a.get("over") and (severe or a["event"] in HERE_EVENTS) else 3,
-                    "severity": 2 if severe else 1, "title": a["event"], "over": bool(a.get("over")),
+                    "severity": 2 if severe else 1, "title": a["event"], "what": a.get("what") or "",
+                    "over": bool(a.get("over")),
                     "ends": a.get("ends"), "source": "NWS",
                     "nwr": {"call": tx["call"], "site": tx["site"], "freq": tx["freq"]}})
     return out

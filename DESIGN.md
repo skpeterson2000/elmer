@@ -3599,6 +3599,30 @@ shaded under the rain and outlined over it, red over the QTH, amber not,
 and named where its name does not cover the words or another's. With an
 alert out and no rain or lightning, the radar's screen still takes its
 turn, as a map of the warnings: the point is seeing the area at a glance.
+
+Each warning carries a line of the NWS's own words on what it is about
+(`wxalerts.gist`), from Scott on 2026-12-08: a Special Weather Statement
+said only its name and when it ran out, and could have been about black
+ice or a squall line. The words were already in the alert asked for, so
+nothing more is asked and nothing more leaves a unit. The feed's
+`headline` is boilerplate ("issued December 8 at 3:31PM CST by NWS Grand
+Forks ND"), so the line is, in order: the forecaster's `NWSheadline`
+unless it holds the event's name, which means it only says the event and
+its times; else the "* WHAT..." bullet of a warning or advisory; else a
+storm warning's "HAZARD..." line; else the description's first sentence,
+past a product code ("SVRPSR") and a lead-in with no full stop. At most
+160 characters, cut at a word. Headlines come in capitals, and in sentence
+case by Scott's choice, since capitals read as shouting across a room;
+the days, the months ("May" only before a date, or "may impact" becomes a
+month), the hours and zones of time, a road's number, and the proper names
+the NWS writes mid-sentence anywhere in the feed or as an alert's counties
+get their capitals back. A word also written in lower case in the feed is
+not a name, nor one of a short list of generic words found in names
+("Weather" of the National Weather Service). The radar's words carry the
+line too, in full words only. The tests use real alerts taken on
+2026-12-08 and Phoenix's storm of the radar figure, which found the
+product code and the counties.
+
 The arithmetic is a thousand
 distances and stays on the unit: Scott offered TowerWitch for it, but the
 clock should not wait on a second Pi being on.
