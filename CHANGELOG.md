@@ -7,6 +7,7 @@ short commit id on its dashboard and in every problem report.
 
 ## 2026-12-08
 
+- The station clock's alerts test reads every line of the panel, those it had no room for too: on CI's Ubuntu runner the panel fitted one line beside the map, Kilauea's being longer than Great Sitkin's was, and the test took the quake trimmed into "and 1 more" for the quake missing.
 - The station clock gives a volcano at WATCH or ORANGE a line in the alerts panel and a turn for three days after the USGS raises it, rather than for as long as it stands, so Great Sitkin, at ORANGE since 2021, is a triangle on the map and the panel keeps its room for news; WARNING or RED, and one within 100 miles, still show as long as they stand, and a line says how long ago its volcano was raised. Within each tier, the alerts panel puts what is on the screen showing first - the warning in the next county while the radar is up, the volcano a map drawn near is looking at - without ever moving an alert above a higher tier.
 
 ## 2026-12-07

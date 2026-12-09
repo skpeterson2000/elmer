@@ -220,7 +220,9 @@ new Promise(async resolve => {
   }
   const el = document.getElementById('ck-alerts');
   const out = {fitted: window.ckFitted, red: el.classList.contains('ck-alert-1'), title: el.querySelector('h2').textContent,
-               text: el.querySelector('.body').innerText, side: el.parentNode.id};
+               text: el.querySelector('.body').innerText, side: el.parentNode.id,
+               // Every line, those the panel had no room for too: how many fit is the font's and the screen's.
+               all: el.querySelector('.body').textContent};
   const line = el.querySelector('.ck-alert-line[data-screen]');
   if (line && out.red) { line.click(); await nap(300); out.tapped = ckScreen; }
   // The order following the screen showing (Scott, 2026-12-08).
@@ -285,8 +287,9 @@ def in_a_browser():
             else:
                 check("from Minnesota: worth watching, under the map, not red",
                       (got.get("side"), got.get("red"), got.get("title")), ("ck-under", False, "Alerts"))
-                check("  Kilauea and the quake, each with the bands reaching it, and not Great Sitkin",
-                      ("Kilauea volcano" in text, "M7.1 earthquake" in text, text.count("Round trip now:"), "Great Sitkin" in text),
+                every = got.get("all") or ""
+                check("  Kilauea first and the quake, each with the bands reaching it, and not Great Sitkin",
+                      ("Kilauea volcano" in text, "M7.1 earthquake" in every, every.count("Round trip now:"), "Great Sitkin" in every),
                       (True, True, 2, False))
                 order = got.get("order") or {}
                 check("  the map drawn near over Hawaii: Kilauea first; over California: the quake first",
